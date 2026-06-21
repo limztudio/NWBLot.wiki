@@ -1,0 +1,119 @@
+# Asset Flow
+
+This page explains how an NWBLot asset moves from a source file to runtime rendering.
+
+## Short Version
+
+```text
+authored file -> cook entry -> binary payload -> cooked volume -> AssetManager -> typed asset -> ECS/render system
+```
+
+The runtime does not treat assets as loose source files. It expects cooked data with a known asset type and a codec that can load that type.
+
+## Step 1: Author Source Content
+
+Source content is edited under engine and project asset roots.
+
+Shared reusable engine assets live under `impl/assets`. These include common graphics shader code, renderer support shaders, CSG shape assets, scene/mesh shader ABI helpers, and shared material interface support.
+
+Project-specific authored assets live under project trees such as `Testbed/assets`. These include Testbed materials, meshes, and project shader files.
+
+Common source asset forms include:
+
+- `.nwb` metadata files
+- `.slang` shader source
+- `.slangi` shader include files
+- `.bind` typed shader/material interface declarations
+- mesh/model/skin/skeleton source metadata
+- CSG shape metadata and evaluator shader includes
+
+## Step 2: Register Cookers
+
+Asset types provide cook logic through engine modules. Cook registration connects an authored asset type to code that knows how to parse, validate, compile, and serialize it.
+
+Examples of concrete cook ownership:
+
+- `impl/assets_shader` cooks shader assets
+- `impl/assets_material` cooks material assets and material binding metadata
+- mesh, model, skin, skeleton, and CSG implementation modules cook their own runtime payloads
+- `resource_cooker` orchestrates discovery, dependency handling, and volume publishing
+
+The cooker is intentionally the place where expensive or fragile validation belongs.
+
+## Step 3: Parse And Validate
+
+Cookers read authored metadata and validate the asset contract.
+
+Validation examples:
+
+- metadata fields must match the asset schema
+- shader stages and variants must be named consistently
+- material metadata must use the fields defined by the material metadata header
+- `.bind` files must declare typed blocks and instances correctly
+- material and shader interface names must match
+- authored material parameter values must match their typed layout fields
+- shader dependencies must resolve through stable asset roots
+
+For material binding, the current path is typed-only at binding `6`. Generated typed `.bind` helpers are part of the contract, and dependent mesh shaders require `NWB_MATERIAL_TYPED_BINDING == 1`.
+
+## Step 4: Compile And Pack Runtime Payloads
+
+After validation, cookers write binary payload data.
+
+Shader cooking compiles shader-language sources into SPIR-V bytecode and records shader archive information. Runtime graphics consumes that cooked bytecode.
+
+Material cooking packs:
+
+- material metadata
+- shader and variant references
+- material interface identity
+- typed block layout
+- packed parameter bytes
+- stable instance identifiers
+
+Mesh/model/skinning cooking prepares renderer-usable geometry and animation data, including meshlet payloads, model hierarchy data, skin data, and skeleton pose data.
+
+## Step 5: Publish Cooked Volumes
+
+The cooker writes output through the filesystem volume path. Publishing is staged so incomplete output is not promoted as a finished runtime volume.
+
+At runtime, the loader mounts the `graphics` volume from the `res` directory. The mounted volume becomes the binary source for asset loading.
+
+## Step 6: Load Typed Assets
+
+Runtime asset loading uses three main pieces:
+
+- `AssetManager` receives a virtual path and requested type.
+- `IAssetBinarySource` returns bytes from the mounted cooked volume.
+- `AssetRegistry` selects the registered codec for the asset type.
+
+The codec deserializes the binary payload into a typed runtime asset object.
+
+This keeps runtime loading explicit. A material request should produce a material asset. A shader request should produce a shader asset. If the cooked payload or type registration is wrong, loading should fail clearly.
+
+## Step 7: Use Assets In ECS And Renderer Systems
+
+Project and engine systems store typed asset references in components and runtime caches.
+
+Typical examples:
+
+- model components reference model assets
+- render components reference mesh/material assets
+- skinning systems reference skin and skeleton assets
+- renderer systems resolve material shader variants through the shader archive
+- CSG systems reference shape assets and evaluator shader support
+
+Renderer systems then upload or bind the GPU resources required for the current scene.
+
+## Why This Flow Matters
+
+This flow makes the engine easier to reason about:
+
+- source validation happens before runtime
+- runtime asset loading is typed
+- shader compilation stays in cook targets
+- material layouts are deterministic
+- project content and shared engine content stay separated
+- cook determinism can be tested independently from rendering
+
+The detailed reference pages are [Asset Pipeline](Asset-Pipeline), [Asset Types](Asset-Types), [Cooked Volumes](Cooked-Volumes), and [Shader and Material System](Shader-and-Material-System).

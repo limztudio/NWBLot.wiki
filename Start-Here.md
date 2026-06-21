@@ -1,0 +1,77 @@
+# Start Here
+
+This page explains NWBLot in the simplest order. Other pages go deeper after these ideas are clear.
+
+## What NWBLot Is
+
+NWBLot is a C++ engine that loads cooked assets, creates an ECS scene, and renders it through a Vulkan graphics backend.
+
+The engine is built around one important rule:
+
+```text
+runtime code consumes cooked data, not raw authoring files
+```
+
+That means source files are prepared before the game or Testbed starts. The runtime then works with binary assets that already have known types, validated layouts, compiled shader bytecode, and stable virtual paths.
+
+## The Simplest Flow
+
+The complete engine can be read as five steps:
+
+1. Artists or programmers author source assets.
+2. The resource cooker converts those assets into cooked volume data.
+3. The loader starts the runtime and mounts the cooked volume.
+4. Project code creates an ECS world.
+5. Renderer systems turn that world into GPU commands.
+
+In one line:
+
+```text
+source -> cook -> load -> simulate -> render
+```
+
+## What Each Step Means
+
+### Source
+
+Source assets are human-authored files. Examples include:
+
+- `.nwb` metadata files
+- `.slang` shader files
+- `.slangi` shared shader include files
+- `.bind` material/shader interface files
+- mesh, model, skin, skeleton, and CSG authoring data
+
+These files live under shared engine asset roots such as `impl/assets` and project roots such as `Testbed/assets`.
+
+### Cook
+
+The resource cooker validates source assets and writes runtime data. It compiles shader language, checks material metadata, packs typed binary payloads, and publishes cooked volume segments.
+
+The important idea is that failures should happen here when possible. If a material layout is wrong, a shader interface does not match, or an asset dependency is invalid, the cooker should catch it before runtime.
+
+### Load
+
+The loader starts the engine process. It initializes crash handling, logging, graphics, input, telemetry, resource mounting, asset codec registration, and shader archive lookup.
+
+The runtime then loads assets through `AssetManager`. The asset manager does not guess file formats. It asks the asset registry for the codec that matches the cooked asset type.
+
+### Simulate
+
+Project code creates an ECS world. The world owns entities, components, systems, message buffers, and update scheduling.
+
+The Testbed project creates a scene with camera state, renderable objects, lights, skinned content, ground geometry, UI controls, and renderer systems.
+
+### Render
+
+The renderer reads ECS state and cooked assets. It prepares frame targets, material pipelines, mesh resources, skinning work, CSG state, transparent passes, shadows, and composite work.
+
+The graphics backend then executes command lists through Vulkan.
+
+## What To Read Next
+
+Read [Glossary](Glossary) if the terms are unfamiliar.
+
+Read [Engine Concepts](Engine-Concepts) for a simple map of the main engine parts.
+
+Read [Asset Flow](Asset-Flow) and [Frame Life Cycle](Frame-Life-Cycle) when you want the first detailed walkthroughs.

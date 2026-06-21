@@ -1,0 +1,116 @@
+# Frame Life Cycle
+
+This page explains what happens when an NWBLot project starts and renders frames.
+
+## Short Version
+
+```text
+loader startup -> project startup -> ECS update -> renderer prepare -> graphics submit -> present
+```
+
+A frame is one iteration of engine work. It processes platform/input state, updates project systems, prepares render work, submits graphics commands, presents the backbuffer, and records diagnostics.
+
+## Startup Before The First Frame
+
+Before the first frame, the loader creates the common runtime environment.
+
+The startup path is:
+
+1. install crash capture
+2. parse runtime options
+3. initialize logging
+4. ask project code for window title and frame size
+5. create `Core::Frame`
+6. initialize frame, window, graphics, input, jobs, and telemetry
+7. resolve the runtime resource directory
+8. mount the cooked `graphics` volume
+9. register asset codecs
+10. load shader archive records
+11. build `ProjectRuntimeContext`
+12. create project callbacks
+13. call project startup
+14. show the frame
+15. enter the frame loop
+
+Crash capture is installed early so failures during startup can still produce a useful report.
+
+## Project Startup
+
+Project startup is where the engine becomes a specific application.
+
+The loader calls into project-provided callbacks. In the current repository, Testbed implements those callbacks in `Testbed/entry.cpp` and `Testbed/runtime.cpp`.
+
+Testbed creates an ECS world, registers engine systems, sets up renderer integration, creates startup scene entities, and installs runtime UI/control behavior.
+
+The project does not create its own graphics backend or asset manager. It receives those services through `ProjectRuntimeContext`.
+
+## One Frame In Simple Terms
+
+Once the frame loop is running, each frame looks like this:
+
+1. Update platform state.
+2. Update input state.
+3. Call the project update callback.
+4. Tick ECS systems.
+5. Let render passes prepare resources.
+6. Record and submit graphics commands.
+7. Present the swapchain backbuffer.
+8. Collect timing, telemetry, and frame graph data.
+
+If the project requests quit or an unrecoverable step fails, the frame loop exits through the engine shutdown path.
+
+## ECS Update
+
+The ECS world owns entities, components, systems, and messages.
+
+During update, systems inspect components and perform work. Some systems update simulation-like state. Other systems prepare renderer-facing state from components.
+
+Examples:
+
+- scene transform systems maintain world-space transforms
+- model systems expand model assets into renderable runtime state
+- skinning systems update skeleton pose and GPU skinning data
+- renderer systems gather renderable state and material/mesh resources
+- UI systems update runtime controls
+
+The point of ECS update is to make current scene state explicit before render work is prepared.
+
+## Renderer Prepare
+
+The renderer prepare phase checks whether frame resources are valid for the current framebuffer size and sample count. It creates or reuses targets, buffers, binding layouts, binding sets, pipelines, and command lists.
+
+Renderer preparation also gathers scene data:
+
+- camera and light state
+- material surfaces
+- mesh and model draw data
+- skinned mesh data
+- CSG receiver and cutter state
+- transparent object state
+- shadow and ray tracing resources
+
+This phase bridges ECS state and GPU execution.
+
+## Graphics Submit And Present
+
+After preparation, the renderer records command lists for the active rendering path.
+
+The graphics backend handles Vulkan objects such as command buffers, barriers, pipelines, buffers, textures, acceleration structures, shader tables, swapchain images, and GPU timing queries.
+
+Presentation displays the final backbuffer image.
+
+## Shutdown
+
+Shutdown is ordered because systems reference each other.
+
+The project removes frame graph contributors and render passes, waits for graphics work, idles the device when needed, clears the ECS world, and releases project-owned state. Then loader-owned services leave scope.
+
+## Where To Go Deeper
+
+Read [Runtime Boot](Runtime-Boot) for loader startup detail.
+
+Read [Project API](Project-API) for project callbacks and `ProjectRuntimeContext`.
+
+Read [Runtime and ECS](Runtime-and-ECS) for world/system/component detail.
+
+Read [Renderer Frame Flow](Renderer-Frame-Flow) for the detailed rendering sequence.
