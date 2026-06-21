@@ -1,0 +1,70 @@
+# Diagnostics and Invariants
+
+This page captures engine-wide diagnostic behavior and design rules that matter when changing NWBLot.
+
+## Logging
+
+Logging is centralized through the logger client/server system, with standalone logger support for tools and non-server runs.
+
+Tools and non-interactive executables should route output through logger APIs instead of ad hoc console output when they are part of the engine/tooling ecosystem.
+
+## Crash Capture
+
+The loader installs crash capture early, before CLI parsing or logging setup. Crash packages can include:
+
+- process crash data
+- metadata such as runtime and GPU debug mode
+- GPU crash reports
+- vendor GPU dumps when available
+- minimal `gpu_crash.txt` reports when richer diagnostics are unavailable
+
+GPU diagnostics integrate with vendor paths where present:
+
+- NVIDIA Aftermath dumps
+- AMD Radeon GPU Detective dumps
+- Vulkan device fault details where supported
+
+The crash path should still emit a useful text report when richer vendor diagnostics are unavailable.
+
+## Telemetry
+
+The frame owns telemetry capture and upload plumbing. Renderer systems can contribute frame graph information through `IFrameGraphContributor`.
+
+Telemetry and frame graph capture belong to the frame/runtime layer, while renderer subsystems contribute structured data about their own work.
+
+## Important Design Invariants
+
+Several current engine rules matter when changing code:
+
+- Runtime graphics consumes cooked shader bytecode; do not reintroduce runtime shader source compilation paths.
+- Shader-language compilation stays in cook targets, including `impl/assets_shader` and `NWB_COOK`.
+- Shared CPU/GPU shader ABI constants live under `impl/assets/graphics` in macro-only headers usable by C++ and Slang.
+- Material parameters are schema-driven by `.bind` files and typed generated accessors.
+- Material and shader parameter binding is typed-only at binding `6`.
+- ECS infrastructure stays generic; production scene/content components live in `impl`.
+- Renderer camera state comes from scene camera components, not input/controller components.
+- `Graphics` owns a required backend for its lifetime; required local device access is treated as an invariant.
+- Vulkan feature reporting must reflect enabled feature structs and loaded function pointers, not only extension names.
+- CPU/software Vulkan devices are rejected for windowed runtime initialization.
+- Asset and shader authored text files use CRLF line endings in the repository.
+- CMake/CTest verification in this repo should use the bundled tools under `__cmake/tool-venv/bin/`.
+
+## Material Invariants
+
+Material metadata fields are defined by `impl/assets_material/metadata.h`, including `two_sided`.
+
+Material-bind parsing normalizes typed block declarations into structs and instances, clears parser output state between parses, enforces unique symbols, and requires string-only bind-attribute arguments.
+
+Authored `.bind` files do not need a `material_bind asset;` declaration.
+
+## Renderer Invariants
+
+Renderer shading remains material-driven. AVBOIT transparency stays consistent with opaque helper logic, including close-up aliasing mitigation and transparent multi-object smoke regression coverage.
+
+Renderer CSG work must keep preview and commit viability aligned across sequential cuts with deterministic CPU-side rebuild or remesh and attribute-aware wall/cap handling.
+
+## Asset Cook Invariants
+
+Runtime graphics consumes cooked SPIR-V bytecode. Project-specific authored assets live under project trees such as `Testbed/assets` and `tests/smoke/assets`; shared reusable shader and material-interface assets live under `impl/assets`.
+
+Shader dependency checks use stable alias roots. Cooked asset payloads are expected to be deterministic for isolated cook checks.

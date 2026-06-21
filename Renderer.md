@@ -1,0 +1,91 @@
+# Renderer
+
+The central renderer is `RendererSystem`. It is both an ECS system and a render pass. It owns subsystem state and delegates work to specialized renderer subsystems.
+
+## Subsystems
+
+`RendererSystem` coordinates:
+
+- `RendererShaderSystem`
+- `RendererMeshSystem`
+- `RendererMaterialSystem`
+- `RendererCsgSystem`
+- `RendererDeferredSystem`
+- `RendererAvboitSystem`
+- `RendererRayTracingSystem`
+
+The renderer validates and recreates frame targets when dimensions, sample count, or presentation framebuffer compatibility changes. Pipeline caches must include framebuffer/render-target compatibility, not only material or shader identity.
+
+## Mesh and Material Pass
+
+The material pass consumes ECS draw state from mesh/model/skinning components and material assets. Materials expose only the mesh and pixel stages for the ECS renderer.
+
+The render path choice is material/device dependent:
+
+- `MeshShader + PS` when the material has a mesh stage and the device supports mesh shaders.
+- `CS + PS` through compute emulation when the device does not support mesh shaders.
+
+If native mesh shaders are unavailable, the renderer derives compute-emulation resources from the mesh shader internally. The authored material and shader remain the source of truth.
+
+## Deferred Rendering
+
+The deferred subsystem creates frame targets for scene rendering, lighting, and final composition. It owns deferred lighting and composite pipelines.
+
+Scene camera and light data are uploaded through renderer-owned buffers. Camera state comes from scene ECS components, not from input/controller state.
+
+The composite pass samples the renderer's accumulated outputs and writes to the presentation framebuffer.
+
+## CSG Rendering
+
+CSG support is integrated into the renderer. Receiver components define which meshes can be affected, and cutter components define active shape operations.
+
+Renderer CSG work includes:
+
+- CSG frame-state building
+- interval peel resources
+- interval sample state upload
+- receiver span building
+- interval combining
+- cap rendering
+- opaque and transparent pass integration
+
+CSG assets and shader includes are cooked so renderer shaders can evaluate shape modules consistently.
+
+## Transparency
+
+Transparent rendering uses AVBOIT-style passes. The renderer owns AVBOIT targets and binding layouts for:
+
+- low-resolution raster/coverage
+- depth warp
+- extinction accumulation
+- integration/transmittance
+- transparent accumulation
+- final composite integration with deferred targets
+
+Transparent rendering stays material-driven and shares scene lighting data with the deferred path.
+
+## Ray Tracing and Shadows
+
+The renderer queries hardware ray tracing support through graphics features:
+
+- acceleration structures
+- ray tracing pipeline
+- ray query
+
+When available, runtime ray tracing builds BLAS/TLAS resources and uses ray tracing pipelines/shader tables for shadow visibility.
+
+When hardware ray tracing is unavailable, the renderer can use software/GPU-BVH shadow visibility paths built from available mesh/runtime data.
+
+The deferred lighting pass samples the same visibility image either way. When no shadow backend writes it for a frame, the image is cleared to an "all lit" state so lighting does not read stale data.
+
+## Feature-Gated Vulkan Paths
+
+The graphics layer exposes feature queries for meshlets, ray query, acceleration structures, ray tracing pipelines, sampler feedback, variable rate shading, shader specializations, virtual resources, cooperative vector support, and several advanced ray tracing extensions.
+
+Windowed Vulkan initialization rejects CPU/software devices, including lavapipe. Native mesh-shader mode remains disabled on devices where the required hardware features are unavailable.
+
+## Material Binding
+
+Material and shader parameter binding is typed-only at binding `6` using generated typed `.bind` helpers. Dependent mesh shaders require `NWB_MATERIAL_TYPED_BINDING == 1`.
+
+The current renderer path enforces material or shader interface-name matches with stable authored instance identifiers. Legacy binding `5` and string fallback material lookup behavior are not part of the current design.
