@@ -1,0 +1,116 @@
+# Diagnostics and Telemetry
+
+NWBLot diagnostics cover logging, crash packaging, GPU crash reports, telemetry capture, frame graph capture, and smoke/regression output. Diagnostics are runtime features, not just test helpers.
+
+## Logging
+
+Engine tools and runtime executables use the logger client/server system where available. Standalone logger support exists for tools and non-server runs.
+
+Important expectations:
+
+- tools should use `NWB_LOGGER_*` APIs where practical
+- non-interactive tools should avoid ad hoc console output for engine diagnostics
+- logger macros support format-checked formatted calls
+- logger macros also support single-argument raw message calls
+
+The loader can attach telemetry upload through the logger client. Smoke tests may launch a log server when the target exists, or run with `--no-logserver`.
+
+## Crash Capture
+
+The loader installs crash capture before command-line parsing and logging setup. Early install means failures during startup can still produce a package.
+
+Crash packages can include:
+
+- process crash data
+- runtime metadata
+- GPU debug metadata
+- GPU crash text report
+- AMD Radeon GPU Detective dump
+- NVIDIA Aftermath dump
+- Vulkan device fault details
+
+The crash path should always emit at least a minimal `gpu_crash.txt` when GPU crash capture is invoked, even if richer vendor diagnostics are unavailable.
+
+## GPU Crash Dumps
+
+Vendor dump package names:
+
+- AMD RGD/device-fault bytes: `gpu_crash.rgd`
+- NVIDIA Aftermath: `gpu_crash.nv-gpudmp`
+- text report: `gpu_crash.txt`
+
+Device-lost handling should capture the crash before debug-trapping error logs.
+
+GPU fault injection is opt-in at build time through `NWB_ENABLE_GPU_FAULT_INJECTION` and controlled at runtime by `NWB_DEBUG_GPU_FAULT_INJECTION`.
+
+Runtime behavior:
+
+- unset or `0`: disabled
+- nonzero unsigned value: injected fault address
+
+## GPU Crash Markers
+
+The Vulkan backend has marker paths for:
+
+- NVIDIA diagnostic checkpoints
+- AMD buffer-marker breadcrumbs
+- internal marker tracking
+
+Crash reports bound marker and report data to fixed arenas so one deep or noisy marker sequence cannot exhaust diagnostic memory.
+
+## Telemetry Capture
+
+The frame owns telemetry capture and upload plumbing. `ProjectRuntimeContext` exposes:
+
+- `setTelemetryCapture`
+- `flushTelemetryUpload`
+
+Telemetry capture options can include:
+
+- disabled capture
+- frame graph only
+- perf only
+- all events
+
+Telemetry events include text logs, diagnostics, frame graph frames, perf frames, and memory frames depending on capture flags.
+
+## Frame Graph
+
+`Core::Telemetry::FrameGraphRegistry` owns frame graph contributors. `RendererSystem` implements `IFrameGraphContributor`, and Testbed registers it with the context frame graph registry after creating the world.
+
+On world destruction, Testbed unregisters the renderer contributor before clearing the world.
+
+## Smoke Test Diagnostics
+
+Window capture smoke tests can validate:
+
+- captured image exists
+- expected output dimensions
+- expected visible content
+- expected transparent content
+- expected CSG content
+- expected log message
+- rejected log message
+
+Examples:
+
+- compute-emulated CSG smoke expects a log message indicating `CS + PS` was selected by compiling a mesh shader for compute emulation
+- transparent CSG smoke rejects `[ERROR]` and shader resolution failures
+- Testbed smoke captures `testbed_window_capture.bmp`
+
+## Latest Testbed Log
+
+The latest recorded local Testbed smoke run on 2026-06-22 KST wrote:
+
+```text
+__exec/linux/x64/full/dbg/testbed_20260622_004117.log
+```
+
+It captured:
+
+- `1280x900` window
+- RADV device `AMD BC-250 (RADV GFX1013)`
+- compute-emulated mesh shader path
+- active ray tracing capabilities
+
+See [Testbed](Testbed) for the feature result.

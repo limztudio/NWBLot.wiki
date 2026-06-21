@@ -1,12 +1,12 @@
 # Architecture
 
-NWBLot is not arranged as a single monolithic application. It is organized around reusable engine infrastructure, implementation-specific engine systems, a deterministic asset cooker, a loader/runtime shell, and the Testbed project.
+NWBLot is not arranged as a single monolithic application. It is organized around reusable engine infrastructure, implementation-specific engine systems, a deterministic asset cooker, a loader/runtime shell, and project code. The current project is the Testbed, but the loader/project boundary is intentionally small enough for other projects to use the same runtime path.
 
 ## Repository Map
 
 Major source roots:
 
-- `global/`: platform-independent utilities, containers, strings, smart pointers, math, filesystem helpers, compile/platform macros, synchronization primitives, process helpers, and low-level algorithms.
+- `global/`: platform-independent utilities, containers, strings, smart pointers, math, filesystem helpers, compile/platform macros, synchronization primitives, process helpers, atomics, and low-level algorithms.
 - `core/`: reusable engine services, including allocation, application/log helpers, crash capture, assets, filesystem volumes, frame/window loop, input, graphics, ECS, mesh utilities, metascript parsing, performance capture, and telemetry.
 - `impl/`: concrete engine implementations built on `core`, including authored/cooked asset types, asset cookers, ECS scene/content components, renderer systems, mesh/skinning/model systems, CSG integration, and ImGui integration.
 - `resource_cooker/`: the executable that scans authored asset roots and writes cooked runtime volume data.
@@ -20,11 +20,26 @@ Major source roots:
 
 `global` is the shared substrate. It provides math, containers, string/storage primitives, filesystem helpers, process helpers, synchronization, and compiler/platform macros.
 
-`core` owns reusable engine infrastructure. It does not own production scene content. Its systems are meant to be content-agnostic: assets, ECS mechanics, frame ownership, graphics abstractions, filesystem volumes, logging, crash handling, telemetry, and common runtime utilities.
+`core` owns reusable engine infrastructure. It does not own production scene content. Its systems are content-agnostic: assets, ECS mechanics, frame ownership, graphics abstractions, filesystem volumes, logging, crash handling, telemetry, and common runtime utilities.
 
 `impl` owns concrete engine behavior. Scene components, renderer-facing ECS systems, material/shader/mesh/model assets, CSG support, skinning, and UI integration live there. This keeps `core` generic while still letting the engine ship a complete rendering/content stack.
 
 `loader` is the runtime shell. Project code supplies callbacks and creates an ECS world, while the loader owns the common startup/shutdown path.
+
+`Testbed` is an engine client. It links the loader, asset modules, scene/mesh/model/skinning/render/UI ECS modules, and authored project assets. The Testbed does not directly parse authored assets at runtime; it asks the loader-provided `AssetManager` for cooked typed assets.
+
+## Ownership Boundaries
+
+Important ownership boundaries:
+
+- `global` should not depend on engine systems.
+- `core` should stay content-agnostic.
+- `impl` may depend on `core` and owns engine-provided content systems.
+- projects depend on the loader/project API and concrete engine modules they choose to use.
+- shader-language compilation stays in cook targets.
+- runtime graphics consumes cooked shader bytecode and shader archive records.
+- project-authored assets live under project trees such as `Testbed/assets`.
+- shared reusable shader and material-interface assets live under `impl/assets`.
 
 ## Core Systems
 
@@ -42,7 +57,7 @@ Major source roots:
 - smart pointers and refcount helpers
 - synchronization and atomics
 
-The public math API lives at global scope. `SIMDMatrix` stores row vectors in `v[0..3]`, translation lives in the fourth column, and vector transforms evaluate `result = M * v`.
+The public math API lives at global scope. `SIMDMatrix` stores row vectors in `v[0..3]`, translation lives in the fourth column, and vector transforms evaluate `result = M * v`. Scene transforms use decomposed position, quaternion rotation, and scale in ECS components, while asset/model transforms use explicit matrix payloads where that better matches authored data.
 
 ### `core/assets`
 
@@ -57,9 +72,19 @@ Runtime loading goes through:
 
 The loader's runtime binary source is a mounted `VolumeSession`, so assets are loaded from cooked volume records rather than directly from authored source files.
 
+More detail:
+
+- `TypedAsset<T>` binds a C++ type to an asset type name such as `shader`, `material`, `mesh`, `skin`, `skeleton`, or `model`.
+- `AssetCodec<T>` owns binary deserialization for one typed asset class.
+- cook builds can also use codecs for serialization.
+- `AssetManager::loadSync` reads bytes from an `IAssetBinarySource`, then asks `AssetRegistry` to deserialize by asset type.
+- async loading is represented by request IDs and `AssetLoadResult`, with optional external async executor support.
+
 ### `core/filesystem`
 
-The filesystem layer includes volume mounting and volume segment naming. Runtime assets are stored in cooked volume segments, and the loader looks for a `graphics` volume segment in `res`.
+The filesystem layer includes volume mounting, volume segment naming, staged volume building, publishing, and read/write operations over virtual paths. Runtime assets are stored in cooked volume segments, and the loader looks for the `graphics` volume in `res`.
+
+Volume publishing is staged. The cooker builds a volume in a staging directory and promotes the finished segments into the output directory. Existing segments can be backed up and restored if promotion fails.
 
 ### `core/metascript`
 
@@ -70,6 +95,8 @@ Metascript is the parser/lexer layer used for authored `.nwb` metadata. Cookers 
 The ECS owns entity lifetime, component pools, system storage, queries, message buffers, and ticking. `World` is the ownership source of truth. `Entity` is the component operation facade.
 
 Core ECS is content-agnostic. Scene/render/model/skinning components live under `impl/`, not in `core/ecs`.
+
+The world also implements `Alloc::ITaskScheduler`, so ECS systems can be scheduled through the world-owned scheduler. Systems declare component access, and the world handles component pool creation, entity component lists, and message buffers.
 
 ### `core/frame`
 
@@ -97,34 +124,7 @@ The graphics layer is an explicit API abstraction with a Vulkan backend selected
 
 Feature queries include meshlets, ray query, ray tracing acceleration structures, ray tracing pipelines, sampler feedback, variable rate shading, shader specializations, virtual resources, cooperative vector support, and advanced ray tracing extensions.
 
-## Runtime Boot Flow
-
-The loader startup sequence is:
-
-1. Install crash capture immediately, before parsing CLI options or initializing logging.
-2. Parse loader options such as log server address, crash upload token, and debug GPU validation.
-3. Initialize logging, either through the log server client or standalone logging.
-4. Create the `Frame`, which owns graphics, input, project arenas, thread pools, job systems, performance capture, telemetry capture, and the platform window loop.
-5. Initialize graphics and the platform window.
-6. Resolve and mount the cooked `graphics` volume from `res`.
-7. Register auto-collected asset codecs.
-8. Create the `AssetManager` over the mounted volume.
-9. Load shader archive records from the cooked shader archive index.
-10. Build `ProjectRuntimeContext`, including graphics, input, asset manager, frame graph registry, telemetry hooks, shader path resolver, and quit callback.
-11. Create project callbacks through `CreateProjectEntryCallbacks`.
-12. Call `onStartup`, then enter the frame main loop.
-13. Each frame calls the project update callback, ticks ECS systems, renders registered render passes, and presents.
-14. On shutdown, project callbacks and engine-owned resources are torn down in order.
-
-The project-facing API is intentionally small:
-
-- `QueryProjectFrameClientSize`
-- `QueryProjectWindowTitle`
-- `CreateProjectEntryCallbacks`
-- `CreateInitialProjectWorld`
-- `DestroyInitialProjectWorld`
-
-`ProjectRuntimeContext` is the bridge from project code into engine services.
+For loader details, see [Runtime Boot](Runtime-Boot). For project callbacks and world creation, see [Project API](Project-API).
 
 ## Memory, Jobs, and Ownership
 
@@ -139,4 +139,17 @@ The engine uses explicit arenas and engine-owned allocators rather than broad pr
 
 `core/alloc` provides global and persistent arenas, scratch allocation, TLSF allocation, thread pools, job system orchestration, and standalone allocation runtime support.
 
-The frame owns separate graphics and project scheduling resources. The graphics layer uses `Alloc::JobSystem` for orchestration-level async work, while Vulkan internals retain `Alloc::ThreadPool` for fine-grained parallel workloads.
+The frame owns separate graphics and project scheduling resources. The graphics layer uses `Alloc::JobSystem` for orchestration-level async work, while Vulkan internals retain `Alloc::ThreadPool` for fine-grained parallel workloads. The resource cooker also creates a worker thread pool and normally uses one fewer worker than the available core count.
+
+## Runtime Data Direction
+
+The main runtime data direction is:
+
+1. Cooked volume records provide binary payloads.
+2. `AssetManager` loads typed assets.
+3. ECS components store typed asset references and runtime state.
+4. ECS systems expand content into renderer-ready caches and draw state.
+5. `RendererSystem` prepares frame targets, material pipelines, CSG state, shadow state, transparent state, and composite work.
+6. `core/graphics` executes command lists through the active backend.
+
+This direction is deliberate. Runtime code should not reach backward into authored source files for shader compilation, material parsing, or asset schema validation.

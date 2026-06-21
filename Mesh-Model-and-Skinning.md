@@ -1,0 +1,164 @@
+# Mesh Model and Skinning
+
+NWBLot scene geometry is built around typed mesh, skin, skeleton, and model assets. Runtime systems expand model assets into ECS components, upload mesh resources, and run GPU skinning before rendering.
+
+## Mesh Payloads
+
+`Mesh` assets contain a `MeshGeometryPayload`.
+
+Attribute streams:
+
+- positions as `Float3U`
+- normals as `Half4U`
+- tangents as `Half4U`
+- UV0 as `Float2U`
+- colors as `Half4U`
+
+Meshlet streams:
+
+- meshlet descriptors
+- meshlet bounds
+- position reference deltas
+- attribute reference deltas
+- local vertex references
+- primitive indices
+
+The renderer uses these payloads for meshlet-style rendering. The same authored content can feed native mesh shader rendering or compute-emulated mesh processing depending on device support.
+
+## Mesh Cook Steps
+
+Mesh cooking is split across focused helpers:
+
+- source metadata parsing
+- meshlet candidate construction
+- meshlet scoring
+- meshlet frontier expansion
+- meshlet bound computation
+- stream reorder
+- meshlet reference encoding
+- payload packing
+- payload validation
+
+Runtime validation runs again when loading mesh payloads, so invalid cooked data should fail before renderer resource creation.
+
+## Skeleton Assets
+
+`Skeleton` assets contain:
+
+- joints
+- parent indices
+- local bind poses
+- child ranges
+- child indices
+- joint name lookup map
+
+The skeleton asset rebuilds hierarchy data after load. It can report root joint count and find joint indices by name.
+
+## Skin Assets
+
+`Skin` assets bind a mesh to a skeleton.
+
+Payload:
+
+- mesh reference
+- skeleton reference
+- four-influence weights/indices
+- inverse bind matrices
+
+Skin assets do not represent an animated pose by themselves. They describe how mesh vertices are affected by skeleton joints.
+
+## ECS Skeleton Runtime
+
+Runtime skeleton state is held in ECS components:
+
+- `SkeletonPoseComponent`
+- `SkeletonJointPaletteComponent`
+
+`SkeletonPoseComponent` contains:
+
+- parent joint vector
+- local joint matrices
+- skinning mode
+
+`SkeletonJointPaletteComponent` contains:
+
+- palette joint matrices
+- skinning mode
+
+Supported skinning modes:
+
+- linear blend
+- dual quaternion
+
+## Model Assets
+
+`Model` assets compose multiple object types:
+
+- skeleton objects
+- static mesh objects
+- skinned mesh objects
+
+Static mesh objects can optionally attach to a parent model object and parent joint. Their final transform is:
+
+```text
+model owner * parent object skeleton transform * parent joint pose * local transform
+```
+
+If no parent joint is provided, the joint term is omitted. If no parent object is provided, the model owner is used.
+
+## Model Expansion
+
+The model ECS system expands a `ModelComponent` into runtime entities/components.
+
+Common expansion components:
+
+- `ModelRuntimeComponent`
+- `ModelObjectComponent`
+- `ModelSkeletonComponent`
+- `ModelStaticMeshAttachmentComponent`
+- `MeshComponent`
+- `SkinnedMeshBindingComponent`
+- `RendererComponent`
+- skeleton pose/palette components
+
+This approach keeps authored composition in assets while allowing renderer and skinning systems to operate on simple component sets.
+
+## Mesh System
+
+`MeshSystem` owns runtime mesh registration and mesh resource tracking. It is also used by the skinning system so skinned runtime mesh handles can be registered consistently with static mesh handles.
+
+Renderer mesh resources include GPU buffers and metadata derived from mesh payloads. The renderer prunes unused runtime mesh resources during prepare.
+
+## Mesh Skinning System
+
+`MeshSkinningSystem` runs before `RendererSystem` in the Testbed render pass list.
+
+It owns:
+
+- runtime skinned mesh cache
+- GPU skinning pipeline resources
+- skinned mesh runtime instances
+- skin payload upload/update
+- meshlet bounds update resources
+
+Per-frame responsibility:
+
+1. inspect skinned mesh binding components
+2. resolve mesh, skin, and skeleton data
+3. update or reuse runtime cache entries
+4. dispatch GPU skinning work
+5. update skinned meshlet bounds
+6. expose renderer-consumable runtime mesh handles
+
+## Renderer Consumption
+
+The renderer consumes static and skinned mesh data through gathered draw items. Each renderer-visible object needs:
+
+- transform
+- mesh or runtime skinned mesh handle
+- material
+- visibility
+- optional CSG receiver state
+- optional material instance overrides
+
+The renderer does not need to know how a model was authored. By render time, model expansion and skinning have already produced the ECS state and runtime mesh resources it needs.

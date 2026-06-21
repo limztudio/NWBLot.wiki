@@ -1,0 +1,128 @@
+# Runtime Boot
+
+The loader is the common runtime shell for NWBLot projects. It owns crash capture, logging, frame initialization, graphics/window setup, resource volume mounting, asset codec registration, shader archive lookup, project callback creation, frame-loop execution, and ordered shutdown.
+
+## Startup Sequence
+
+The runtime startup path is:
+
+1. Create a persistent crash-reporting arena.
+2. Install crash capture before command-line parsing and before logging setup.
+3. Parse loader options such as log server address, crash upload token, and GPU debug options.
+4. Initialize logging through the logger client/server path or standalone logging.
+5. Ask project code for frame client size and window title.
+6. Create `Core::Frame`.
+7. Attach telemetry upload callback when a logger client is available.
+8. Set the window title and pipeline cache directory.
+9. Apply graphics options.
+10. Initialize frame, graphics, input, window, scheduling, telemetry, and platform state.
+11. Resolve the runtime resource mount directory.
+12. Mount the cooked `graphics` volume from `res`.
+13. Register auto-collected asset codecs.
+14. Create `AssetManager` over the mounted volume.
+15. Load shader archive records from the cooked shader archive index.
+16. Build `ProjectRuntimeContext`.
+17. Create project callbacks through `CreateProjectEntryCallbacks`.
+18. Call `IProjectEntryCallbacks::onStartup`.
+19. Register the project update callback with the frame.
+20. Show the frame and enter the frame loop.
+
+The loader treats invalid project frame dimensions or an empty window title as fatal startup errors. It also fails startup if the `graphics` volume cannot be mounted or if shader archive records cannot be loaded.
+
+## Crash Capture Comes First
+
+Crash capture is installed before most other runtime work. That matters because early failures during option parsing, logger setup, device creation, or resource mounting should still produce a useful package.
+
+The loader later applies crash metadata after options are known:
+
+- `runtime = loader`
+- `gpu_debug = true|false`
+- crash upload destination and token when provided
+
+GPU crash reports are routed through a registered GPU crash sink. The crash package may contain vendor GPU dumps when available, and it should still contain a text GPU crash report when richer diagnostics are unavailable.
+
+## Frame Creation
+
+`Core::Frame` is the owner of the runtime loop. It owns:
+
+- graphics and the active backend
+- platform window lifecycle
+- input dispatch
+- project update callback
+- project object arena
+- graphics object arena
+- project thread pool and job system
+- graphics scheduling resources
+- telemetry capture and upload plumbing
+- frame graph registry
+- render pass list
+
+Project code does not run the platform loop directly. It supplies callbacks and world creation/destruction functions; the frame calls those callbacks at the appropriate points.
+
+## Resource Mounting
+
+Runtime content is mounted from the `res` directory. The loader creates a `VolumeSession` and calls:
+
+```text
+graphicsVolume.load("graphics", resourceMountDirectory)
+```
+
+The mounted volume becomes the runtime binary source. A loader-local `VolumeAssetBinarySource` implements `IAssetBinarySource` by forwarding virtual-path reads to `VolumeSession::loadData`.
+
+Runtime asset loading therefore looks like this:
+
+1. Project or engine system requests a typed asset by virtual path.
+2. `AssetManager` asks the binary source for bytes.
+3. `VolumeSession` reads those bytes from the mounted cooked volume.
+4. `AssetRegistry` picks the codec for the requested asset type.
+5. The codec builds a typed asset object from binary payload data.
+
+## Shader Archive Lookup
+
+Shader source is not compiled at runtime. The cooker writes compiled shader bytecode and a shader archive index. During startup the loader loads shader archive records into memory and installs a resolver callback in `ProjectRuntimeContext`.
+
+The resolver maps:
+
+- shader name
+- variant name
+- stage name
+
+to a cooked virtual path. Renderer systems use that callback when they need to load a shader asset for a material, skinning pass, deferred pass, CSG pass, AVBOIT pass, ImGui pass, or shadow pass.
+
+## Project Runtime Context
+
+The loader builds `ProjectRuntimeContext` after assets and shader archive records are ready. The context exposes:
+
+- `Core::Graphics& graphics`
+- `Core::InputDispatcher& input`
+- `Core::Alloc::GlobalArena& objectArena`
+- `Core::Alloc::ThreadPool& threadPool`
+- `Core::Alloc::JobSystem& jobSystem`
+- `Core::Assets::AssetManager& assetManager`
+- `Core::Telemetry::FrameGraphRegistry& frameGraphRegistry`
+- shader path resolver callback
+- telemetry capture callback
+- telemetry upload flush callback
+- request quit callback
+
+Project code should treat this context as the bridge into engine services. It should not construct its own graphics backend, asset manager, or frame loop.
+
+## Frame Loop Handoff
+
+After project startup succeeds, the loader sets a project update callback on the frame. Each frame then follows the frame-owned path:
+
+1. process platform/window/input state
+2. call the project update callback
+3. tick ECS systems through the project world
+4. prepare registered render passes
+5. render registered render passes
+6. present the backbuffer
+7. collect timing, telemetry, and frame graph data as configured
+
+If project update returns failure or requests quit, the frame loop exits through the frame-owned shutdown path.
+
+## Ordered Shutdown
+
+Shutdown order matters because render passes, ECS systems, asset objects, graphics resources, and backend command work reference each other.
+
+The project world shutdown path removes frame graph contributors and render passes, waits for graphics jobs, waits for the graphics device to idle when available, clears the ECS world, and releases the world. The loader then lets project callbacks and engine-owned objects leave scope in a controlled order.

@@ -2,6 +2,18 @@
 
 The Testbed is the current executable project using NWBLot. It links the loader/runtime pieces, scene/model/mesh/skinning/render/UI ECS systems, material/shader/mesh/model/skeleton assets, and the cooked engine/project assets.
 
+It is a useful reference for how a project should use the loader and ECS runtime because it exercises:
+
+- project callback API
+- initial world creation
+- render pass registration
+- cooked volume loading
+- shader archive resolution
+- typed model/material references
+- skinned mesh rendering
+- ImGui UI
+- smoke-test window capture
+
 ## Startup Scene
 
 At startup it creates:
@@ -13,6 +25,35 @@ At startup it creates:
 - white ground plane
 - ImGui control window
 
+The active camera starts at `1280x900` default client size and looks back toward the model. The directional light uses a 45-degree pitch/yaw setup, while the point light provides a cool fill from above/right.
+
+The main scene asset references are:
+
+- character model: `project/characters/female/model`
+- character material: `project/materials/mat_skinned_uv`
+- ground plane model: `project/meshes/ground_plane/model`
+- ground plane material: `project/materials/mat_white_opaque`
+
+The character and ground are model-driven ECS entities. Each owner entity has a `ModelComponent` and a `RendererComponent`; the model system expands the underlying static/skinned objects.
+
+## World Systems
+
+Testbed creates and verifies these systems:
+
+- `MeshSystem`
+- `RendererSystem`
+- `ModelSystem`
+- `MeshSkinningSystem`
+- `UiSystem`
+
+Render pass order:
+
+1. `MeshSkinningSystem`
+2. `RendererSystem`
+3. `UiSystem`
+
+`RendererSystem` is also registered as a frame graph contributor.
+
 ## Controls
 
 Camera controls are project-level state:
@@ -23,6 +64,28 @@ Camera controls are project-level state:
 - right mouse drag: mouse look
 
 The Testbed deliberately displays the renderer as a mesh-shader path with compute-emulation fallback because the same authored mesh shader is the source for both hardware and emulated paths.
+
+Project camera input yields to ImGui when the UI system reports keyboard or mouse capture. This prevents fly-camera movement while the user interacts with UI controls.
+
+## UI
+
+The Testbed UI is an ECS `UiComponent` with an ImGui draw callback. The current window shows:
+
+- renderer path note
+- character note
+
+The UI system renders after the scene renderer in the render pass list.
+
+## Asset Cooking
+
+The Testbed target automatically cooks assets when `nwb_resource_cooker` is available. It scans:
+
+- `impl/assets`
+- `Testbed/assets`
+
+The output is written to the runtime `res` directory. The runtime loader then mounts the cooked `graphics` volume from that directory.
+
+The Testbed executable links asset modules with whole-archive linkage for mesh, skeleton, model, material, and shader assets so auto-registration can provide the needed codecs.
 
 ## Latest Runtime Feature Check
 
@@ -43,3 +106,19 @@ Observed feature selection:
 - Runtime ray tracing setup completed, including BLAS builds, scene TLAS creation, RT shadow pipeline creation, and shader table creation.
 
 Conclusion: on this Linux debug run, Testbed rendered through compute-emulated mesh processing while the ray tracing path was enabled.
+
+## Smoke Test
+
+CTest target:
+
+```text
+nwb_testbed_window_capture_smoke
+```
+
+The smoke runner starts the executable, waits for the `NWB Testbed` window, captures the frame, and writes:
+
+```text
+__cmake/build/linux-clang-x64/Testing/smoke/dbg/testbed_window_capture.bmp
+```
+
+In headless Linux environments without a usable display server, the smoke test is expected to skip rather than fail.

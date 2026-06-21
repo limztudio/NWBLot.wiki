@@ -1,6 +1,6 @@
 # Build and Verification
 
-NWBLot uses CMake with Ninja Multi-Config and Clang/LLVM. x64 is the supported target architecture; 32-bit is intentionally unsupported.
+NWBLot uses CMake with Ninja Multi-Config and Clang/LLVM. x64 is the supported target architecture; 32-bit is intentionally unsupported. The repository supports Windows and Linux presets, but current Linux verification in this checkout uses the repo-bundled CMake/CTest tools under `__cmake/tool-venv/bin/`.
 
 ## Build Configurations
 
@@ -9,6 +9,8 @@ Supported build configurations:
 - `dbg`: no optimization and no inlining.
 - `opt`: optimized, with only primitive inlining and frame pointers available.
 - `fin`: optimized final-style build with inlining and limited debugging.
+
+Configuration labels are lowercase and matter for CTest, runtime paths, asset cache paths, and smoke runtime directories.
 
 ## Configure Presets
 
@@ -20,6 +22,14 @@ Main configure presets:
 - `windows-clang-x64`: full Windows build with Testbed enabled.
 - `windows-clang-engine-x64`: Windows engine-only build.
 - `windows-clang-testbed-x64`: Windows Testbed-oriented build.
+
+The presets use Ninja Multi-Config and write build trees under:
+
+```text
+__cmake/build/<configure-preset>
+```
+
+The full Linux preset sets `NWB_OUTPUT_DOMAIN=full`; engine-only and Testbed-oriented presets use their own output domains.
 
 ## Build Presets
 
@@ -43,6 +53,14 @@ __cmake/tool-venv/bin/cmake --preset linux-clang-x64
 __cmake/tool-venv/bin/cmake --build --preset linux-clang-dbg
 __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg --output-on-failure
 ```
+
+Focused tests can be run with `-R`:
+
+```sh
+__cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R nwb_crash_tests --output-on-failure
+```
+
+## Testbed Asset Build
 
 The Testbed build depends on cooked assets. When `nwb_resource_cooker` is available, the Testbed target automatically cooks assets from:
 
@@ -68,6 +86,30 @@ Important test areas:
 - `tests/logger_server`: log server crash/report handling.
 - `tests/telemetry`: telemetry capture/codec behavior.
 - `tests/smoke`: window capture and rendering smoke tests.
+
+Common CTest target names include:
+
+- `nwb_global_tests`
+- `nwb_math_tests`
+- `nwb_metascript_tests`
+- `nwb_mesh_tests`
+- `nwb_ecs_tests`
+- `nwb_ecs_scene_tests`
+- `nwb_ecs_csg_tests`
+- `nwb_ecs_graphics_tests`
+- `nwb_assets_graphics_tests`
+- `nwb_crash_tests`
+- `nwb_telemetry_tests`
+- `nwb_logserver_crash_tests`
+- `nwb_testbed_window_capture_smoke`
+- `nwb_transparent_multi_capture_smoke`
+- `nwb_transparent_csg_capture_early_smoke`
+- `nwb_csg_visible_capture_smoke`
+- `nwb_csg_visible_compute_emulation_capture_smoke`
+- `nwb_csg_skinned_visible_capture_smoke`
+- `nwb_skinning_culling_benchmark`
+
+Smoke tests are configured only when their dependencies are available. Window-capture tests use a display resource lock and skip with code `77` in headless environments where a usable display server is unavailable.
 
 ## Cook Convergence
 
@@ -97,3 +139,30 @@ nwb_resource_cooker \
 ```
 
 Cooked graphics/runtime data is consumed from the mounted volume at runtime. Runtime graphics does not compile shader source directly; shader-language compilation stays in cook targets.
+
+## Resource Cooker CLI
+
+The cooker accepts:
+
+- `--repo-root`
+- `--asset-root`
+- `--output-directory`
+- `--cache-directory`
+- `--configuration`
+- `--asset-type`
+
+`--repo-root`, at least one `--asset-root`, and `--output-directory` are required. Multiple `--asset-root` values may be supplied. The Testbed build supplies both `impl/assets` and `Testbed/assets`.
+
+When `--asset-type` is empty, the cooker runs through the registered cooker set rather than a single explicitly requested type.
+
+## Skinning Culling Benchmark
+
+`nwb_skinning_culling_benchmark` is a `fin`-only smoke/regression check when `tests/smoke/assets/characters/body.nwb` is present. It records GPU timing metrics and should tolerate noise-level timing deltas while still failing meaningful regressions.
+
+Run it with:
+
+```sh
+__cmake/tool-venv/bin/cmake --preset linux-clang-x64
+__cmake/tool-venv/bin/cmake --build --preset linux-clang-fin --target nwb_skinning_culling_benchmark
+__cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C fin -R nwb_skinning_culling_benchmark --output-on-failure
+```

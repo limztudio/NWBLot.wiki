@@ -1,6 +1,8 @@
 # Renderer
 
-The central renderer is `RendererSystem`. It is both an ECS system and a render pass. It owns subsystem state and delegates work to specialized renderer subsystems.
+The central renderer is `RendererSystem`. It is both an ECS system and a render pass, and it contributes frame graph information to telemetry. It owns renderer state and delegates work to specialized subsystems.
+
+This page is the subsystem overview. For the exact per-frame sequence, see [Renderer Frame Flow](Renderer-Frame-Flow). For mesh shader fallback, ray tracing, and device feature policy, see [Renderer Feature Paths](Renderer-Feature-Paths). For CSG and transparent rendering, see [CSG and Transparency](CSG-and-Transparency).
 
 ## Subsystems
 
@@ -16,6 +18,21 @@ The central renderer is `RendererSystem`. It is both an ECS system and a render 
 
 The renderer validates and recreates frame targets when dimensions, sample count, or presentation framebuffer compatibility changes. Pipeline caches must include framebuffer/render-target compatibility, not only material or shader identity.
 
+State groups owned by `RendererSystem` include:
+
+- mesh state
+- material state
+- draw state
+- CSG state
+- deferred state
+- AVBOIT state
+- ray tracing state
+- prepared CSG frame state
+- prepared render command list
+- prepared shadow visibility state
+
+`RendererSystem` declares read access to active camera, transforms, cameras, renderer components, material instances, CSG receivers, and CSG cutters.
+
 ## Mesh and Material Pass
 
 The material pass consumes ECS draw state from mesh/model/skinning components and material assets. Materials expose only the mesh and pixel stages for the ECS renderer.
@@ -27,6 +44,20 @@ The render path choice is material/device dependent:
 
 If native mesh shaders are unavailable, the renderer derives compute-emulation resources from the mesh shader internally. The authored material and shader remain the source of truth.
 
+Material pass work includes:
+
+- resolving renderer-visible components
+- loading material and shader assets
+- creating material pipelines
+- gathering draw items
+- partitioning regular, CSG, and CSG receiver surface draws
+- building instance GPU data
+- gathering typed material bytes
+- uploading draw buffers
+- rendering draw partitions
+
+The material system also prunes mutable material instance cache data during ECS update.
+
 ## Deferred Rendering
 
 The deferred subsystem creates frame targets for scene rendering, lighting, and final composition. It owns deferred lighting and composite pipelines.
@@ -34,6 +65,8 @@ The deferred subsystem creates frame targets for scene rendering, lighting, and 
 Scene camera and light data are uploaded through renderer-owned buffers. Camera state comes from scene ECS components, not from input/controller state.
 
 The composite pass samples the renderer's accumulated outputs and writes to the presentation framebuffer.
+
+Deferred targets are recreated when the frame size changes. Composite pipeline creation also depends on presentation framebuffer compatibility.
 
 ## CSG Rendering
 
@@ -51,6 +84,8 @@ Renderer CSG work includes:
 
 CSG assets and shader includes are cooked so renderer shaders can evaluate shape modules consistently.
 
+Opaque and transparent CSG are both represented in frame state. The renderer can build CSG work regions so interval and clear work can be restricted to affected screen regions.
+
 ## Transparency
 
 Transparent rendering uses AVBOIT-style passes. The renderer owns AVBOIT targets and binding layouts for:
@@ -64,6 +99,8 @@ Transparent rendering uses AVBOIT-style passes. The renderer owns AVBOIT targets
 
 Transparent rendering stays material-driven and shares scene lighting data with the deferred path.
 
+The renderer clears AVBOIT targets when transparent renderers exist or when stale transparent target data needs clearing after a previous transparent frame.
+
 ## Ray Tracing and Shadows
 
 The renderer queries hardware ray tracing support through graphics features:
@@ -76,7 +113,9 @@ When available, runtime ray tracing builds BLAS/TLAS resources and uses ray trac
 
 When hardware ray tracing is unavailable, the renderer can use software/GPU-BVH shadow visibility paths built from available mesh/runtime data.
 
-The deferred lighting pass samples the same visibility image either way. When no shadow backend writes it for a frame, the image is cleared to an "all lit" state so lighting does not read stale data.
+The deferred lighting pass samples the same visibility image either way. When no shadow backend writes it for a frame, the image is cleared to an all-lit state so lighting does not read stale data.
+
+In debug builds, the ray tracing subsystem can run BVH self-tests for sorting, mesh BVH build/refit, and scene BVH behavior.
 
 ## Feature-Gated Vulkan Paths
 
@@ -89,3 +128,36 @@ Windowed Vulkan initialization rejects CPU/software devices, including lavapipe.
 Material and shader parameter binding is typed-only at binding `6` using generated typed `.bind` helpers. Dependent mesh shaders require `NWB_MATERIAL_TYPED_BINDING == 1`.
 
 The current renderer path enforces material or shader interface-name matches with stable authored instance identifiers. Legacy binding `5` and string fallback material lookup behavior are not part of the current design.
+
+## Renderer Inputs and Outputs
+
+Main inputs:
+
+- scene camera and light components
+- transform components
+- mesh/model/skinning ECS components
+- material assets
+- shader assets
+- material instance overrides
+- CSG receiver/cutter components
+- cooked shader archive resolver
+- graphics feature queries
+
+Main outputs:
+
+- deferred frame targets
+- shadow visibility image
+- AVBOIT targets
+- presentation framebuffer composite
+- GPU timing scopes
+- frame graph contribution
+
+## Testbed Render Pass Order
+
+Testbed registers render passes in this order:
+
+1. `MeshSkinningSystem`
+2. `RendererSystem`
+3. `UiSystem`
+
+The renderer therefore receives skinned runtime mesh data after the skinning pass has updated it, and UI is drawn after scene rendering and composition.

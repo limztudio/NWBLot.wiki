@@ -1,0 +1,187 @@
+# Asset Types
+
+NWBLot runtime assets derive from `Core::Assets::TypedAsset<T>`. Each asset type exposes a stable asset type name and loads from cooked binary payloads through a registered codec.
+
+Current core engine asset types include:
+
+- `shader`
+- `material`
+- `mesh`
+- `skin`
+- `skeleton`
+- `model`
+- `csg_shape` cook metadata
+
+## Typed Asset Contract
+
+A typed asset has:
+
+- a C++ asset class
+- an asset type name
+- a virtual path
+- a binary payload format
+- an asset codec
+
+Runtime loading normally goes through:
+
+1. `AssetRef<T>` stores a virtual path.
+2. `AssetManager` reads cooked bytes from the mounted volume.
+3. `AssetRegistry` selects the codec by requested asset type.
+4. The codec constructs `T` and calls `loadBinary`.
+
+This keeps references type-aware without embedding asset objects directly inside components.
+
+## Shader
+
+`Shader` is a typed asset with type name `shader`.
+
+Runtime payload:
+
+- SPIR-V bytecode bytes
+
+The runtime shader asset does not store Slang source. Cook-time code validates and compiles source; runtime code validates basic bytecode shape and consumes bytes through graphics shader module creation.
+
+SPIR-V bytecode validation checks:
+
+- byte size is at least one 32-bit word
+- byte size is word-aligned
+- first word matches SPIR-V magic
+
+## Material
+
+`Material` is a typed asset with type name `material`.
+
+Runtime payload:
+
+- shader variant string
+- material interface name
+- typed layout hash
+- typed layout blocks
+- typed layout fields
+- packed typed block bytes
+- stage shader references
+- transparent flag
+- two-sided flag
+
+Supported metadata fields are:
+
+- `interface`
+- `shaders`
+- `shader_variant`
+- `parameters`
+- `transparent`
+- `two_sided`
+
+There is no `asset.alpha` material metadata field in the current schema.
+
+Material block classes:
+
+- `material_constant`
+- `material_mutable`
+
+Typed material fields support scalar/vector families for bool, signed/unsigned integer sizes, half, and float. Half values are represented as 16-bit payload data and typed layout blocks are padded to the material word size.
+
+## Mesh
+
+`Mesh` is a typed asset with type name `mesh`.
+
+Runtime geometry payload:
+
+- position stream
+- normal stream
+- tangent stream
+- UV0 stream
+- color stream
+- meshlet descriptors
+- meshlet bounds
+- meshlet position reference deltas
+- meshlet attribute reference deltas
+- meshlet local vertex references
+- meshlet primitive indices
+
+Mesh payloads are built for meshlet-style rendering. The renderer can submit through native mesh shader paths or through compute-emulated mesh processing depending on device feature support.
+
+## Skin
+
+`Skin` is a typed asset with type name `skin`.
+
+Runtime payload:
+
+- mesh reference
+- skeleton reference
+- four-weight/four-index influences
+- inverse bind matrices
+
+The skin asset binds a mesh to a skeleton. Runtime skinning systems combine skin data, skeleton pose/palette data, and mesh resources to build renderer-visible skinned mesh buffers.
+
+## Skeleton
+
+`Skeleton` is a typed asset with type name `skeleton`.
+
+Runtime payload:
+
+- joints
+- parent indices
+- local bind poses
+- child ranges
+- child indices
+- joint name to index map
+
+The skeleton asset rebuilds hierarchy data after loading. Runtime ECS skeleton components then hold mutable pose and palette data for scene instances.
+
+## Model
+
+`Model` is a typed asset with type name `model`.
+
+Model objects can be:
+
+- skeleton objects
+- static mesh objects
+- skinned mesh objects
+
+Skeleton object payload:
+
+- object name
+- skeleton reference
+- transform
+
+Static mesh object payload:
+
+- object name
+- mesh reference
+- material reference
+- optional parent object
+- optional parent joint
+- transform
+
+Skinned mesh object payload:
+
+- object name
+- mesh reference
+- skin reference
+- material reference
+- skeleton object name
+- transform
+
+The model ECS system expands model assets into runtime entities and components. This lets authored model structure remain asset-driven while renderer/skinning systems operate on small focused ECS components.
+
+## CSG Shape Metadata
+
+CSG shape cook metadata uses asset type name `csg_shape` during cooking.
+
+Cooked shape entries include:
+
+- shape name
+- shader module name
+- assigned shape type id
+- eval include path
+- generated module include path
+
+Built-in shapes:
+
+- plane
+- box
+- sphere
+- capsule
+
+The renderer's CSG shape registry uses this information to match cutter components to shader evaluation code and parameter byte layouts.

@@ -1,6 +1,6 @@
 # Diagnostics and Invariants
 
-This page captures engine-wide diagnostic behavior and design rules that matter when changing NWBLot.
+This page captures engine-wide rules that matter when changing NWBLot. For operational logging, crash packaging, GPU crash reports, telemetry, and frame graph capture, see [Diagnostics and Telemetry](Diagnostics-and-Telemetry).
 
 ## Logging
 
@@ -41,6 +41,8 @@ Several current engine rules matter when changing code:
 - Shared CPU/GPU shader ABI constants live under `impl/assets/graphics` in macro-only headers usable by C++ and Slang.
 - Material parameters are schema-driven by `.bind` files and typed generated accessors.
 - Material and shader parameter binding is typed-only at binding `6`.
+- Dependent mesh shaders require `NWB_MATERIAL_TYPED_BINDING == 1`.
+- Legacy material binding `5` and `nwbMaterialFind*` fallback behavior should not be reintroduced.
 - ECS infrastructure stays generic; production scene/content components live in `impl`.
 - Renderer camera state comes from scene camera components, not input/controller components.
 - `Graphics` owns a required backend for its lifetime; required local device access is treated as an invariant.
@@ -48,6 +50,10 @@ Several current engine rules matter when changing code:
 - CPU/software Vulkan devices are rejected for windowed runtime initialization.
 - Asset and shader authored text files use CRLF line endings in the repository.
 - CMake/CTest verification in this repo should use the bundled tools under `__cmake/tool-venv/bin/`.
+- Project code should request shutdown through `ProjectRuntimeContext::requestQuit`.
+- Runtime graphics should not parse authored `.nwb`, `.bind`, `.slang`, or `.slangi` files.
+- Shared reusable shader/material assets belong under `impl/assets`.
+- Project-specific authored assets belong under project trees such as `Testbed/assets` or `tests/smoke/assets`.
 
 ## Material Invariants
 
@@ -57,14 +63,30 @@ Material-bind parsing normalizes typed block declarations into structs and insta
 
 Authored `.bind` files do not need a `material_bind asset;` declaration.
 
+Half typed-layout support is append-only. Half fields are packed as 16-bit values, and typed blocks are padded to 4 bytes.
+
 ## Renderer Invariants
 
 Renderer shading remains material-driven. AVBOIT transparency stays consistent with opaque helper logic, including close-up aliasing mitigation and transparent multi-object smoke regression coverage.
 
 Renderer CSG work must keep preview and commit viability aligned across sequential cuts with deterministic CPU-side rebuild or remesh and attribute-aware wall/cap handling.
 
+Deferred lighting always samples shadow visibility. If neither hardware RT nor software BVH writes the visibility image in a frame, the renderer must clear it to all-lit.
+
+Renderer pipeline caches must account for framebuffer/render-target compatibility, not just material or shader identity.
+
 ## Asset Cook Invariants
 
 Runtime graphics consumes cooked SPIR-V bytecode. Project-specific authored assets live under project trees such as `Testbed/assets` and `tests/smoke/assets`; shared reusable shader and material-interface assets live under `impl/assets`.
 
 Shader dependency checks use stable alias roots. Cooked asset payloads are expected to be deterministic for isolated cook checks.
+
+Cook success and byte-level determinism should be tracked separately.
+
+## Testing Invariants
+
+Tests in this repository use direct GTest `TEST` bodies. Prerequisite checks that gate later logic should use `ASSERT_*`, string equality should use `EXPECT_STREQ`, and direct pointer/null assertions are preferred unless a compound predicate is intentional.
+
+Negative cook tests that expect validation failures should be gated to `NWB_FINAL` when non-final builds may trigger debug breaks.
+
+Window capture smoke tests may skip in headless Linux environments without a usable display server.
