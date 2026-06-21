@@ -87,15 +87,15 @@ The output is written to the runtime `res` directory. The runtime loader then mo
 
 The Testbed executable links asset modules with whole-archive linkage for mesh, skeleton, model, material, and shader assets so auto-registration can provide the needed codecs.
 
-## Latest Runtime Feature Check
+## Runtime Feature Check (Example)
 
-Last checked: 2026-06-22 KST with the Linux debug Testbed smoke run.
+A Linux debug Testbed smoke run produced the following. Treat it as an illustrative result; the device and feature selection depend on the GPU and driver.
 
 Verification context:
 
 - Build preset: `linux-clang-dbg`
-- Testbed smoke output: `__cmake/build/linux-clang-x64/Testing/smoke/dbg/testbed_window_capture.bmp`
-- Startup log: `__exec/linux/x64/full/dbg/testbed_20260622_004117.log`
+- Testbed smoke output: `__cmake/build/linux-clang-x64/Testing/smoke/<config>/testbed_window_capture.bmp`
+- Startup log: a timestamped `__exec/linux/x64/full/<config>/testbed_<timestamp>.log` (per-run, untracked)
 - Captured window size: `1280x900`
 - Vulkan device: `AMD BC-250 (RADV GFX1013)`
 

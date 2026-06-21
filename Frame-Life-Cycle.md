@@ -50,18 +50,17 @@ Once the frame loop is running, each frame looks like this:
 
 1. Update platform state.
 2. Update input state.
-3. Call the project update callback.
-4. Tick ECS systems.
-5. Let render passes prepare resources.
-6. Record and submit graphics commands.
-7. Present the swapchain backbuffer.
-8. Collect timing, telemetry, and frame graph data.
+3. Call the project update callback (the project ticks its own ECS world here).
+4. Let registered render passes prepare resources.
+5. Record and submit graphics commands.
+6. Present the swapchain backbuffer.
+7. Collect timing, telemetry, and frame graph data.
 
 If the project requests quit or an unrecoverable step fails, the frame loop exits through the engine shutdown path.
 
 ## ECS Update
 
-The ECS world owns entities, components, systems, and messages.
+The ECS world owns entities, components, systems, and messages. The frame does not tick the world directly; the project ticks the world it owns from inside its update callback. Testbed does this in `onUpdate`.
 
 During update, systems inspect components and perform work. Some systems update simulation-like state. Other systems prepare renderer-facing state from components.
 

@@ -26,6 +26,8 @@ The renderer derives compute-emulation resources from the authored mesh shader. 
 
 Smoke tests verify this path by checking logs for the selected `CS + PS` path and by rendering CSG/meshlet scenes on devices without native mesh shader support.
 
+Compute emulation is not strictly tied to missing hardware: the renderer can also select `CS + PS` on a device that does support mesh shaders. The logs distinguish the two cases — one message says the mesh shader was compiled for compute emulation "because this device does not support mesh shaders", the other simply says `CS + PS through compute emulation`.
+
 ## Ray Tracing Capability
 
 The ray tracing system queries:
@@ -36,11 +38,13 @@ The ray tracing system queries:
 
 When hardware support is present, it can build BLAS/TLAS resources and create ray tracing shadow pipelines/shader tables.
 
-Runtime logs report capability once in this form:
+Runtime logs report capability once. The log line is:
 
 ```text
-accel struct <bool>, pipeline <bool>, ray query <bool>
+RendererSystem: ray tracing capability - accel struct {}, pipeline {}, ray query {}
 ```
+
+where the three `{}` are filled with the boolean results of the accel-struct, pipeline, and ray-query feature queries.
 
 ## Hardware Shadow Path
 
@@ -68,11 +72,10 @@ Software path work includes:
 - software shadow binding set
 - GPU traversal into the same shadow visibility target
 
-Debug builds may run self-tests for:
+Debug builds may run BVH self-tests. There are three self-test functions:
 
 - BVH sort
-- BVH build
-- BVH refit
+- BVH build (which also validates refit as a second phase)
 - scene BVH
 
 ## Visibility Target Rule
@@ -104,6 +107,8 @@ Important feature queries include:
 - cooperative vector support
 - advanced ray tracing extensions
 
+Two details are worth noting: "cooperative vector support" is actually two separate queries (inferencing and training), and "sampler feedback" and "virtual resources" exist in the feature enum but the Vulkan backend currently reports them as unsupported.
+
 ## Specialization Data
 
 Vulkan specialization setup uses aligned `u32` payloads with byte-counted `VkSpecializationInfo::dataSize`. This is important because specialization constants are part of pipeline creation and must be ABI-stable.
@@ -119,12 +124,10 @@ Device-lost handling captures the crash before debug-trapping error logs. AMD `V
 
 ## Testbed Observed Path
 
-On the 2026-06-22 KST Linux debug Testbed smoke run:
+As a concrete example of feature selection, a Linux debug Testbed smoke run on RADV (`AMD BC-250 (RADV GFX1013)`) showed:
 
-- Vulkan device: `AMD BC-250 (RADV GFX1013)`
-- native mesh shaders were not activated
-- renderer selected compute-emulated mesh processing (`CS + PS`)
-- ray tracing was active
-- acceleration structures, ray tracing pipeline, and ray query were all reported as true
+- native mesh shaders were not activated on this device
+- the renderer selected compute-emulated mesh processing (`CS + PS`)
+- ray tracing was active: acceleration structures, ray tracing pipeline, and ray query were all reported as true
 
-See [Testbed](Testbed) for the smoke context.
+The exact device and selection depend on the GPU and driver, so treat this as one illustrative result rather than a fixed expectation. See [Testbed](Testbed) for the smoke context.

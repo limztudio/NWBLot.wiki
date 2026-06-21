@@ -98,19 +98,12 @@ Examples:
 - transparent CSG smoke rejects `[ERROR]` and shader resolution failures
 - Testbed smoke captures `testbed_window_capture.bmp`
 
-## Latest Testbed Log
+## Testbed Startup Log
 
-The latest recorded local Testbed smoke run on 2026-06-22 KST wrote:
+Each Testbed run writes a timestamped startup log under the runtime output directory:
 
 ```text
-__exec/linux/x64/full/dbg/testbed_20260622_004117.log
+__exec/linux/x64/full/<config>/testbed_<timestamp>.log
 ```
 
-It captured:
-
-- `1280x900` window
-- RADV device `AMD BC-250 (RADV GFX1013)`
-- compute-emulated mesh shader path
-- active ray tracing capabilities
-
-See [Testbed](Testbed) for the feature result.
+These logs are local, per-run, untracked artifacts, so the exact filename changes every run. A debug run captured a `1280x900` window on RADV device `AMD BC-250 (RADV GFX1013)`, the compute-emulated mesh shader path, and active ray tracing capabilities. See [Testbed](Testbed) for the feature result.

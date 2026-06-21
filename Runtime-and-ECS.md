@@ -120,7 +120,8 @@ Important runtime components include:
 - `ModelStaticMeshAttachmentComponent`: parent object/joint attachment data for static mesh objects.
 - `RendererComponent`: material reference and visibility flag.
 - `MaterialInstanceComponent`: mutable material parameter overrides.
-- `StaticCsgMeshComponent` and `SkinnedCsgMeshComponent`: mark CSG receivers.
+- `CsgReceiverComponent`: shared CSG-receiver base with receiver group, enabled flag, and affect-opaque / affect-transparent pass flags.
+- `StaticCsgMeshComponent` and `SkinnedCsgMeshComponent`: mark CSG receivers (both derive from `CsgReceiverComponent`).
 - `CsgCutterComponent`: shape type, receiver group, transforms, and parameter bytes.
 - `UiComponent`: callback-driven ImGui drawing.
 

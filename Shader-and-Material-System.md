@@ -28,7 +28,7 @@ Shader metadata records:
 
 - shader name
 - stage
-- archive stage
+- archive stage (derived from `stage`, not authored separately)
 - target profile
 - entry point
 - source path

@@ -61,7 +61,15 @@ Project code does not run the platform loop directly. It supplies callbacks and 
 
 ## Resource Mounting
 
-Runtime content is mounted from the `res` directory. The loader creates a `VolumeSession` and calls:
+Runtime content is mounted from the `res` directory. The loader resolves the mount directory by probing candidate `res` locations in order and choosing the first one that actually contains a `graphics` volume segment file:
+
+1. `<current working directory>/res`
+2. `<executable directory>/res`
+3. `<executable directory>/../res`
+
+If none of them contains a `graphics` segment, it falls back to the literal `res`. This is why the runtime can find cooked data whether it is launched from the repository root or from the executable output directory.
+
+The loader then creates a `VolumeSession` and calls:
 
 ```text
 graphicsVolume.load("graphics", resourceMountDirectory)
@@ -83,9 +91,9 @@ Shader source is not compiled at runtime. The cooker writes compiled shader byte
 
 The resolver maps:
 
-- shader name
-- variant name
-- stage name
+- shader name (`Name`)
+- variant name (`AStringView`)
+- stage name (`Name`)
 
 to a cooked virtual path. Renderer systems use that callback when they need to load a shader asset for a material, skinning pass, deferred pass, CSG pass, AVBOIT pass, ImGui pass, or shadow pass.
 
@@ -113,11 +121,12 @@ After project startup succeeds, the loader sets a project update callback on the
 
 1. process platform/window/input state
 2. call the project update callback
-3. tick ECS systems through the project world
-4. prepare registered render passes
-5. render registered render passes
-6. present the backbuffer
-7. collect timing, telemetry, and frame graph data as configured
+3. prepare registered render passes
+4. render registered render passes
+5. present the backbuffer
+6. collect timing, telemetry, and frame graph data as configured
+
+The frame does not tick the ECS world itself. The loader and frame hold no reference to the world, and `ProjectRuntimeContext` does not expose it. ECS systems advance because the project ticks the world it owns from inside the update callback (Testbed does this in `onUpdate`). The render passes registered with the frame — `MeshSkinningSystem`, `RendererSystem`, and `UiSystem` — are the exception: they run in the prepare/render steps above.
 
 If project update returns failure or requests quit, the frame loop exits through the frame-owned shutdown path.
 

@@ -100,6 +100,8 @@ Mesh assets contain geometry streams and meshlet data:
 - colors
 - meshlet descriptors
 - meshlet bounds
+- meshlet position reference deltas
+- meshlet attribute reference deltas
 - packed local vertex references
 - packed primitive indices
 
@@ -144,7 +146,7 @@ CSG shape metadata is cooked separately. Built-in runtime shapes include:
 - sphere
 - capsule
 
-Each shape type has a name, shader module include, parameter byte size, default parameter bytes, and optional CPU bounds callback. CSG receiver and cutter ECS components connect those shapes to renderer work.
+Each registered shape type has a name, shader module include, parameter byte size, default parameter bytes, and a required CPU bounds callback (registration rejects a null callback). At runtime the built-in shapes are registered under namespaced names `engine/csg/plane`, `engine/csg/box`, `engine/csg/sphere`, and `engine/csg/capsule`. CSG receiver and cutter ECS components connect those shapes to renderer work.
 
 Built-in authored shape assets currently live under:
 
@@ -169,6 +171,21 @@ The resource cooker builds an `AssetCookerRegistry` and registers auto-collected
 
 Runtime uses a parallel registration concept for codecs: the loader builds an `AssetRegistry` and calls auto-collected codec registration before constructing the `AssetManager`.
 
+## Cook-Side Modules
+
+Several `impl` modules exist mainly to cook assets:
+
+- `impl/assets_shader` — compiles Slang to SPIR-V and records shader archive entries.
+- `impl/assets_material` — validates material metadata and builds typed `.bind` layouts.
+- `impl/assets_mesh` — cooks mesh and `skin` payloads (there is no separate `assets_skin`).
+- `impl/assets_skeleton`, `impl/assets_model` — cook skeleton and model payloads.
+- `impl/assets_csg` — cooks `csg_shape` metadata and generated shape includes.
+- `impl/assets_bunch` — expands one authored `.nwb` bundle into several individual assets.
+- `impl/assets_graphics` — shared graphics cook logic that aggregates shader, material, and CSG entries into the graphics volume metadata. This is the cook-logic module and is distinct from `impl/assets/graphics`, which holds the shared CPU/GPU ABI headers.
+- `impl/assets_volume` — the cooker for the final `graphics` volume; it gathers per-type cooked payloads and publishes the single volume the runtime mounts.
+
+The concrete `nwb_resource_cooker` command-line flags are listed in [Build and Verification](Build-and-Verification).
+
 ## Determinism Expectations
 
 Cooked payloads are expected to be deterministic. Determinism work includes:
@@ -180,7 +197,9 @@ Cooked payloads are expected to be deterministic. Determinism work includes:
 - deterministic meshlet and skeleton payload serialization
 - staged volume publication
 
-Cook convergence checks track two separate outcomes:
+Determinism is verified by the Linux convergence procedure rather than by an automated in-tree byte-diff test: the asset cook tests only assert that a cook succeeds. The convergence procedure runs isolated two-root cooks over `impl/assets` and `Testbed/assets` and tracks two separate outcomes:
 
 - whether the cook succeeds
 - whether independent cook outputs are byte-identical
+
+A cook can succeed while still producing non-identical bytes, so keeping these outcomes separate makes failures easier to diagnose.

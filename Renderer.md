@@ -115,13 +115,13 @@ When hardware ray tracing is unavailable, the renderer can use software/GPU-BVH 
 
 The deferred lighting pass samples the same visibility image either way. When no shadow backend writes it for a frame, the image is cleared to an all-lit state so lighting does not read stale data.
 
-In debug builds, the ray tracing subsystem can run BVH self-tests for sorting, mesh BVH build/refit, and scene BVH behavior.
+In debug builds, the ray tracing subsystem can run BVH self-tests: a sort self-test, a build self-test (which also validates refit as a second phase), and a scene BVH self-test.
 
 ## Feature-Gated Vulkan Paths
 
 The graphics layer exposes feature queries for meshlets, ray query, acceleration structures, ray tracing pipelines, sampler feedback, variable rate shading, shader specializations, virtual resources, cooperative vector support, and several advanced ray tracing extensions.
 
-Windowed Vulkan initialization rejects CPU/software devices, including lavapipe. Native mesh-shader mode remains disabled on devices where the required hardware features are unavailable.
+Windowed Vulkan initialization rejects CPU-type devices (`VK_PHYSICAL_DEVICE_TYPE_CPU`), which is how software rasterizers such as lavapipe are excluded; there is no by-name check. Native mesh-shader mode remains disabled on devices where the required hardware features are unavailable.
 
 ## Material Binding
 

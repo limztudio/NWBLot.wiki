@@ -109,6 +109,8 @@ Common CTest target names include:
 - `nwb_csg_skinned_visible_capture_smoke`
 - `nwb_skinning_culling_benchmark`
 
+This is a representative subset. The smoke suite also configures additional CSG and transparency variants (for example sphere and transparent-sphere skinned CSG captures, and early/mid/late capture timings), plus `nwb_rgd_decode_smoke` and the `nwb_fbx_to_nwb_*` tool tests.
+
 Smoke tests are configured only when their dependencies are available. Window-capture tests use a display resource lock and skip with code `77` in headless environments where a usable display server is unavailable.
 
 ## Cook Convergence

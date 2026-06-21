@@ -104,4 +104,4 @@ Important deterministic behaviors:
 - deterministic meshlet stream and skeleton serialization
 - staged volume promotion
 
-Cook checks should report cook success separately from byte-level determinism so failures are easier to diagnose.
+Determinism is verified by the Linux convergence procedure (isolated two-root cooks), not by an automated in-tree byte-diff test. That procedure reports cook success separately from byte-level determinism, because a cook can succeed while still producing non-identical bytes — different failure modes that are easier to diagnose when tracked apart.

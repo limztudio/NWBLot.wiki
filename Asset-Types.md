@@ -109,7 +109,7 @@ Runtime payload:
 
 - mesh reference
 - skeleton reference
-- four-weight/four-index influences
+- four-weight/four-index influences (`u16` joint indices, `f32` weights)
 - inverse bind matrices
 
 The skin asset binds a mesh to a skeleton. Runtime skinning systems combine skin data, skeleton pose/palette data, and mesh resources to build renderer-visible skinned mesh buffers.
@@ -184,4 +184,4 @@ Built-in shapes:
 - sphere
 - capsule
 
-The renderer's CSG shape registry uses this information to match cutter components to shader evaluation code and parameter byte layouts.
+The renderer's CSG shape registry uses this information to match cutter components to shader evaluation code and parameter byte layouts. At runtime the built-in shapes are registered under namespaced names (`engine/csg/plane`, `engine/csg/box`, `engine/csg/sphere`, `engine/csg/capsule`).

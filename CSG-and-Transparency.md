@@ -36,27 +36,21 @@ Built-in shape assets:
 - sphere
 - capsule
 
-Each cooked shape can provide:
-
-- shape name
-- shader module include
-- shape type id
-- parameter byte layout
-- default parameter bytes
-- optional CPU bounds callback
+Each cooked shape entry provides a shape name, shader module include, eval include, and generated module include. At runtime the shape registry pairs each shape with a descriptor (`CsgShapeTypeDesc`: parameter byte size, default parameter bytes, and a required CPU bounds callback) and assigns it a shape type id on the registry wrapper (`CsgShapeTypeInfo`). Registration rejects a shape whose bounds callback is null.
 
 Generated CSG include files allow renderer shaders to evaluate the active registered shape set consistently.
 
 ## CSG Frame State
 
-Renderer prepare builds CSG frame state when CSG candidates exist in the world. Frame state separates:
+Renderer prepare builds CSG frame state when CSG candidates exist in the world. `CsgFrameState` itself carries work flags and counts:
 
 - opaque static work
 - opaque skinned work
 - transparent static work
 - transparent skinned work
-- receiver/cutter groups
-- affected work region
+- receiver and cutter counts
+
+Receiver/cutter grouping is held separately in a `CsgFrameReceiverLookup` (a map from receiver group to cutter ranges), and the affected screen-space work region lives on the GPU-side `CsgFrameGpuData`, not on `CsgFrameState`.
 
 If no CSG candidates exist, renderer work uses an empty CSG frame state and skips interval work.
 
@@ -106,10 +100,14 @@ Transparent renderer flow:
 1. prepare AVBOIT pass resources if transparent renderers exist
 2. clear AVBOIT targets when transparent data exists or stale targets need clearing
 3. build transparent CSG intervals when CSG participates in transparent work
-4. render transparent material passes
+4. render the occupancy material pass
 5. dispatch depth warp
-6. dispatch integration
-7. combine transparent result with deferred/composite output
+6. render the extinction material pass
+7. dispatch integration
+8. render the accumulate material pass
+9. combine the transparent result with the deferred/composite output
+
+The dispatches interleave with the material passes (occupancy -> depth warp -> extinction -> integration -> accumulate) rather than all following them.
 
 Transparent rendering shares scene camera, light, material, and CSG state with the opaque path.
 
