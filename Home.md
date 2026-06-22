@@ -24,28 +24,34 @@ Start with the plain-language pages, then move into the implementation pages.
 - [Frame Life Cycle](Frame-Life-Cycle): what happens from startup through one rendered frame.
 - [Code Reading Guide](Code-Reading-Guide): where to start when reading the repository.
 
-### 3. System Overviews
+### 3. Runtime And Project
 
 - [Architecture](Architecture): repository layout, layers, core modules, and ownership model.
 - [Runtime Boot](Runtime-Boot): loader startup, resource mounting, shader archive lookup, and frame-loop handoff.
 - [Project API](Project-API): project callbacks, `ProjectRuntimeContext`, world creation, and shutdown.
 - [Runtime and ECS](Runtime-and-ECS): entity/component/system behavior, scene components, model expansion, skinning, and UI runtime behavior.
+
+### 4. Assets
+
 - [Asset Pipeline](Asset-Pipeline): the full cook/load path.
-- [Renderer](Renderer): renderer subsystem overview.
-
-### 4. Detailed References
-
 - [Asset Types](Asset-Types): shader, material, mesh, skin, skeleton, model, and CSG shape contracts.
 - [Cooked Volumes](Cooked-Volumes): volume segment publishing, loader mounting, and typed binary loading.
 - [Shader and Material System](Shader-and-Material-System): Slang cooking, shader archives, `.bind` files, typed layouts, and material binding.
 - [Mesh Model and Skinning](Mesh-Model-and-Skinning): meshlet payloads, model expansion, skeleton pose data, and GPU skinning.
+
+### 5. Rendering
+
+- [Renderer](Renderer): renderer subsystem overview.
 - [Renderer Frame Flow](Renderer-Frame-Flow): detailed per-frame renderer sequence.
 - [Renderer Feature Paths](Renderer-Feature-Paths): mesh shader fallback, ray tracing, software BVH shadows, feature gates, and device policy.
 - [CSG and Transparency](CSG-and-Transparency): receiver/cutter rendering, interval passes, cap rendering, and AVBOIT transparency.
+
+### 6. Diagnostics
+
 - [Diagnostics and Invariants](Diagnostics-and-Invariants): rules that should stay true as the engine evolves.
 - [Diagnostics and Telemetry](Diagnostics-and-Telemetry): logging, crash packages, GPU crash reports, telemetry, and frame graph capture.
 
-### 5. Build And Project Pages
+### 7. Build And Project
 
 - [Build and Verification](Build-and-Verification): CMake presets, Linux verification, tests, smoke runs, and deterministic cook checks.
 - [Testbed](Testbed): the current executable project, startup scene, controls, and latest Linux smoke result.
@@ -60,4 +66,4 @@ cooker creates stable runtime data; loader mounts it; ECS describes the scene; r
 
 Most design choices in NWBLot follow from that separation. The runtime should consume cooked assets and typed engine services. It should not silently fall back to parsing source assets, compiling shader language, or guessing material layouts while the project is running.
 
-The walkthrough and detail pages include flow charts inside the relevant sections, so read them next to the prose they explain.
+The walkthrough and category pages include flow charts inside the relevant sections, so read them next to the prose they explain.
