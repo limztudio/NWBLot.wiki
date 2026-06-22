@@ -2,32 +2,6 @@
 
 NWBLot integrates CSG and transparent rendering into the material-driven renderer. CSG receivers and cutters are ECS components; shape definitions and shader modules are cooked assets; transparent rendering uses AVBOIT-style passes that share the same scene lighting and material infrastructure as opaque rendering.
 
-## Flow Chart
-
-```mermaid
-flowchart TD
-    Components["ECS state<br/>receivers, cutters, transparent materials"]
-    Prepare["Renderer prepare<br/>build CSG frame state and AVBOIT resources"]
-    Opaque{"Opaque CSG work?"}
-    Receiver["Render receiver surfaces"]
-    Intervals["Peel intervals<br/>build spans<br/>combine intervals"]
-    Caps["Render CSG draws and caps"]
-    Transparent{"Transparent work?"}
-    Occupancy["Occupancy pass"]
-    Warp["Depth warp"]
-    Extinction["Extinction pass"]
-    Integration["Integration"]
-    Accumulate["Accumulate pass"]
-    Composite["Composite with deferred output"]
-
-    Components --> Prepare --> Opaque
-    Prepare --> Transparent
-    Opaque -->|yes| Receiver --> Intervals --> Caps --> Composite
-    Opaque -->|no| Composite
-    Transparent -->|yes| Occupancy --> Warp --> Extinction --> Integration --> Accumulate --> Composite
-    Transparent -->|no| Composite
-```
-
 ## CSG Components
 
 CSG receiver components:
@@ -97,6 +71,26 @@ Opaque CSG work during renderer command recording:
 
 This lets the material pass and CSG system cooperate without moving CSG into a separate renderer unrelated to material state.
 
+The opaque CSG path branches out of normal material rendering only when receivers and cutters participate in the current frame:
+
+```mermaid
+flowchart TD
+    Components["Receiver and cutter components"]
+    Prepare["Build CSG frame state"]
+    Gather["Gather draw partitions"]
+    Clear["Clear affected deferred and interval targets"]
+    Upload["Upload CSG frame buffers"]
+    Peel["Dispatch interval peel"]
+    Receiver["Render receiver surfaces"]
+    Spans["Build receiver spans"]
+    Combine["Combine intervals"]
+    Draw["Render CSG draw items"]
+    Caps["Render interval caps"]
+    Continue["Continue shadows, lighting, and composite"]
+
+    Components --> Prepare --> Gather --> Clear --> Upload --> Peel --> Receiver --> Spans --> Combine --> Draw --> Caps --> Continue
+```
+
 ## CSG Receiver Surface
 
 Receiver surface rendering is separate from regular opaque material draws. It exists so interval computation can know where receiver surfaces are in screen space and where cutter intervals should affect the final image.
@@ -136,6 +130,24 @@ Transparent renderer flow:
 The dispatches interleave with the material passes (occupancy -> depth warp -> extinction -> integration -> accumulate) rather than all following them.
 
 Transparent rendering shares scene camera, light, material, and CSG state with the opaque path.
+
+The transparent path uses the same renderer state, then runs the AVBOIT sequence before final composition:
+
+```mermaid
+flowchart TD
+    Transparent["Transparent materials or transparent CSG"]
+    Prepare["Prepare AVBOIT resources"]
+    Clear["Clear stale AVBOIT targets"]
+    Csg["Build transparent CSG intervals when needed"]
+    Occupancy["Occupancy material pass"]
+    Warp["Depth warp dispatch"]
+    Extinction["Extinction material pass"]
+    Integration["Integration dispatch"]
+    Accumulate["Accumulate material pass"]
+    Composite["Composite with deferred output"]
+
+    Transparent --> Prepare --> Clear --> Csg --> Occupancy --> Warp --> Extinction --> Integration --> Accumulate --> Composite
+```
 
 ## Regression Coverage
 

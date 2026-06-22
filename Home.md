@@ -17,7 +17,6 @@ Start with the plain-language pages, then move into the implementation pages.
 - [Start Here](Start-Here): the engine explained without subsystem detail.
 - [Glossary](Glossary): common words used across the codebase and wiki.
 - [Engine Concepts](Engine-Concepts): the main moving parts and how they relate.
-- [Diagrams](Diagrams): visual maps for the main asset, runtime, renderer, material, CSG, and verification flows.
 
 ### 2. End-To-End Walkthroughs
 
@@ -60,3 +59,5 @@ cooker creates stable runtime data; loader mounts it; ECS describes the scene; r
 ```
 
 Most design choices in NWBLot follow from that separation. The runtime should consume cooked assets and typed engine services. It should not silently fall back to parsing source assets, compiling shader language, or guessing material layouts while the project is running.
+
+The walkthrough and detail pages include flow charts inside the relevant sections, so read them next to the prose they explain.

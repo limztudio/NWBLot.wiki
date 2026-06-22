@@ -7,7 +7,6 @@
 - [Start Here](Start-Here)
 - [Glossary](Glossary)
 - [Engine Concepts](Engine-Concepts)
-- [Diagrams](Diagrams)
 
 ## Walkthroughs
 

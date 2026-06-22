@@ -89,6 +89,24 @@ Component pools are created lazily. Adding the first component of a type creates
 
 Systems derive from `ISystem` and are stored in the world. The world scheduler ticks systems and tracks system access declarations. `RendererSystem` is both an ECS system and an `IRenderPass`; `MeshSkinningSystem` and `UiSystem` also participate in render pass ordering.
 
+The ownership boundary is intentionally narrow: the loader owns shared services and the frame loop, while the project owns the ECS world and ticks it from the update callback.
+
+```mermaid
+flowchart TD
+    Loader["loader"]
+    Frame["Core::Frame<br/>loop, input, render passes"]
+    Context["ProjectRuntimeContext<br/>engine services"]
+    Project["Project callbacks"]
+    World["ECS World"]
+    Systems["Systems and components"]
+    RenderPasses["Registered render passes<br/>skinning, renderer, UI"]
+
+    Loader --> Frame
+    Loader --> Context --> Project --> World --> Systems
+    Project --> Frame
+    Systems --> RenderPasses --> Frame
+```
+
 ## Entity Facade
 
 `Entity` wraps an `EntityID` plus a reference to the world. It forwards component operations to the world:

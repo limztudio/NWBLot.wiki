@@ -10,28 +10,6 @@ loader startup -> project startup -> ECS update -> renderer prepare -> graphics 
 
 A frame is one iteration of engine work. It processes platform/input state, updates project systems, prepares render work, submits graphics commands, presents the backbuffer, and records diagnostics.
 
-## Flow Chart
-
-```mermaid
-flowchart TD
-    Startup["Loader startup"]
-    ProjectStartup["Project startup"]
-    Platform["Platform and input update"]
-    ProjectUpdate["Project update callback"]
-    WorldTick["Project-owned ECS world tick"]
-    Prepare["Render pass prepare"]
-    Render["Render pass command recording"]
-    Submit["Graphics submit"]
-    Present["Present"]
-    Diagnostics["Telemetry and frame graph"]
-    Quit{"Quit requested or fatal failure?"}
-    Shutdown["Ordered shutdown"]
-
-    Startup --> ProjectStartup --> Platform --> ProjectUpdate --> WorldTick --> Prepare --> Render --> Submit --> Present --> Diagnostics --> Quit
-    Quit -->|no| Platform
-    Quit -->|yes| Shutdown
-```
-
 ## Startup Before The First Frame
 
 Before the first frame, the loader creates the common runtime environment.
@@ -79,6 +57,28 @@ Once the frame loop is running, each frame looks like this:
 7. Collect timing, telemetry, and frame graph data.
 
 If the project requests quit or an unrecoverable step fails, the frame loop exits through the engine shutdown path.
+
+The startup path feeds the frame loop, and the loop repeats until quit or failure sends execution into ordered shutdown:
+
+```mermaid
+flowchart TD
+    Startup["Loader startup"]
+    ProjectStartup["Project startup"]
+    Platform["Platform and input update"]
+    ProjectUpdate["Project update callback"]
+    WorldTick["Project-owned ECS world tick"]
+    Prepare["Render pass prepare"]
+    Render["Render pass command recording"]
+    Submit["Graphics submit"]
+    Present["Present"]
+    Diagnostics["Telemetry and frame graph"]
+    Quit{"Quit requested or fatal failure?"}
+    Shutdown["Ordered shutdown"]
+
+    Startup --> ProjectStartup --> Platform --> ProjectUpdate --> WorldTick --> Prepare --> Render --> Submit --> Present --> Diagnostics --> Quit
+    Quit -->|no| Platform
+    Quit -->|yes| Shutdown
+```
 
 ## ECS Update
 

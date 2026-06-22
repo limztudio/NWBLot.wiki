@@ -87,6 +87,4 @@ Read [Glossary](Glossary) if the terms are unfamiliar.
 
 Read [Engine Concepts](Engine-Concepts) for a simple map of the main engine parts.
 
-Read [Diagrams](Diagrams) if a visual map is easier than text first.
-
 Read [Asset Flow](Asset-Flow) and [Frame Life Cycle](Frame-Life-Cycle) when you want the first detailed walkthroughs.

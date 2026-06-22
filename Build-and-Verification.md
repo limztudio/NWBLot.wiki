@@ -2,28 +2,6 @@
 
 NWBLot uses CMake with Ninja Multi-Config and Clang/LLVM. x64 is the supported target architecture; 32-bit is intentionally unsupported. The repository supports Windows and Linux presets, but current Linux verification in this checkout uses the repo-bundled CMake/CTest tools under `__cmake/tool-venv/bin/`.
 
-## Verification Flow Chart
-
-```mermaid
-flowchart TD
-    Configure["Configure<br/>__cmake/tool-venv/bin/cmake --preset linux-clang-x64"]
-    Build["Build debug<br/>cmake --build --preset linux-clang-dbg"]
-    Tests["Run debug CTest<br/>ctest --test-dir __cmake/build/linux-clang-x64 -C dbg"]
-    CookOne["Isolated cook root A<br/>impl/assets + Testbed/assets"]
-    CookTwo["Isolated cook root B<br/>impl/assets + Testbed/assets"]
-    Success["Record cook success"]
-    Determinism["Compare cooked bytes"]
-    Report["Separate failure category<br/>cook failure or byte drift"]
-
-    Configure --> Build --> Tests
-    Tests --> CookOne --> Success
-    Tests --> CookTwo --> Success
-    CookOne --> Determinism
-    CookTwo --> Determinism
-    Success --> Report
-    Determinism --> Report
-```
-
 ## Build Configurations
 
 Supported build configurations:
@@ -74,6 +52,28 @@ On Linux in this repository, use the bundled CMake/CTest tools:
 __cmake/tool-venv/bin/cmake --preset linux-clang-x64
 __cmake/tool-venv/bin/cmake --build --preset linux-clang-dbg
 __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg --output-on-failure
+```
+
+The full Linux verification path then separates normal debug test failures from cook convergence failures:
+
+```mermaid
+flowchart TD
+    Configure["Configure<br/>__cmake/tool-venv/bin/cmake --preset linux-clang-x64"]
+    Build["Build debug<br/>cmake --build --preset linux-clang-dbg"]
+    Tests["Run debug CTest<br/>ctest --test-dir __cmake/build/linux-clang-x64 -C dbg"]
+    CookOne["Isolated cook root A<br/>impl/assets + Testbed/assets"]
+    CookTwo["Isolated cook root B<br/>impl/assets + Testbed/assets"]
+    Success["Record cook success"]
+    Determinism["Compare cooked bytes"]
+    Report["Separate failure category<br/>cook failure or byte drift"]
+
+    Configure --> Build --> Tests
+    Tests --> CookOne --> Success
+    Tests --> CookTwo --> Success
+    CookOne --> Determinism
+    CookTwo --> Determinism
+    Success --> Report
+    Determinism --> Report
 ```
 
 Focused tests can be run with `-R`:

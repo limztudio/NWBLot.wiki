@@ -29,7 +29,7 @@ The runtime startup path is:
 
 The loader treats invalid project frame dimensions or an empty window title as fatal startup errors. It also fails startup if the `graphics` volume cannot be mounted or if shader archive records cannot be loaded.
 
-## Startup Flow Chart
+The same startup handoff in chart form:
 
 ```mermaid
 flowchart TD

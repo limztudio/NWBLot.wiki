@@ -80,6 +80,21 @@ Runtime loading flow:
 
 Async loading uses request IDs and `AssetLoadResult`, but the same binary-source and codec path applies.
 
+The mounted volume is therefore only the byte source; type selection and object construction stay in the asset registry and codec layer:
+
+```mermaid
+flowchart LR
+    Request["Typed asset request<br/>type + virtual path"]
+    Manager["AssetManager"]
+    Source["IAssetBinarySource"]
+    Volume["VolumeSession<br/>graphics volume"]
+    Registry["AssetRegistry"]
+    Codec["Typed asset codec"]
+    Asset["Loaded TypedAsset"]
+
+    Request --> Manager --> Source --> Volume --> Source --> Manager --> Registry --> Codec --> Asset
+```
+
 ## Cook Cache
 
 The Testbed build writes cooker cache data under:

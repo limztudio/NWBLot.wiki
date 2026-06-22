@@ -10,24 +10,6 @@ authored file -> cook entry -> binary payload -> cooked volume -> AssetManager -
 
 The runtime does not treat assets as loose source files. It expects cooked data with a known asset type and a codec that can load that type.
 
-## Flow Chart
-
-```mermaid
-flowchart TD
-    Authored["Authored asset roots<br/>impl/assets<br/>Testbed/assets"]
-    Discover["resource_cooker discovers source assets"]
-    Cookers["Registered cookers validate by asset type"]
-    Payloads["Cooked binary payloads"]
-    Volume["Published graphics volume"]
-    Mount["Loader mounts res/graphics"]
-    Source["IAssetBinarySource reads volume bytes"]
-    Registry["AssetRegistry selects codec"]
-    Runtime["AssetManager returns typed asset"]
-    Systems["ECS and renderer systems consume asset"]
-
-    Authored --> Discover --> Cookers --> Payloads --> Volume --> Mount --> Source --> Registry --> Runtime --> Systems
-```
-
 ## Step 1: Author Source Content
 
 Source content is edited under engine and project asset roots.
@@ -96,6 +78,24 @@ Mesh/model/skinning cooking prepares renderer-usable geometry and animation data
 The cooker writes output through the filesystem volume path. Publishing is staged so incomplete output is not promoted as a finished runtime volume. The `graphics` volume itself is produced by a dedicated volume cooker (`impl/assets_volume`), which gathers the per-type cooked payloads and publishes them as the single mountable volume.
 
 At runtime, the loader mounts the `graphics` volume from the `res` directory. The mounted volume becomes the binary source for asset loading.
+
+The handoff from authored source to runtime asset loading looks like this:
+
+```mermaid
+flowchart TD
+    Authored["Authored asset roots<br/>impl/assets<br/>Testbed/assets"]
+    Discover["resource_cooker discovers source assets"]
+    Cookers["Registered cookers validate by asset type"]
+    Payloads["Cooked binary payloads"]
+    Volume["Published graphics volume"]
+    Mount["Loader mounts res/graphics"]
+    Source["IAssetBinarySource reads volume bytes"]
+    Registry["AssetRegistry selects codec"]
+    Runtime["AssetManager returns typed asset"]
+    Systems["ECS and renderer systems consume asset"]
+
+    Authored --> Discover --> Cookers --> Payloads --> Volume --> Mount --> Source --> Registry --> Runtime --> Systems
+```
 
 ## Step 6: Load Typed Assets
 

@@ -42,6 +42,26 @@ authored source -> cooker -> cooked volume -> typed runtime asset
 
 Runtime systems should not compile shader source, parse material metadata, or inspect authored `.nwb` files directly.
 
+At system level, that invariant passes through discovery, per-type cookers, staged volume publication, and typed codec loading:
+
+```mermaid
+flowchart TD
+    Roots["Asset roots<br/>impl/assets<br/>Testbed/assets<br/>tests/smoke/assets"]
+    Discover["resource_cooker discovers assets"]
+    TypeCookers["Registered cookers<br/>shader, material, mesh, skeleton, model, CSG, volume"]
+    Validate["Parse and validate<br/>metadata, dependencies, interfaces"]
+    CompilePack["Compile and pack<br/>SPIR-V, typed material bytes, meshlets, model data"]
+    Payloads["Per-type cooked payloads"]
+    GraphicsVolume["graphics volume<br/>staged publish"]
+    LoaderMount["loader mounts res/graphics"]
+    BinarySource["VolumeAssetBinarySource"]
+    AssetManager["AssetManager + AssetRegistry"]
+    TypedAsset["Typed runtime asset"]
+
+    Roots --> Discover --> TypeCookers --> Validate --> CompilePack --> Payloads --> GraphicsVolume
+    GraphicsVolume --> LoaderMount --> BinarySource --> AssetManager --> TypedAsset
+```
+
 ## Shader Assets
 
 Shader assets are authored with `.nwb` metadata and Slang source. A shader asset records:
