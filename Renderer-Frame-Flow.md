@@ -8,6 +8,35 @@
 
 It also performs small ECS update work each tick, currently including material instance cache pruning.
 
+## Flow Chart
+
+```mermaid
+flowchart TD
+    Validate["validateResources"]
+    Prepare["prepareResources"]
+    ShadowPrep["Prepare shadow visibility resources"]
+    Render["render"]
+    Scene["Upload scene and mesh buffers"]
+    Gather["Gather material draw items"]
+    Csg{"CSG frame work?"}
+    Opaque["Render opaque material draws"]
+    CsgWork["Receiver surfaces<br/>intervals<br/>CSG draws and caps"]
+    Shadows["Render or clear shadow visibility"]
+    Lighting["Deferred lighting"]
+    Transparent{"Transparent renderers?"}
+    Avboit["AVBOIT passes"]
+    Composite["Composite to presentation framebuffer"]
+    Execute["Execute command list"]
+
+    Validate --> Prepare --> ShadowPrep --> Render --> Scene --> Gather --> Csg
+    Csg -->|no| Opaque
+    Csg -->|yes| CsgWork --> Opaque
+    Opaque --> Shadows --> Lighting --> Transparent
+    Transparent -->|yes| Avboit --> Composite
+    Transparent -->|no| Composite
+    Composite --> Execute
+```
+
 ## Resource Validation
 
 `validateResources(width, height, sampleCount)` is called before rendering. It ensures frame-size dependent resources exist and match the active dimensions.

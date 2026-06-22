@@ -17,6 +17,7 @@ Start with the plain-language pages, then move into the implementation pages.
 - [Start Here](Start-Here): the engine explained without subsystem detail.
 - [Glossary](Glossary): common words used across the codebase and wiki.
 - [Engine Concepts](Engine-Concepts): the main moving parts and how they relate.
+- [Diagrams](Diagrams): visual maps for the main asset, runtime, renderer, material, CSG, and verification flows.
 
 ### 2. End-To-End Walkthroughs
 

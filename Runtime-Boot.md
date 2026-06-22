@@ -29,6 +29,25 @@ The runtime startup path is:
 
 The loader treats invalid project frame dimensions or an empty window title as fatal startup errors. It also fails startup if the `graphics` volume cannot be mounted or if shader archive records cannot be loaded.
 
+## Startup Flow Chart
+
+```mermaid
+flowchart TD
+    Crash["Install crash capture"]
+    Options["Parse loader options"]
+    Logging["Initialize logging"]
+    Frame["Create Core::Frame"]
+    Services["Initialize frame, graphics, input, jobs, telemetry"]
+    Mount["Resolve resource directory<br/>mount graphics volume"]
+    Assets["Register codecs<br/>create AssetManager"]
+    Shaders["Load shader archive records"]
+    Context["Build ProjectRuntimeContext"]
+    Project["Create project callbacks<br/>call onStartup"]
+    Loop["Show frame<br/>enter frame loop"]
+
+    Crash --> Options --> Logging --> Frame --> Services --> Mount --> Assets --> Shaders --> Context --> Project --> Loop
+```
+
 ## Crash Capture Comes First
 
 Crash capture is installed before most other runtime work. That matters because early failures during option parsing, logger setup, device creation, or resource mounting should still produce a useful package.

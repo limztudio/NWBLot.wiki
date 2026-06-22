@@ -2,6 +2,32 @@
 
 NWBLot integrates CSG and transparent rendering into the material-driven renderer. CSG receivers and cutters are ECS components; shape definitions and shader modules are cooked assets; transparent rendering uses AVBOIT-style passes that share the same scene lighting and material infrastructure as opaque rendering.
 
+## Flow Chart
+
+```mermaid
+flowchart TD
+    Components["ECS state<br/>receivers, cutters, transparent materials"]
+    Prepare["Renderer prepare<br/>build CSG frame state and AVBOIT resources"]
+    Opaque{"Opaque CSG work?"}
+    Receiver["Render receiver surfaces"]
+    Intervals["Peel intervals<br/>build spans<br/>combine intervals"]
+    Caps["Render CSG draws and caps"]
+    Transparent{"Transparent work?"}
+    Occupancy["Occupancy pass"]
+    Warp["Depth warp"]
+    Extinction["Extinction pass"]
+    Integration["Integration"]
+    Accumulate["Accumulate pass"]
+    Composite["Composite with deferred output"]
+
+    Components --> Prepare --> Opaque
+    Prepare --> Transparent
+    Opaque -->|yes| Receiver --> Intervals --> Caps --> Composite
+    Opaque -->|no| Composite
+    Transparent -->|yes| Occupancy --> Warp --> Extinction --> Integration --> Accumulate --> Composite
+    Transparent -->|no| Composite
+```
+
 ## CSG Components
 
 CSG receiver components:

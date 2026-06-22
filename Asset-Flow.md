@@ -10,6 +10,24 @@ authored file -> cook entry -> binary payload -> cooked volume -> AssetManager -
 
 The runtime does not treat assets as loose source files. It expects cooked data with a known asset type and a codec that can load that type.
 
+## Flow Chart
+
+```mermaid
+flowchart TD
+    Authored["Authored asset roots<br/>impl/assets<br/>Testbed/assets"]
+    Discover["resource_cooker discovers source assets"]
+    Cookers["Registered cookers validate by asset type"]
+    Payloads["Cooked binary payloads"]
+    Volume["Published graphics volume"]
+    Mount["Loader mounts res/graphics"]
+    Source["IAssetBinarySource reads volume bytes"]
+    Registry["AssetRegistry selects codec"]
+    Runtime["AssetManager returns typed asset"]
+    Systems["ECS and renderer systems consume asset"]
+
+    Authored --> Discover --> Cookers --> Payloads --> Volume --> Mount --> Source --> Registry --> Runtime --> Systems
+```
+
 ## Step 1: Author Source Content
 
 Source content is edited under engine and project asset roots.

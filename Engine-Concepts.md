@@ -24,6 +24,16 @@ The cooker is responsible for validation. That includes asset metadata, shader c
 
 The runtime benefits from that work because it can load known binary formats instead of re-validating every source format during startup.
 
+```mermaid
+flowchart LR
+    Authored["Authored files"]
+    Cooker["Cooker validation"]
+    Binary["Cooked binary records"]
+    Runtime["Typed runtime loading"]
+
+    Authored --> Cooker --> Binary --> Runtime
+```
+
 ## Runtime World Work
 
 The world workflow starts when the loader creates the project context and calls project callbacks.
@@ -35,6 +45,17 @@ loader -> ProjectRuntimeContext -> project callbacks -> ECS world
 The ECS world owns scene state. Systems update that state or derive runtime caches from it.
 
 Core ECS only provides the generic entity/component/system mechanism. Engine content such as scene transforms, renderable objects, models, skinning, CSG, and UI lives in implementation modules.
+
+```mermaid
+flowchart LR
+    Loader["Loader"]
+    Context["ProjectRuntimeContext"]
+    Project["Project callbacks"]
+    World["ECS World"]
+    Systems["Systems tick and prepare state"]
+
+    Loader --> Context --> Project --> World --> Systems
+```
 
 ## Runtime Rendering Work
 
@@ -52,6 +73,21 @@ The renderer can use different GPU paths based on device features:
 - compute/vertex emulation when native mesh shaders are not active
 - hardware ray tracing when acceleration structures, RT pipelines, and ray query support exist
 - software BVH shadow traversal when hardware RT is unavailable or not selected for that path
+
+```mermaid
+flowchart LR
+    ECS["ECS state"]
+    Assets["Typed assets"]
+    Archive["Shader archive"]
+    Renderer["Renderer systems"]
+    Backend["Graphics backend"]
+    Present["Presented frame"]
+
+    ECS --> Renderer
+    Assets --> Renderer
+    Archive --> Renderer
+    Renderer --> Backend --> Present
+```
 
 ## Repository Layers
 

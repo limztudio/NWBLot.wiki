@@ -2,6 +2,28 @@
 
 NWBLot shader and material handling is cook-driven. Slang source, include metadata, shader variants, and material interface bindings are resolved during cooking. Runtime graphics consumes cooked SPIR-V bytecode and typed material payloads.
 
+## Flow Chart
+
+```mermaid
+flowchart LR
+    ShaderSource["Shader source<br/>.slang / .slangi"]
+    ShaderMeta["Shader metadata<br/>.nwb"]
+    BindSource["Interface declarations<br/>.bind"]
+    MaterialMeta["Material metadata<br/>.nwb"]
+    ShaderCook["Shader cook<br/>variants + SPIR-V"]
+    BindCook["Bind cook<br/>typed layout"]
+    MaterialCook["Material cook<br/>typed bytes + shader refs"]
+    Archive["Shader archive index"]
+    MaterialAsset["Material asset"]
+    Runtime["Runtime renderer"]
+    Binding["Typed binding 6"]
+
+    ShaderSource --> ShaderCook
+    ShaderMeta --> ShaderCook --> Archive --> Runtime
+    BindSource --> BindCook --> MaterialCook
+    MaterialMeta --> MaterialCook --> MaterialAsset --> Runtime --> Binding
+```
+
 ## Shader Source Layout
 
 Authored shader files include:
