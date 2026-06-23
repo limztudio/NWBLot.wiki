@@ -17,10 +17,10 @@ The build-time workflow turns authored content into stable binary data. The runt
 The asset workflow starts from authored content:
 
 ```text
-.nwb / .slang / .slangi / .bind -> resource cooker -> cooked volume
+.nwb / .slang / .slangi / .bind / .surface / .bxdf -> resource cooker -> cooked volume
 ```
 
-The cooker is responsible for validation. That includes asset metadata, shader compilation, material interface binding, typed material layout, mesh payload packing, dependency tracking, and deterministic output.
+The cooker is responsible for validation. That includes asset metadata, shader compilation, material interface binding, typed material layout, material surface and BXDF source resolution, mesh payload packing, dependency tracking, and deterministic output.
 
 The runtime benefits from that work because it can load known binary formats instead of re-validating every source format during startup.
 

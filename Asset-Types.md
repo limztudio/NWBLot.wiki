@@ -55,6 +55,7 @@ Runtime payload:
 
 - shader variant string
 - material interface name
+- shading-model id
 - typed layout hash
 - typed layout blocks
 - typed layout fields
@@ -66,6 +67,8 @@ Runtime payload:
 Supported metadata fields are:
 
 - `interface`
+- `surface`
+- `bxdf`
 - `shaders`
 - `shader_variant`
 - `parameters`
@@ -73,6 +76,8 @@ Supported metadata fields are:
 - `two_sided`
 
 There is no `asset.alpha` material metadata field in the current schema.
+
+`bxdf` is required during cooking and selects the deferred lighting model for the material. A material declares exactly one of `surface` or explicit `shaders`: `surface` lets the cook generate the G-buffer pixel shader and assign the shared engine mesh shader, while `shaders` directly maps supported stages to authored shader assets.
 
 Material block classes:
 

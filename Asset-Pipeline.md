@@ -17,6 +17,8 @@ Authored sources include:
 - `.slang`: Slang shader source.
 - `.slangi`: shared Slang include source.
 - `.bind`: typed material interface declarations.
+- `.surface`: material G-buffer surface hook fragments.
+- `.bxdf`: deferred lighting BXDF fragments.
 
 The cook step is where shader-language compilation, metadata validation, typed material layout generation, and runtime payload construction happen. Runtime graphics consumes cooked shader bytecode and cooked asset records.
 
@@ -77,11 +79,15 @@ Shared CPU/GPU shader ABI constants live under `impl/assets/graphics` in macro-o
 
 Shader bytecode validation expects SPIR-V bytecode to be word-aligned and begin with the SPIR-V magic value. Runtime shader assets store bytecode only.
 
+The material cook can also synthesize shader entries. Materials that declare `surface` get a generated G-buffer pixel shader in the cook cache; that generated source is then prepared and compiled like other shader entries.
+
 ## Material Assets
 
 Materials are typed and shader-driven. A material asset declares:
 
 - `interface`
+- `surface`
+- `bxdf`
 - `shaders`
 - `shader_variant`
 - `parameters`
@@ -93,6 +99,10 @@ The material interface comes from a `.bind` file. A `.bind` file declares typed 
 - `material_constant`: immutable material identity data.
 - `material_mutable`: default values that can be overridden by a `MaterialInstanceComponent`.
 
+`bxdf` is required during cooking. Each unique `.bxdf` source receives a deterministic shading-model id, and the cook emits the deferred lighting dispatch module that routes pixels to the material-authored BXDF. There is no engine default BXDF.
+
+A material declares either `surface` or explicit `shaders`, not both. The normal generated path uses `surface`: the cook wraps the `.surface` hook with the engine pixel-shader authoring header and the material `.bind`, then points the material mesh stage at the shared engine mesh shader. Explicit `shaders` remains the direct stage-to-shader map.
+
 Typed material data is packed into deterministic block bytes. Runtime rendering binds material typed storage through generated typed accessors at binding `6`; legacy string lookup/fallback material binding is not part of the current renderer path.
 
 Material metadata fields are defined by `impl/assets_material/metadata.h`.
@@ -101,6 +111,7 @@ Material runtime payloads contain:
 
 - shader variant string
 - material interface name
+- shading-model id
 - typed layout hash
 - typed layout block table
 - typed layout field table
@@ -196,7 +207,7 @@ Runtime uses a parallel registration concept for codecs: the loader builds an `A
 Several `impl` modules exist mainly to cook assets:
 
 - `impl/assets_shader` — compiles Slang to SPIR-V and records shader archive entries.
-- `impl/assets_material` — validates material metadata and builds typed `.bind` layouts.
+- `impl/assets_material` — validates material metadata, builds typed `.bind` layouts, assigns BXDF shading-model ids, and emits generated material pixel shader and deferred BXDF sources.
 - `impl/assets_mesh` — cooks mesh and `skin` payloads (there is no separate `assets_skin`).
 - `impl/assets_skeleton`, `impl/assets_model` — cook skeleton and model payloads.
 - `impl/assets_csg` — cooks `csg_shape` metadata and generated shape includes.
@@ -214,6 +225,7 @@ Cooked payloads are expected to be deterministic. Determinism work includes:
 - stable shader dependency checks through alias roots
 - deterministic typed material layout metadata
 - deterministic typed block bytes
+- deterministic material-generated shader and BXDF dispatch source
 - deterministic meshlet and skeleton payload serialization
 - staged volume publication
 

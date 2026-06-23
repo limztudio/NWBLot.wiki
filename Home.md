@@ -6,7 +6,7 @@ NWBLot is a C++ game/rendering engine. The short version is:
 author assets -> cook assets -> load typed assets -> build an ECS world -> render with Vulkan
 ```
 
-The engine is easiest to understand in that order. Authored files such as `.nwb`, `.slang`, `.slangi`, and `.bind` are not interpreted directly by the runtime. They are cooked first into binary volume data. The loader mounts that cooked data, the asset manager loads typed assets from it, the project creates an ECS world, and renderer systems turn that world into GPU work.
+The engine is easiest to understand in that order. Authored files such as `.nwb`, `.slang`, `.slangi`, `.bind`, `.surface`, and `.bxdf` are not interpreted directly by the runtime. They are cooked first into binary volume data. The loader mounts that cooked data, the asset manager loads typed assets from it, the project creates an ECS world, and renderer systems turn that world into GPU work.
 
 ## Read In This Order
 
@@ -36,7 +36,7 @@ Start with the plain-language pages, then move into the implementation pages.
 - [Asset Pipeline](Asset-Pipeline): the full cook/load path.
 - [Asset Types](Asset-Types): shader, material, mesh, skin, skeleton, model, and CSG shape contracts.
 - [Cooked Volumes](Cooked-Volumes): volume segment publishing, loader mounting, and typed binary loading.
-- [Shader and Material System](Shader-and-Material-System): Slang cooking, shader archives, `.bind` files, typed layouts, and material binding.
+- [Shader and Material System](Shader-and-Material-System): Slang cooking, shader archives, `.bind` files, `.surface` hooks, `.bxdf` lighting models, typed layouts, and material binding.
 - [Mesh Model and Skinning](Mesh-Model-and-Skinning): meshlet payloads, model expansion, skeleton pose data, and GPU skinning.
 
 ### 5. Rendering

@@ -35,7 +35,7 @@ State groups owned by `RendererSystem` include:
 
 ## Mesh and Material Pass
 
-The material pass consumes ECS draw state from mesh/model/skinning components and material assets. Materials expose only the mesh and pixel stages for the ECS renderer.
+The material pass consumes ECS draw state from mesh/model/skinning components and material assets. Materials expose only the mesh and pixel stages for the ECS renderer. In the normal generated path, the material pixel stage comes from the authored `.surface` hook, and the mesh stage is the shared engine mesh shader.
 
 The render path choice is material/device dependent:
 
@@ -61,6 +61,8 @@ The material system also prunes mutable material instance cache data during ECS 
 ## Deferred Rendering
 
 The deferred subsystem creates frame targets for scene rendering, lighting, and final composition. It owns deferred lighting and composite pipelines.
+
+Deferred lighting is material-driven through BXDF dispatch. The geometry pass packs a material shading-model id into the G-buffer, and the deferred lighting shader uses the cook-generated BXDF dispatch module to call the `.bxdf` selected by the owning material.
 
 Scene camera and light data are uploaded through renderer-owned buffers. Camera state comes from scene ECS components, not from input/controller state.
 
@@ -125,7 +127,9 @@ Windowed Vulkan initialization rejects CPU-type devices (`VK_PHYSICAL_DEVICE_TYP
 
 ## Material Binding
 
-Material and shader parameter binding is typed-only at binding `6` using generated typed `.bind` helpers. Dependent mesh shaders require `NWB_MATERIAL_TYPED_BINDING == 1`.
+Material and shader parameter binding is typed-only at binding `6` using generated typed `.bind` helpers. Shaders that include a generated material bind require `NWB_MATERIAL_TYPED_BINDING == 1`.
+
+In generated materials, the pixel shader is the stage that reads typed material data through the `.surface` hook. The shared mesh shader stays generic and interface-free.
 
 The current renderer path enforces material or shader interface-name matches with stable authored instance identifiers. Legacy binding `5` and string fallback material lookup behavior are not part of the current design.
 

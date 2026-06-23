@@ -9,11 +9,15 @@ Authored shader files include:
 - `.slang`: shader source
 - `.slangi`: shared include source
 - `.nwb`: shader or include metadata
+- `.surface`: material G-buffer surface hook source
+- `.bxdf`: deferred lighting BXDF source
+- `.bind`: typed material interface declarations
 
 Shared engine shader assets live under `impl/assets/graphics`, including:
 
 - mesh runtime and binding headers
-- deferred lighting/composite shaders
+- deferred lighting framework and composite shaders
+- material pixel-shader authoring helpers
 - AVBOIT shaders
 - CSG interval shaders
 - shadow ray tracing and software traversal shaders
@@ -67,11 +71,30 @@ Renderer systems resolve shader assets by:
 
 The resolver returns a cooked virtual path, which is then loaded through `AssetManager`.
 
+## Surface And BXDF Authoring
+
+Material authoring splits geometry-buffer output from deferred lighting:
+
+- `.surface` defines `nwbMaterialSurface()`, the per-material hook that reads typed material data and returns the surface packed into the G-buffer.
+- `.bxdf` defines `NWB_DEFERRED_BXDF_FUNCTION(NwbBxdfSurface surface, uint shadowMask)`, the deferred lighting model for surfaces using that material.
+
+For materials that declare `surface`, the cook generates a G-buffer pixel shader from:
+
+- the engine pixel-shader authoring header
+- the material's generated `.bind` interface include
+- the material's `.surface` hook
+
+The generated pixel shader is compiled like any other shader entry. The material mesh stage is assigned to the shared engine mesh shader `engine/graphics/mesh/shared_ms`.
+
+For deferred lighting, the cook resolves every material `bxdf`, assigns deterministic shading-model ids by unique BXDF source, and emits `deferred/generated/bxdf_dispatch.slangi`. The lighting shader includes that generated dispatch module and routes each pixel by the shading-model id packed into the G-buffer. There is no engine default BXDF; an unknown id is intentionally visible.
+
 ## Material Metadata
 
 Material asset metadata supports these fields:
 
 - `interface`
+- `surface`
+- `bxdf`
 - `shaders`
 - `shader_variant`
 - `parameters`
@@ -80,7 +103,11 @@ Material asset metadata supports these fields:
 
 `interface` names the material interface from a `.bind` file.
 
-`shaders` maps stages to shader assets.
+`surface` names a `project/`- or `engine/`-rooted `.surface` hook. When `surface` is present and `shaders` is absent, the cook generates the material pixel shader and assigns the shared engine mesh shader.
+
+`bxdf` names a `project/`- or `engine/`-rooted `.bxdf` lighting model. It is required at cook time and is baked into the material as a shading-model id.
+
+`shaders` maps stages to shader assets for explicit materials. A material declares exactly one of `surface` or `shaders`.
 
 `shader_variant` selects the cooked shader define combination.
 
@@ -116,9 +143,13 @@ flowchart LR
     ShaderSource["Shader source<br/>.slang / .slangi"]
     ShaderMeta["Shader metadata<br/>.nwb"]
     BindSource["Interface declarations<br/>.bind"]
+    SurfaceSource["Surface hook<br/>.surface"]
+    BxdfSource["Deferred lighting model<br/>.bxdf"]
     MaterialMeta["Material metadata<br/>.nwb"]
     ShaderCook["Shader cook<br/>variants + SPIR-V"]
     BindCook["Bind cook<br/>typed layout"]
+    GeneratedPS["Generated material PS"]
+    BxdfDispatch["Generated BXDF dispatch"]
     MaterialCook["Material cook<br/>typed bytes + shader refs"]
     Archive["Shader archive index"]
     MaterialAsset["Material asset"]
@@ -127,8 +158,14 @@ flowchart LR
 
     ShaderSource --> ShaderCook
     ShaderMeta --> ShaderCook --> Archive --> Runtime
-    BindSource --> BindCook --> MaterialCook
-    MaterialMeta --> MaterialCook --> MaterialAsset --> Runtime --> Binding
+    BindSource --> BindCook --> GeneratedPS --> ShaderCook
+    SurfaceSource --> GeneratedPS
+    BxdfSource --> BxdfDispatch
+    MaterialMeta --> MaterialCook
+    BindCook --> MaterialCook
+    GeneratedPS --> MaterialCook
+    BxdfDispatch --> ShaderCook
+    MaterialCook --> MaterialAsset --> Runtime --> Binding
 ```
 
 ## Typed Layout
@@ -163,9 +200,11 @@ Material and shader parameter binding is typed-only at binding `6`.
 The renderer requires:
 
 - generated typed `.bind` helpers
-- `NWB_MATERIAL_TYPED_BINDING == 1` for dependent mesh shaders
+- `NWB_MATERIAL_TYPED_BINDING == 1` for shaders that include a generated material bind
 - material or shader interface-name match
 - stable authored instance identifiers
+
+In the generated material path, the pixel shader reads typed material data through the `.surface` hook and therefore carries the typed material bind. The shared mesh shader is generic and interface-free.
 
 Legacy binding `5` and string fallback material lookup are not part of the current renderer path.
 
@@ -193,6 +232,8 @@ The renderer consumes material data in several places:
 
 - material pipeline creation
 - shader variant selection
+- generated surface pixel shader execution
+- deferred BXDF dispatch by shading-model id
 - material pass draw item gathering
 - typed material byte upload
 - opaque pass rendering

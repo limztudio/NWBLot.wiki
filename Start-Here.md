@@ -53,6 +53,8 @@ Source assets are human-authored files. Examples include:
 - `.slang` shader files
 - `.slangi` shared shader include files
 - `.bind` material/shader interface files
+- `.surface` material surface hook fragments
+- `.bxdf` deferred lighting model fragments
 - mesh, model, skin, skeleton, and CSG authoring data
 
 These files live under shared engine asset roots such as `impl/assets` and project roots such as `Testbed/assets`.

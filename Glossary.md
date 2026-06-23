@@ -15,8 +15,9 @@ An authored asset is the source version of an asset. It is meant for humans and 
 Examples:
 
 - `Testbed/assets/materials/mat_white_opaque.nwb`
-- `Testbed/assets/shaders/bxdf.slangi`
-- `Testbed/assets/shaders/bxdf_surface.bind`
+- `Testbed/assets/shaders/surface.bind`
+- `Testbed/assets/shaders/surface.surface`
+- `Testbed/assets/shaders/lambert.bxdf`
 - shared engine shader files under `impl/assets/graphics`
 
 Authored assets are inputs to the cooker.
@@ -110,6 +111,14 @@ Runtime renderer code resolves shaders through this archive instead of compiling
 A material interface describes typed shader/material parameters. In the current material path, binding uses generated typed `.bind` helpers at binding `6`.
 
 Material and shader interface names must match, and stable authored instance identifiers are part of the contract.
+
+## Material Surface
+
+A material surface is an authored `.surface` hook that defines how a material writes its per-pixel G-buffer surface. The cook wraps it with the engine pixel-shader authoring code and the material `.bind` interface to generate the material pixel shader.
+
+## BXDF
+
+A BXDF is an authored `.bxdf` deferred lighting model. Each material names one, the cook assigns a deterministic shading-model id per unique BXDF source, and deferred lighting dispatches to it from the G-buffer id.
 
 ## Meshlet
 

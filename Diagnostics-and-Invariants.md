@@ -41,7 +41,7 @@ Several current engine rules matter when changing code:
 - Shared CPU/GPU shader ABI constants live under `impl/assets/graphics` in macro-only headers usable by C++ and Slang.
 - Material parameters are schema-driven by `.bind` files and typed generated accessors.
 - Material and shader parameter binding is typed-only at binding `6`.
-- Dependent mesh shaders require `NWB_MATERIAL_TYPED_BINDING == 1`.
+- Shaders that include a generated material bind require `NWB_MATERIAL_TYPED_BINDING == 1`.
 - Legacy material binding `5` and `nwbMaterialFind*` fallback behavior should not be reintroduced.
 - ECS infrastructure stays generic; production scene/content components live in `impl`.
 - Renderer camera state comes from scene camera components, not input/controller components.
@@ -51,13 +51,15 @@ Several current engine rules matter when changing code:
 - Asset and shader authored text files use CRLF line endings in the repository.
 - CMake/CTest verification in this repo should use the bundled tools under `__cmake/tool-venv/bin/`.
 - Project code should request shutdown through `ProjectRuntimeContext::requestQuit`.
-- Runtime graphics should not parse authored `.nwb`, `.bind`, `.slang`, or `.slangi` files.
+- Runtime graphics should not parse authored `.nwb`, `.bind`, `.slang`, `.slangi`, `.surface`, or `.bxdf` files.
 - Shared reusable shader/material assets belong under `impl/assets`.
 - Project-specific authored assets belong under project trees such as `Testbed/assets` or `tests/smoke/assets`.
 
 ## Material Invariants
 
 Material metadata fields are defined by `impl/assets_material/metadata.h`, including `two_sided`.
+
+Material metadata requires a cook-resolved `bxdf`. A material declares exactly one of `surface` or explicit `shaders`: the `surface` path generates the material pixel shader and assigns the shared engine mesh shader, while `shaders` remains the explicit stage map.
 
 Material-bind parsing normalizes typed block declarations into structs and instances, clears parser output state between parses, enforces unique symbols, and requires string-only bind-attribute arguments.
 
