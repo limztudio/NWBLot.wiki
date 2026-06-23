@@ -41,7 +41,7 @@ Shader metadata records:
 - implicit defines
 - whether mesh compute shadow emission is enabled
 
-The cooker expands define combinations into shader variants and computes dependency/source checksums for cache and determinism.
+The cooker expands define combinations into shader variants and computes dependency/source checksums for cache and determinism. Dependency checks use stable alias roots for the repository, generated cook cache, generated material bind includes, and generated CSG modules.
 
 ## Shader Compilation
 

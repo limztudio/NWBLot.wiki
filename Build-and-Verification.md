@@ -44,6 +44,10 @@ Main build presets:
 
 Engine-only and Testbed-only variants also exist for each platform/configuration.
 
+## Third-Party Packages
+
+Third-party packages are vendored under `3rd_parties/` and integrated by repository CMake, not fetched during configure. See [Third-Party Packages](Third-Party-Packages) for the current layout, `nwb_update.txt` metadata requirements, and package wiring rules.
+
 ## Linux Verification Commands
 
 On Linux in this repository, use the bundled CMake/CTest tools:

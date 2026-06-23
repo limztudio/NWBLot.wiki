@@ -222,7 +222,7 @@ The concrete `nwb_resource_cooker` command-line flags are listed in [Build and V
 Cooked payloads are expected to be deterministic. Determinism work includes:
 
 - stable virtual paths
-- stable shader dependency checks through alias roots
+- stable shader dependency checks through alias roots, including generated cook-cache sources
 - deterministic typed material layout metadata
 - deterministic typed block bytes
 - deterministic material-generated shader and BXDF dispatch source

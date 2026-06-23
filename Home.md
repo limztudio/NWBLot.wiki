@@ -54,6 +54,7 @@ Start with the plain-language pages, then move into the implementation pages.
 ### 7. Build And Project
 
 - [Build and Verification](Build-and-Verification): CMake presets, Linux verification, tests, smoke runs, and deterministic cook checks.
+- [Third-Party Packages](Third-Party-Packages): vendored package layout, `nwb_update.txt` metadata, and CMake integration rules.
 - [Testbed](Testbed): the current executable project, startup scene, controls, and latest Linux smoke result.
 
 ## One Mental Model

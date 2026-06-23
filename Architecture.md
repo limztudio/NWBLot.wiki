@@ -16,7 +16,7 @@ Major source roots:
 - `utilities/`: standalone helper tools such as `nwb_fbx_to_nwb`.
 - `logger/`: the logging client/server system (and standalone logger) used by the loader, tools, and tests.
 - `configuration/`: toolchain and build-configuration support.
-- `3rd_parties/`: flat third-party packages used by the engine.
+- `3rd_parties/`: flat, offline third-party packages used by the engine; see [Third-Party Packages](Third-Party-Packages) for vendoring metadata and CMake wiring rules.
 
 ## Layering
 
