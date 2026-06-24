@@ -9,8 +9,8 @@ Authored shader files include:
 - `.slang`: shader source
 - `.slangi`: shared include source
 - `.nwb`: shader or include metadata
-- `.surface`: material G-buffer surface hook source
-- `.bxdf`: deferred lighting BXDF source
+- `.surface`: material surface hook source
+- `.bxdf`: material lighting BXDF source
 - `.bind`: typed material interface declarations
 
 Shared engine shader assets live under `impl/assets/graphics`, including:
@@ -73,10 +73,10 @@ The resolver returns a cooked virtual path, which is then loaded through `AssetM
 
 ## Surface And BXDF Authoring
 
-Material authoring splits geometry-buffer output from deferred lighting:
+Material authoring splits surface description from lighting:
 
-- `.surface` defines `nwbMaterialSurface()`, the per-material hook that reads typed material data and returns the surface packed into the G-buffer.
-- `.bxdf` defines `NWB_DEFERRED_BXDF_FUNCTION(NwbBxdfSurface surface, uint shadowMask)`, the deferred lighting model for surfaces using that material.
+- `.surface` defines `nwbMaterialSurface()`, the per-material hook that reads typed material data and returns base color, normal, BXDF parameters, and per-hit shadow transmittance.
+- `.bxdf` defines `NWB_DEFERRED_BXDF_FUNCTION(NwbBxdfSurface surface, int2 pixel)`, the lighting model for surfaces using that material.
 
 For materials that declare `surface`, the cook generates a G-buffer pixel shader from:
 
@@ -87,6 +87,18 @@ For materials that declare `surface`, the cook generates a G-buffer pixel shader
 The generated pixel shader is compiled like any other shader entry. The material mesh stage is assigned to the shared engine mesh shader `engine/graphics/mesh/shared_ms`.
 
 For deferred lighting, the cook resolves every material `bxdf`, assigns deterministic shading-model ids by unique BXDF source, and emits `deferred/generated/bxdf_dispatch.slangi`. The lighting shader includes that generated dispatch module and routes each pixel by the shading-model id packed into the G-buffer. There is no engine default BXDF; an unknown id is intentionally visible.
+
+The same `NwbBxdfSurface` contract is shared by deferred lighting and the transparent AVBOIT accumulate path. Opaque deferred lighting builds it from the G-buffer, while AVBOIT accumulate builds it directly from the material's `.surface` hook before dispatching the material BXDF. AVBOIT passes a negative pixel sentinel to the BXDF dispatch because transparent fragments are not present in the opaque screen-space shadow target.
+
+For shadow transmittance, the cook assigns a separate `shadowTransmittanceModelId` by unique `.surface` source and emits `shadow/generated/transmittance_dispatch.slangi`. Hardware ray tracing and software GPU-BVH traversal include that dispatch, evaluate the hit material's surface hook, and multiply the running RGB transmittance for transparent occluders. Opaque occluders terminate shadow traversal without reading the hook transmittance.
+
+For transparent materials authored with `surface`, the cook also generates a per-material AVBOIT accumulate pixel shader from:
+
+- the engine AVBOIT accumulate authoring header
+- the material's generated `.bind` interface include
+- the material's `.surface` hook
+
+The transparent draw binds this generated accumulate shader so transparent color comes from the same surface and BXDF logic as the opaque path. Transparent materials authored with explicit `shaders` fall back to the engine fixed accumulate pixel shader.
 
 ## Material Metadata
 
@@ -149,7 +161,9 @@ flowchart LR
     ShaderCook["Shader cook<br/>variants + SPIR-V"]
     BindCook["Bind cook<br/>typed layout"]
     GeneratedPS["Generated material PS"]
+    GeneratedAvboitPS["Generated AVBOIT accumulate PS"]
     BxdfDispatch["Generated BXDF dispatch"]
+    ShadowDispatch["Generated shadow transmittance dispatch"]
     MaterialCook["Material cook<br/>typed bytes + shader refs"]
     Archive["Shader archive index"]
     MaterialAsset["Material asset"]
@@ -160,11 +174,16 @@ flowchart LR
     ShaderMeta --> ShaderCook --> Archive --> Runtime
     BindSource --> BindCook --> GeneratedPS --> ShaderCook
     SurfaceSource --> GeneratedPS
+    BindCook --> GeneratedAvboitPS --> ShaderCook
+    SurfaceSource --> GeneratedAvboitPS
     BxdfSource --> BxdfDispatch
+    SurfaceSource --> ShadowDispatch
     MaterialMeta --> MaterialCook
     BindCook --> MaterialCook
     GeneratedPS --> MaterialCook
+    GeneratedAvboitPS --> MaterialCook
     BxdfDispatch --> ShaderCook
+    ShadowDispatch --> ShaderCook
     MaterialCook --> MaterialAsset --> Runtime --> Binding
 ```
 
@@ -234,10 +253,11 @@ The renderer consumes material data in several places:
 - shader variant selection
 - generated surface pixel shader execution
 - deferred BXDF dispatch by shading-model id
+- shadow transmittance dispatch by surface id
 - material pass draw item gathering
 - typed material byte upload
 - opaque pass rendering
 - CSG receiver surface/cap rendering
-- transparent AVBOIT pass rendering
+- transparent AVBOIT pass rendering, including per-material accumulate shading
 
 Materials expose the mesh and pixel stages for the ECS renderer. If the device lacks native mesh shader support, the renderer derives compute-emulation resources from the authored mesh shader path rather than requiring a different authored material.

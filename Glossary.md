@@ -114,11 +114,11 @@ Material and shader interface names must match, and stable authored instance ide
 
 ## Material Surface
 
-A material surface is an authored `.surface` hook that defines how a material writes its per-pixel G-buffer surface. The cook wraps it with the engine pixel-shader authoring code and the material `.bind` interface to generate the material pixel shader.
+A material surface is an authored `.surface` hook that defines a material's base color, normal, BXDF parameters, and shadow transmittance. The cook wraps it with engine authoring code and the material `.bind` interface to generate the G-buffer pixel shader, and may also reuse it for transparent accumulation and shadow transmittance dispatch.
 
 ## BXDF
 
-A BXDF is an authored `.bxdf` deferred lighting model. Each material names one, the cook assigns a deterministic shading-model id per unique BXDF source, and deferred lighting dispatches to it from the G-buffer id.
+A BXDF is an authored `.bxdf` lighting model. Each material names one, the cook assigns a deterministic shading-model id per unique BXDF source, and deferred lighting or transparent accumulation dispatches to it from the material id.
 
 ## Meshlet
 
@@ -131,6 +131,10 @@ CSG means constructive solid geometry. NWBLot includes renderer support for CSG 
 ## AVBOIT
 
 AVBOIT is the renderer's transparency path for order-independent transparency. It is kept consistent with the opaque material helper logic and has dedicated smoke coverage.
+
+## Shadow Transmittance
+
+Shadow transmittance is the RGB light that survives a shadow ray hit. Transparent occluders compute it through their material surface hook; opaque occluders block the ray.
 
 ## Testbed
 

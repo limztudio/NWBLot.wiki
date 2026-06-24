@@ -52,12 +52,13 @@ When acceleration structures and ray tracing pipeline support are active, the re
 
 - build per-mesh BLAS resources
 - build scene TLAS resources
+- upload per-instance shadow material records
 - create RT shadow binding sets
 - create RT shadow pipeline
 - create shader table
 - render shadow visibility through ray tracing
 
-The deferred lighting pass consumes the resulting shadow visibility target.
+The ray tracing path uses an any-hit shader for material-aware shadow transmittance. Transparent hits evaluate the material surface hook through the generated transmittance dispatch and keep tracing; opaque hits terminate traversal. The deferred lighting pass consumes the resulting RGB shadow visibility target.
 
 ## Software GPU BVH Shadow Path
 
@@ -68,6 +69,8 @@ Software path work includes:
 - per-mesh BVH build or refit
 - BVH bitonic sort resources
 - scene BVH buffers
+- per-mesh normal/UV attribute buffers for hit shading
+- per-instance shadow material records
 - software shadow compute pipeline
 - software shadow binding set
 - GPU traversal into the same shadow visibility target
@@ -82,9 +85,9 @@ Debug builds may run BVH self-tests. There are three self-test functions:
 
 Deferred lighting always samples shadow visibility. Therefore:
 
-- hardware RT writes it when available
-- software BVH writes it when selected
-- otherwise renderer clears it to all-lit
+- hardware RT writes RGB transmittance when available
+- software BVH writes RGB transmittance when selected
+- otherwise renderer clears it to all-lit white
 
 This avoids stale occlusion data affecting later frames.
 

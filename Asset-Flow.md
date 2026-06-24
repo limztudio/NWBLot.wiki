@@ -24,8 +24,8 @@ Common source asset forms include:
 - `.slang` shader source
 - `.slangi` shader include files
 - `.bind` typed shader/material interface declarations
-- `.surface` material G-buffer surface hooks
-- `.bxdf` deferred lighting BXDF fragments
+- `.surface` material surface hooks
+- `.bxdf` material lighting BXDF fragments
 - mesh/model/skin/skeleton source metadata
 - CSG shape metadata and evaluator shader includes
 
@@ -71,11 +71,14 @@ Material cooking packs:
 - shader and variant references
 - material interface identity
 - material shading-model id from its `bxdf`
+- material shadow-transmittance id from its `surface`
 - typed block layout
 - packed parameter bytes
 - stable instance identifiers
 
 When a material declares `surface` instead of explicit `shaders`, the cook generates a G-buffer pixel shader from the engine pixel-shader authoring header, the material `.bind`, and the `.surface` hook. It then assigns that generated pixel shader plus the shared engine mesh shader as the material's stage shaders.
+
+For transparent surface-authored materials, the cook also generates an AVBOIT accumulate pixel shader from the same `.bind` and `.surface` pair. Shadow backends use the cooked shadow-transmittance id to dispatch the surface hook for transparent occluder transmittance.
 
 Mesh/model/skinning cooking prepares renderer-usable geometry and animation data, including meshlet payloads, model hierarchy data, skin data, and skeleton pose data.
 

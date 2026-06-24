@@ -64,6 +64,8 @@ The deferred subsystem creates frame targets for scene rendering, lighting, and 
 
 Deferred lighting is material-driven through BXDF dispatch. The geometry pass packs a material shading-model id into the G-buffer, and the deferred lighting shader uses the cook-generated BXDF dispatch module to call the `.bxdf` selected by the owning material.
 
+The BXDF surface contract is shared with AVBOIT accumulate shaders. Opaque lighting reconstructs the surface from the G-buffer; transparent accumulate draws build it directly from the material surface hook, then dispatch the same material BXDF.
+
 Scene camera and light data are uploaded through renderer-owned buffers. Camera state comes from scene ECS components, not from input/controller state.
 
 The composite pass samples the renderer's accumulated outputs and writes to the presentation framebuffer.
@@ -101,6 +103,8 @@ Transparent rendering uses AVBOIT-style passes. The renderer owns AVBOIT targets
 
 Transparent rendering stays material-driven and shares scene lighting data with the deferred path.
 
+Surface-authored transparent materials can carry a cook-generated AVBOIT accumulate pixel shader. That shader evaluates the material `.surface` hook and material BXDF for the transparent fragment before applying AVBOIT accumulation, so transparent color is no longer limited to the fixed engine accumulate shader. Transparent materials authored with explicit `shaders` still use the fixed accumulate shader.
+
 The renderer clears AVBOIT targets when transparent renderers exist or when stale transparent target data needs clearing after a previous transparent frame.
 
 ## Ray Tracing and Shadows
@@ -115,7 +119,9 @@ When available, runtime ray tracing builds BLAS/TLAS resources and uses ray trac
 
 When hardware ray tracing is unavailable, the renderer can use software/GPU-BVH shadow visibility paths built from available mesh/runtime data.
 
-The deferred lighting pass samples the same visibility image either way. When no shadow backend writes it for a frame, the image is cleared to an all-lit state so lighting does not read stale data.
+Both shadow backends use per-instance material records for shadow occluders. Transparent occluders evaluate the material surface hook through the cook-generated shadow transmittance dispatch, multiply the running RGB transmittance, and continue traversal. Opaque occluders zero transmittance and terminate traversal.
+
+The deferred lighting pass samples the same visibility image either way. When no shadow backend writes it for a frame, the image is cleared to an all-lit white state so lighting does not read stale data.
 
 In debug builds, the ray tracing subsystem can run BVH self-tests: a sort self-test, a build self-test (which also validates refit as a second phase), and a scene BVH self-test.
 

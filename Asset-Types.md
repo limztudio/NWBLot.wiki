@@ -56,11 +56,13 @@ Runtime payload:
 - shader variant string
 - material interface name
 - shading-model id
+- shadow-transmittance model id
 - typed layout hash
 - typed layout blocks
 - typed layout fields
 - packed typed block bytes
 - stage shader references
+- optional AVBOIT accumulate pixel shader reference
 - transparent flag
 - two-sided flag
 
@@ -77,7 +79,7 @@ Supported metadata fields are:
 
 There is no `asset.alpha` material metadata field in the current schema.
 
-`bxdf` is required during cooking and selects the deferred lighting model for the material. A material declares exactly one of `surface` or explicit `shaders`: `surface` lets the cook generate the G-buffer pixel shader and assign the shared engine mesh shader, while `shaders` directly maps supported stages to authored shader assets.
+`bxdf` is required during cooking and selects the deferred lighting model for the material. A material declares exactly one of `surface` or explicit `shaders`: `surface` lets the cook generate the G-buffer pixel shader, assign the shared engine mesh shader, assign the shadow-transmittance model id, and generate a transparent accumulate shader when `transparent` is set. `shaders` directly maps supported stages to authored shader assets.
 
 Material block classes:
 

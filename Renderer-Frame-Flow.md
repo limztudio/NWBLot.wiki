@@ -151,9 +151,9 @@ The renderer has one shadow visibility target consumed by deferred lighting.
 
 During render:
 
-- hardware ray tracing writes visibility when acceleration structure support is active and prepared resources are ready
-- software GPU BVH traversal writes visibility when hardware ray tracing is unavailable but software resources are ready
-- otherwise the visibility image is cleared to all-lit
+- hardware ray tracing writes RGB visibility when acceleration structure support is active and prepared resources are ready
+- software GPU BVH traversal writes RGB visibility when hardware ray tracing is unavailable but software resources are ready
+- otherwise the visibility image is cleared to all-lit white
 
 Deferred lighting always samples the visibility image, so it must never contain stale data.
 

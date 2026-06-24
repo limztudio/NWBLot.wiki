@@ -103,6 +103,8 @@ Cap rendering fills surfaces exposed by CSG operations. Cap behavior must stay a
 
 Transparent materials use the AVBOIT path. Material assets still drive transparent rendering; transparent rendering is not a separate untyped shader path.
 
+For surface-authored transparent materials, the cook generates a transparent accumulate pixel shader that evaluates the material `.surface` hook, builds a BXDF surface, and dispatches the material's `.bxdf` before applying AVBOIT accumulation. Explicit-shader transparent materials fall back to the engine fixed accumulate shader.
+
 AVBOIT resources include:
 
 - low-resolution raster/coverage targets
@@ -131,6 +133,8 @@ The dispatches interleave with the material passes (occupancy -> depth warp -> e
 
 Transparent rendering shares scene camera, light, material, and CSG state with the opaque path.
 
+Transparent shadowing is also material-driven. Transparent occluders contribute RGB transmittance from the same surface hook used by the raster paths, and both hardware ray tracing and software GPU-BVH shadows consume the cook-generated transmittance dispatch.
+
 The transparent path uses the same renderer state, then runs the AVBOIT sequence before final composition:
 
 ```mermaid
@@ -154,6 +158,7 @@ flowchart TD
 Smoke coverage includes:
 
 - transparent multi-object rendering
+- material-shaded transparent accumulation and colored shadow transmittance
 - transparent CSG early/mid/late captures
 - visible CSG capture
 - compute-emulated CSG capture

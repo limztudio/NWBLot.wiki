@@ -69,11 +69,13 @@ Half typed-layout support is append-only. Half fields are packed as 16-bit value
 
 ## Renderer Invariants
 
-Renderer shading remains material-driven. AVBOIT transparency stays consistent with opaque helper logic, including close-up aliasing mitigation and transparent multi-object smoke regression coverage.
+Renderer shading remains material-driven. AVBOIT transparency stays consistent with opaque helper logic, including close-up aliasing mitigation, per-material accumulate shading for surface-authored transparent materials, and transparent multi-object smoke regression coverage.
+
+Transparent shadow transmittance is material-driven. Hardware RT and software GPU-BVH shadows should both evaluate the cook-generated transmittance dispatch for transparent occluders and write compatible RGB visibility.
 
 Renderer CSG work must keep preview and commit viability aligned across sequential cuts with deterministic CPU-side rebuild or remesh and attribute-aware wall/cap handling.
 
-Deferred lighting always samples shadow visibility. If neither hardware RT nor software BVH writes the visibility image in a frame, the renderer must clear it to all-lit.
+Deferred lighting always samples shadow visibility. If neither hardware RT nor software BVH writes the visibility image in a frame, the renderer must clear it to all-lit white.
 
 Renderer pipeline caches must account for framebuffer/render-target compatibility, not just material or shader identity.
 
