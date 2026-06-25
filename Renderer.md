@@ -28,7 +28,8 @@ State groups owned by `RendererSystem` include:
 - AVBOIT state
 - ray tracing state
 - prepared CSG frame state
-- prepared render command list
+- validated render command list
+- validated shadow preparation command list
 - prepared shadow visibility state
 
 `RendererSystem` declares read access to active camera, transforms, cameras, renderer components, material instances, CSG receivers, and CSG cutters.

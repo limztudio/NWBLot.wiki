@@ -96,9 +96,9 @@ Examples:
 
 The point of ECS update is to make current scene state explicit before render work is prepared.
 
-## Renderer Prepare
+## Renderer Validation And Prepare
 
-The renderer prepare phase checks whether frame resources are valid for the current framebuffer size and sample count. It creates or reuses targets, buffers, binding layouts, binding sets, pipelines, and command lists.
+Before per-frame preparation, render passes validate resources for the current framebuffer size and sample count. Validation creates or reuses command lists, targets, buffers, binding layouts, binding sets, and pipelines. Preparation then consumes the validated resources and builds frame-local state.
 
 Renderer preparation also gathers scene data:
 

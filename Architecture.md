@@ -6,7 +6,7 @@ NWBLot is not arranged as a single monolithic application. It is organized aroun
 
 Major source roots:
 
-- `global/`: platform-independent utilities, containers, strings, smart pointers, math, filesystem helpers, compile/platform macros, synchronization primitives, process helpers, atomics, and low-level algorithms.
+- `global/`: platform-independent utilities, containers, strings, smart pointers, math, filesystem helpers, text helpers, blocking read/write helpers, compile/platform macros, synchronization primitives, process helpers, atomics, and low-level algorithms.
 - `core/`: reusable engine services, including allocation, application/log helpers, crash capture, assets, filesystem volumes, frame/window loop, input, graphics, ECS, mesh utilities, metascript parsing, performance capture, and telemetry.
 - `impl/`: concrete engine implementations built on `core`, including authored/cooked asset types, asset cookers, ECS scene/content components, renderer systems, mesh/skinning/model systems, CSG integration, and ImGui integration.
 - `resource_cooker/`: the executable that scans authored asset roots and writes cooked runtime volume data.
@@ -53,7 +53,9 @@ Important ownership boundaries:
 - row-stored matrix conventions
 - fixed/vector/hash containers
 - string and compact string types
+- shared text helpers such as trimming, prefix checks, UTF-8 decoding, BOM stripping, and JSON text escaping
 - filesystem paths and archive helpers
+- platform blocking I/O helpers for complete file-descriptor or handle reads/writes
 - process and shared-library helpers
 - platform/compiler macros
 - smart pointers and refcount helpers

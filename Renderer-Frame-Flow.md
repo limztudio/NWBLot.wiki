@@ -16,11 +16,12 @@ Validation work includes:
 
 1. log ray tracing capability once
 2. ignore zero-size frames
-3. create or reuse deferred frame targets
-4. create deferred composite pipeline for the current presentation framebuffer
-5. create AVBOIT pipelines
-6. create mesh view buffer
-7. create CSG interval peel resources
+3. create or reuse the main render command list and shadow preparation command list
+4. create or reuse deferred frame targets
+5. create deferred composite pipeline for the current presentation framebuffer
+6. create AVBOIT pipelines
+7. create mesh view buffer
+8. create CSG interval peel resources
 
 If any required resource cannot be created, validation fails and the frame should not proceed through the normal renderer path.
 
@@ -36,7 +37,7 @@ If any required resource cannot be created, validation fails and the frame shoul
 - AVBOIT state
 - ray tracing state
 
-It also clears the prepared command list and shadow visibility readiness flag.
+It also clears the validated render command list, shadow preparation command list, prepared CSG frame state, and shadow visibility readiness flag.
 
 ## Prepare Resources
 
@@ -44,31 +45,30 @@ It also clears the prepared command list and shadow visibility readiness flag.
 
 Main steps:
 
-1. reset prepared render command list
-2. clear prepared shadow visibility readiness
-3. reject null framebuffer
-4. prune unused runtime mesh resources
-5. reset prepared CSG frame state
-6. skip most work if deferred targets are not valid
-7. build CSG frame state when CSG candidates exist
-8. prepare opaque material pass resources
-9. prepare AVBOIT resources if transparent renderers exist
-10. create the prepared render command list
-11. create a shadow preparation command list
-12. prepare shadow visibility resources
-13. execute the shadow preparation command list
+1. clear prepared shadow visibility readiness
+2. reject null framebuffer
+3. prune unused runtime mesh resources
+4. reset prepared CSG frame state
+5. skip most work if deferred targets are not valid
+6. build CSG frame state when CSG candidates exist
+7. prepare opaque material pass resources
+8. prepare AVBOIT resources if transparent renderers exist
+9. verify the render command list was validated
+10. verify the shadow preparation command list was validated
+11. prepare shadow visibility resources
+12. execute the shadow preparation command list
 
 Shadow resources are prepared before the main render command list so BLAS/TLAS or software BVH work is ready for the render phase.
 
 ## Render Command List
 
-`render(framebuffer)` consumes prepared state and records scene work into the prepared command list.
+`render(framebuffer)` consumes prepared state and records scene work into the validated render command list.
 
 The high-level command flow is:
 
 1. reject null framebuffer or invalid deferred targets
 2. reject missing prepared CSG frame state
-3. open the prepared command list
+3. open the validated render command list
 4. start frame GPU timing scope
 5. update mesh view buffer
 6. update scene shading buffer
