@@ -74,6 +74,14 @@ Telemetry capture options can include:
 
 Telemetry events include text logs, diagnostics, frame graph frames, perf frames, and memory frames depending on capture flags.
 
+## Perf And GPU Timing
+
+Perf capture can be enabled independently from telemetry upload. `ProjectRuntimeContext::setPerfCapture(Core::Perf::CaptureOptions::GpuTimingOnly())` enables the perf-session sink and the graphics GPU query recorder, and `ProjectRuntimeContext::gpuTimingView()` exposes the read-only timing view to project code.
+
+Renderer command recording publishes per-pass GPU scopes such as shadow visibility, caustic photons, caustic resolve, deferred lighting, material draws, CSG work, and AVBOIT passes. GPU timing is asynchronous: the visible timing window reflects previously collected query results rather than the work submitted later in the same project update.
+
+Smoke projects use `GpuPassTimingProbe` to fold per-pass GPU timing over short intervals and log average/min/max milliseconds per scope. The transparent multi and skinned caustic smoke projects opt into this path so caustic photon, caustic resolve, shadow, and skinning costs are visible in runtime logs.
+
 ## Frame Graph
 
 `Core::Telemetry::FrameGraphRegistry` owns frame graph contributors. `RendererSystem` implements `IFrameGraphContributor`, and Testbed registers it with the context frame graph registry after creating the world.
@@ -89,6 +97,7 @@ Window capture smoke tests can validate:
 - expected visible content
 - expected transparent content
 - expected CSG content
+- expected caustic content
 - expected log message
 - rejected log message
 
@@ -96,6 +105,7 @@ Examples:
 
 - compute-emulated CSG smoke expects a log message indicating `CS + PS` was selected by compiling a mesh shader for compute emulation
 - transparent CSG smoke rejects `[ERROR]` and shader resolution failures
+- caustic smoke tests reject `[ERROR]` and shader resolution failures while reporting per-pass GPU timing when perf capture is enabled
 - Testbed smoke captures `testbed_window_capture.bmp`
 
 ## Testbed Startup Log

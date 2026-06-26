@@ -104,7 +104,7 @@ Transparent rendering uses AVBOIT-style passes. The renderer owns AVBOIT targets
 
 Transparent rendering stays material-driven and shares scene lighting data with the deferred path.
 
-Surface-authored transparent materials can carry a cook-generated AVBOIT accumulate pixel shader. That shader evaluates the material `.surface` hook and material BXDF for the transparent fragment before applying AVBOIT accumulation, so transparent color is no longer limited to the fixed engine accumulate shader. Transparent materials authored with explicit `shaders` still use the fixed accumulate shader.
+Surface-authored transparent materials can carry cook-generated AVBOIT occupancy, extinction, and accumulate pixel shaders. Those shaders evaluate the same material `.surface` hook, and the accumulate shader dispatches the material BXDF for the transparent fragment before applying AVBOIT accumulation, so transparent color is no longer limited to the fixed engine accumulate shader. Transparent materials authored with explicit `shaders` still use the fixed transparent shaders.
 
 The renderer clears AVBOIT targets when transparent renderers exist or when stale transparent target data needs clearing after a previous transparent frame.
 
@@ -125,6 +125,21 @@ Both shadow backends use per-instance material records for shadow occluders. Tra
 The deferred lighting pass samples the same visibility image either way. When no shadow backend writes it for a frame, the image is cleared to an all-lit white state so lighting does not read stale data.
 
 In debug builds, the ray tracing subsystem can run BVH self-tests: a sort self-test, a build self-test (which also validates refit as a second phase), and a scene BVH self-test.
+
+## Refractive Caustics
+
+The ray tracing subsystem also owns refractive caustic work. Materials opt in with the `refractive` metadata flag, while shader-side `.surface` output carries the actual refraction and transmission values.
+
+Caustic work uses two backend-specific photon producers:
+
+- hardware ray tracing over the scene TLAS
+- software compute traversal over the software scene BVH and per-mesh BVHs
+
+Both producers splat into the same RGB integer accumulator. A shared compute resolve converts that accumulator into a screen-space caustic irradiance texture through a prepare pass and spatial edge-aware a-trous wavelet passes. Deferred lighting samples the resolved irradiance additively before tone mapping.
+
+The caustic irradiance target is cleared to black every frame. If no caustic light, refractive caster, or traceable scene exists, the black target is the additive no-op.
+
+Skinned refractors use the mesh skinning system's per-frame normal repack so refractive shadow and caustic rays use live deformed normals.
 
 ## Feature-Gated Vulkan Paths
 
@@ -158,6 +173,7 @@ Main outputs:
 
 - deferred frame targets
 - shadow visibility image
+- caustic irradiance image
 - AVBOIT targets
 - presentation framebuffer composite
 - GPU timing scopes

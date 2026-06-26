@@ -62,9 +62,10 @@ Runtime payload:
 - typed layout fields
 - packed typed block bytes
 - stage shader references
-- optional AVBOIT accumulate pixel shader reference
+- optional AVBOIT occupancy, extinction, and accumulate pixel shader references
 - transparent flag
 - two-sided flag
+- refractive flag
 
 Supported metadata fields are:
 
@@ -76,10 +77,13 @@ Supported metadata fields are:
 - `parameters`
 - `transparent`
 - `two_sided`
+- `refractive`
 
 There is no `asset.alpha` material metadata field in the current schema.
 
-`bxdf` is required during cooking and selects the deferred lighting model for the material. A material declares exactly one of `surface` or explicit `shaders`: `surface` lets the cook generate the G-buffer pixel shader, assign the shared engine mesh shader, assign the shadow-transmittance model id, and generate a transparent accumulate shader when `transparent` is set. `shaders` directly maps supported stages to authored shader assets.
+`bxdf` is required during cooking and selects the deferred lighting model for the material. A material declares exactly one of `surface` or explicit `shaders`: `surface` lets the cook generate the G-buffer pixel shader, assign the shared engine mesh shader, assign the shadow-transmittance model id, and generate transparent occupancy/extinction/accumulate shaders when `transparent` is set. `shaders` directly maps supported stages to authored shader assets.
+
+`refractive` is a caster classification for refractive shadow and caustic work. It is separate from `transparent`; the material `.surface` hook supplies refraction and transmission values.
 
 Material block classes:
 

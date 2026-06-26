@@ -114,7 +114,7 @@ Material and shader interface names must match, and stable authored instance ide
 
 ## Material Surface
 
-A material surface is an authored `.surface` hook that defines a material's base color, normal, BXDF parameters, and shadow transmittance. The cook wraps it with engine authoring code and the material `.bind` interface to generate the G-buffer pixel shader, and may also reuse it for transparent accumulation and shadow transmittance dispatch.
+A material surface is an authored `.surface` hook that defines a material's base color, normal, alpha, BXDF parameters, shadow transmittance, and shader-side refraction values. The cook wraps it with engine authoring code and the material `.bind` interface to generate the G-buffer pixel shader, and may also reuse it for transparent AVBOIT passes, shadow transmittance dispatch, and refractive caustics.
 
 ## BXDF
 

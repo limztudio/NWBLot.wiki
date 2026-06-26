@@ -72,13 +72,14 @@ Material cooking packs:
 - material interface identity
 - material shading-model id from its `bxdf`
 - material shadow-transmittance id from its `surface`
+- material refractive-caster classification
 - typed block layout
 - packed parameter bytes
 - stable instance identifiers
 
 When a material declares `surface` instead of explicit `shaders`, the cook generates a G-buffer pixel shader from the engine pixel-shader authoring header, the material `.bind`, and the `.surface` hook. It then assigns that generated pixel shader plus the shared engine mesh shader as the material's stage shaders.
 
-For transparent surface-authored materials, the cook also generates an AVBOIT accumulate pixel shader from the same `.bind` and `.surface` pair. Shadow backends use the cooked shadow-transmittance id to dispatch the surface hook for transparent occluder transmittance.
+For transparent surface-authored materials, the cook also generates AVBOIT occupancy, extinction, and accumulate pixel shaders from the same `.bind` and `.surface` pair. Shadow backends use the cooked shadow-transmittance id to dispatch the surface hook for transparent occluder transmittance, and caustic paths use the refractive material flag plus `.surface` refraction values to identify and trace refractive casters.
 
 Mesh/model/skinning cooking prepares renderer-usable geometry and animation data, including meshlet payloads, model hierarchy data, skin data, and skeleton pose data.
 

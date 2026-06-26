@@ -81,7 +81,22 @@ Debug builds may run BVH self-tests. There are three self-test functions:
 - BVH build (which also validates refit as a second phase)
 - scene BVH
 
-## Visibility Target Rule
+## Refractive Caustic Path
+
+Refractive materials can participate in caustic rendering when they are marked with the material `refractive` flag and the scene has at least one light with a caustic slot. The flag is separate from `transparent`; material `.surface` code provides the actual IOR, thickness, transmission, and tint values used by the shader paths.
+
+Both ray tracing backends have caustic photon producers:
+
+- hardware ray tracing dispatches a ray-generation shader over the scene TLAS
+- software fallback dispatches a compute shader over the software scene BVH and per-mesh BVHs
+
+Both producers use the same photon push-constant layout, target refractive instance bounds, trace iterative refraction through the material surface data, and splat RGB flux into the same integer screen-space accumulator. The shared resolve pass converts that accumulator into the caustic irradiance texture that deferred lighting samples.
+
+The resolve is spatial, not temporal. It prepares the fixed-point accumulator once, then runs edge-aware a-trous wavelet passes through ping-pong irradiance/scratch targets. The irradiance target is cleared to black each frame; black is the additive identity, so a frame with no caustic work is a no-op for lighting.
+
+Skinned refractors use a per-frame normal repack path so ray-traced shadows and caustics read live deformed normals instead of bind-pose attributes.
+
+## Visibility And Caustic Target Rules
 
 Deferred lighting always samples shadow visibility. Therefore:
 
@@ -90,6 +105,13 @@ Deferred lighting always samples shadow visibility. Therefore:
 - otherwise renderer clears it to all-lit white
 
 This avoids stale occlusion data affecting later frames.
+
+Deferred lighting also samples caustic irradiance. Therefore:
+
+- hardware RT and software BVH caustic producers write the same accumulator/resolve target
+- otherwise renderer clears the caustic irradiance target to black
+
+This keeps additive caustic lighting deterministic and prevents stale focused light from affecting later frames.
 
 ## Vulkan Device Policy
 

@@ -1,6 +1,6 @@
 # CSG and Transparency
 
-NWBLot integrates CSG and transparent rendering into the material-driven renderer. CSG receivers and cutters are ECS components; shape definitions and shader modules are cooked assets; transparent rendering uses AVBOIT-style passes that share the same scene lighting and material infrastructure as opaque rendering.
+NWBLot integrates CSG, transparent rendering, and refractive caustics into the material-driven renderer. CSG receivers and cutters are ECS components; shape definitions and shader modules are cooked assets; transparent rendering uses AVBOIT-style passes that share the same scene lighting and material infrastructure as opaque rendering.
 
 ## CSG Components
 
@@ -103,7 +103,7 @@ Cap rendering fills surfaces exposed by CSG operations. Cap behavior must stay a
 
 Transparent materials use the AVBOIT path. Material assets still drive transparent rendering; transparent rendering is not a separate untyped shader path.
 
-For surface-authored transparent materials, the cook generates a transparent accumulate pixel shader that evaluates the material `.surface` hook, builds a BXDF surface, and dispatches the material's `.bxdf` before applying AVBOIT accumulation. Explicit-shader transparent materials fall back to the engine fixed accumulate shader.
+For surface-authored transparent materials, the cook generates transparent occupancy, extinction, and accumulate pixel shaders from the same `.bind` and `.surface` pair. The accumulate shader evaluates the material `.surface` hook, builds a BXDF surface, and dispatches the material's `.bxdf` before applying AVBOIT accumulation. Explicit-shader transparent materials fall back to the engine fixed transparent shaders.
 
 AVBOIT resources include:
 
@@ -135,6 +135,19 @@ Transparent rendering shares scene camera, light, material, and CSG state with t
 
 Transparent shadowing is also material-driven. Transparent occluders contribute RGB transmittance from the same surface hook used by the raster paths, and both hardware ray tracing and software GPU-BVH shadows consume the cook-generated transmittance dispatch.
 
+## Refractive Caustics
+
+Refractive caustics are tied to material authoring, not to a separate hard-coded glass path. A material marked `refractive` is eligible as a caustic caster; its `.surface` hook supplies the shader-side refraction and transmission values. Lights with caustic slots provide the emission source.
+
+The renderer supports both backend paths:
+
+- hardware ray tracing traces caustic photons through the TLAS
+- software fallback traces caustic photons through the software scene BVH and per-mesh BVHs
+
+Both paths target refractive instance bounds, splat photon flux into the same RGB integer accumulator, and use the same resolve pass. The resolve writes screen-space caustic irradiance that deferred lighting adds before tone mapping. The target is cleared to black each frame, so absent caustic work contributes nothing.
+
+Skinned refractive meshes use a per-frame normal repack before trace work so shadows and caustics bend from the live deformed normals.
+
 The transparent path uses the same renderer state, then runs the AVBOIT sequence before final composition:
 
 ```mermaid
@@ -159,6 +172,9 @@ Smoke coverage includes:
 
 - transparent multi-object rendering
 - material-shaded transparent accumulation and colored shadow transmittance
+- caustic sphere rendering
+- hardware/software caustic producer parity through forced software-emulation smoke targets
+- skinned glass caustics with early/mid/late captures
 - transparent CSG early/mid/late captures
 - visible CSG capture
 - compute-emulated CSG capture

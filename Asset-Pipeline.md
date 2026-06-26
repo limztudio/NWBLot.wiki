@@ -79,7 +79,7 @@ Shared CPU/GPU shader ABI constants live under `impl/assets/graphics` in macro-o
 
 Shader bytecode validation expects SPIR-V bytecode to be word-aligned and begin with the SPIR-V magic value. Runtime shader assets store bytecode only.
 
-The material cook can also synthesize shader entries. Materials that declare `surface` get a generated G-buffer pixel shader in the cook cache; surface-authored transparent materials also get a generated AVBOIT accumulate pixel shader. Generated sources are prepared and compiled like other shader entries.
+The material cook can also synthesize shader entries. Materials that declare `surface` get a generated G-buffer pixel shader in the cook cache; surface-authored transparent materials also get generated AVBOIT occupancy, extinction, and accumulate pixel shaders. Generated sources are prepared and compiled like other shader entries.
 
 ## Material Assets
 
@@ -93,6 +93,7 @@ Materials are typed and shader-driven. A material asset declares:
 - `parameters`
 - `transparent`
 - `two_sided`
+- `refractive`
 
 The material interface comes from a `.bind` file. A `.bind` file declares typed blocks, fields, defaults, and block classes:
 
@@ -103,7 +104,9 @@ The material interface comes from a `.bind` file. A `.bind` file declares typed 
 
 Each unique `.surface` source also receives a deterministic shadow-transmittance id. The cook emits a shadow transmittance dispatch module that lets hardware RT and software GPU-BVH shadow paths evaluate a hit material's surface hook for RGB transmittance.
 
-A material declares either `surface` or explicit `shaders`, not both. The normal generated path uses `surface`: the cook wraps the `.surface` hook with the engine pixel-shader authoring header and the material `.bind`, then points the material mesh stage at the shared engine mesh shader. If the material is transparent, the cook also wraps the same `.surface` hook with the AVBOIT accumulate authoring header. Explicit `shaders` remains the direct stage-to-shader map.
+A material declares either `surface` or explicit `shaders`, not both. The normal generated path uses `surface`: the cook wraps the `.surface` hook with the engine pixel-shader authoring header and the material `.bind`, then points the material mesh stage at the shared engine mesh shader. If the material is transparent, the cook also wraps the same `.surface` hook with the AVBOIT occupancy, extinction, and accumulate authoring headers. Explicit `shaders` remains the direct stage-to-shader map.
+
+`refractive` classifies a material as a refractive caster for shadow and caustic work. It does not store refraction values in metadata; those values are produced by the `.surface` hook.
 
 Typed material data is packed into deterministic block bytes. Runtime rendering binds material typed storage through generated typed accessors at binding `6`; legacy string lookup/fallback material binding is not part of the current renderer path.
 
@@ -120,9 +123,10 @@ Material runtime payloads contain:
 - typed layout field table
 - typed block bytes
 - per-stage shader references
-- optional AVBOIT accumulate pixel shader reference
+- optional AVBOIT occupancy, extinction, and accumulate pixel shader references
 - transparent flag
 - two-sided flag
+- refractive flag
 
 ## Mesh Assets
 
@@ -211,7 +215,7 @@ Runtime uses a parallel registration concept for codecs: the loader builds an `A
 Several `impl` modules exist mainly to cook assets:
 
 - `impl/assets_shader` — compiles Slang to SPIR-V and records shader archive entries.
-- `impl/assets_material` — validates material metadata, builds typed `.bind` layouts, assigns BXDF shading-model and shadow-transmittance ids, and emits generated material pixel shader, AVBOIT accumulate pixel shader, deferred BXDF, and shadow transmittance sources.
+- `impl/assets_material` — validates material metadata, builds typed `.bind` layouts, assigns BXDF shading-model and shadow-transmittance ids, and emits generated material pixel shader, AVBOIT occupancy/extinction/accumulate pixel shaders, deferred BXDF, and shadow transmittance sources.
 - `impl/assets_mesh` — cooks mesh and `skin` payloads (there is no separate `assets_skin`).
 - `impl/assets_skeleton`, `impl/assets_model` — cook skeleton and model payloads.
 - `impl/assets_csg` — cooks `csg_shape` metadata and generated shape includes.

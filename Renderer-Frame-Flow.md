@@ -55,10 +55,10 @@ Main steps:
 8. prepare AVBOIT resources if transparent renderers exist
 9. verify the render command list was validated
 10. verify the shadow preparation command list was validated
-11. prepare shadow visibility resources
+11. prepare shadow visibility and caustic resources
 12. execute the shadow preparation command list
 
-Shadow resources are prepared before the main render command list so BLAS/TLAS or software BVH work is ready for the render phase.
+Shadow and caustic trace resources are prepared before the main render command list so BLAS/TLAS or software BVH work is ready for the render phase.
 
 ## Render Command List
 
@@ -86,12 +86,14 @@ The high-level command flow is:
 18. render CSG interval caps
 19. end the current render pass
 20. render or clear shadow visibility
-21. render deferred lighting
-22. clear AVBOIT targets when needed
-23. render AVBOIT passes when transparent renderers exist
-24. transition composite bindings
-25. render deferred composite into the presentation framebuffer
-26. close and execute the command list
+21. clear caustic targets
+22. render hardware or software caustic photons and resolve when caustic work exists
+23. render deferred lighting
+24. clear AVBOIT targets when needed
+25. render AVBOIT passes when transparent renderers exist
+26. transition composite bindings
+27. render deferred composite into the presentation framebuffer
+28. close and execute the command list
 
 That command flow fits together like this:
 
@@ -107,6 +109,7 @@ flowchart TD
     Opaque["Render opaque material draws"]
     CsgWork["Receiver surfaces<br/>intervals<br/>CSG draws and caps"]
     Shadows["Render or clear shadow visibility"]
+    Caustics["Clear caustic targets<br/>produce photons and resolve when active"]
     Lighting["Deferred lighting"]
     Transparent{"Transparent renderers?"}
     Avboit["AVBOIT passes"]
@@ -116,7 +119,7 @@ flowchart TD
     Validate --> Prepare --> ShadowPrep --> Render --> Scene --> Gather --> Csg
     Csg -->|no| Opaque
     Csg -->|yes| CsgWork --> Opaque
-    Opaque --> Shadows --> Lighting --> Transparent
+    Opaque --> Shadows --> Caustics --> Lighting --> Transparent
     Transparent -->|yes| Avboit --> Composite
     Transparent -->|no| Composite
     Composite --> Execute
@@ -142,6 +145,7 @@ The renderer updates:
 - material typed bytes
 - CSG frame data
 - shadow visibility resources
+- caustic accumulator, scratch, and irradiance resources
 
 Camera data comes from `ActiveCameraComponent`, `CameraComponent`, and `TransformComponent`. Light data comes from `LightComponent` plus scene transform data.
 
@@ -157,12 +161,24 @@ During render:
 
 Deferred lighting always samples the visibility image, so it must never contain stale data.
 
+## Caustic Irradiance
+
+The renderer has one caustic irradiance target consumed by deferred lighting as additive, scene-referred light.
+
+During render:
+
+- hardware ray tracing writes caustic photons when acceleration structure support is active and caustic resources are ready
+- software GPU BVH traversal writes caustic photons when hardware ray tracing is unavailable but software resources are ready
+- otherwise the irradiance image remains black after the per-frame clear
+
+Both producers write a shared RGB integer accumulator, and the common resolve pass converts it to the irradiance target through a spatial a-trous wavelet sequence. Deferred lighting samples the result before tone mapping and multiplies it by receiver albedo.
+
 ## Deferred Lighting and Composite
 
-After material and CSG work, deferred lighting reads scene buffers, G-buffer/deferred targets, and shadow visibility.
+After material, CSG, shadow, and caustic work, deferred lighting reads scene buffers, G-buffer/deferred targets, shadow visibility, and caustic irradiance.
 
 The composite pass then writes to the presentation framebuffer. Transparent AVBOIT output is integrated before or during final composition depending on the target path.
 
 ## GPU Timing and Telemetry
 
-Renderer command recording includes GPU timing scopes such as frame, opaque regular, opaque CSG receiver surface, and opaque CSG. `RendererSystem` also implements `IFrameGraphContributor`, so frame graph capture can include renderer pass information when telemetry capture is enabled.
+Renderer command recording includes GPU timing scopes such as frame, opaque regular, opaque CSG receiver surface, opaque CSG, shadow visibility, caustic photons, caustic resolve, deferred lighting, and AVBOIT passes. `RendererSystem` also implements `IFrameGraphContributor`, so frame graph capture can include renderer pass information when telemetry capture is enabled.

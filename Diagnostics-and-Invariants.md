@@ -57,9 +57,11 @@ Several current engine rules matter when changing code:
 
 ## Material Invariants
 
-Material metadata fields are defined by `impl/assets_material/metadata.h`, including `two_sided`.
+Material metadata fields are defined by `impl/assets_material/metadata.h`, including `transparent`, `two_sided`, and `refractive`.
 
 Material metadata requires a cook-resolved `bxdf`. A material declares exactly one of `surface` or explicit `shaders`: the `surface` path generates the material pixel shader and assigns the shared engine mesh shader, while `shaders` remains the explicit stage map.
+
+`refractive` is a caster classification, not a replacement for `transparent`. Refraction values such as IOR, thickness, and transmission come from the material `.surface` hook.
 
 Material-bind parsing normalizes typed block declarations into structs and instances, clears parser output state between parses, enforces unique symbols, and requires string-only bind-attribute arguments.
 
@@ -69,13 +71,17 @@ Half typed-layout support is append-only. Half fields are packed as 16-bit value
 
 ## Renderer Invariants
 
-Renderer shading remains material-driven. AVBOIT transparency stays consistent with opaque helper logic, including close-up aliasing mitigation, per-material accumulate shading for surface-authored transparent materials, and transparent multi-object smoke regression coverage.
+Renderer shading remains material-driven. AVBOIT transparency stays consistent with opaque helper logic, including close-up aliasing mitigation, per-material occupancy/extinction/accumulate shading for surface-authored transparent materials, and transparent multi-object smoke regression coverage.
 
 Transparent shadow transmittance is material-driven. Hardware RT and software GPU-BVH shadows should both evaluate the cook-generated transmittance dispatch for transparent occluders and write compatible RGB visibility.
+
+Refractive caustics are material-driven. Hardware RT and software GPU-BVH caustic producers should converge through the same accumulator and resolve target, and skinned refractors should use live repacked normals for trace work.
 
 Renderer CSG work must keep preview and commit viability aligned across sequential cuts with deterministic CPU-side rebuild or remesh and attribute-aware wall/cap handling.
 
 Deferred lighting always samples shadow visibility. If neither hardware RT nor software BVH writes the visibility image in a frame, the renderer must clear it to all-lit white.
+
+Deferred lighting always samples caustic irradiance. If no caustic producer writes it in a frame, the renderer must clear it to black so additive lighting is a no-op.
 
 Renderer pipeline caches must account for framebuffer/render-target compatibility, not just material or shader identity.
 

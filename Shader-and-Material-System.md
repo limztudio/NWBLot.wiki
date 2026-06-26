@@ -75,7 +75,7 @@ The resolver returns a cooked virtual path, which is then loaded through `AssetM
 
 Material authoring splits surface description from lighting:
 
-- `.surface` defines `nwbMaterialSurface()`, the per-material hook that reads typed material data and returns base color, normal, BXDF parameters, and per-hit shadow transmittance.
+- `.surface` defines `nwbMaterialSurface()`, the per-material hook that reads typed material data and returns base color, normal, alpha, BXDF parameters, shadow transmittance, and shader-side refraction values.
 - `.bxdf` defines `NWB_DEFERRED_BXDF_FUNCTION(NwbBxdfSurface surface, int2 pixel)`, the lighting model for surfaces using that material.
 
 For materials that declare `surface`, the cook generates a G-buffer pixel shader from:
@@ -92,13 +92,13 @@ The same `NwbBxdfSurface` contract is shared by deferred lighting and the transp
 
 For shadow transmittance, the cook assigns a separate `shadowTransmittanceModelId` by unique `.surface` source and emits `shadow/generated/transmittance_dispatch.slangi`. Hardware ray tracing and software GPU-BVH traversal include that dispatch, evaluate the hit material's surface hook, and multiply the running RGB transmittance for transparent occluders. Opaque occluders terminate shadow traversal without reading the hook transmittance.
 
-For transparent materials authored with `surface`, the cook also generates a per-material AVBOIT accumulate pixel shader from:
+For transparent materials authored with `surface`, the cook also generates per-material AVBOIT occupancy, extinction, and accumulate pixel shaders from:
 
-- the engine AVBOIT accumulate authoring header
+- the engine AVBOIT occupancy, extinction, and accumulate authoring headers
 - the material's generated `.bind` interface include
 - the material's `.surface` hook
 
-The transparent draw binds this generated accumulate shader so transparent color comes from the same surface and BXDF logic as the opaque path. Transparent materials authored with explicit `shaders` fall back to the engine fixed accumulate pixel shader.
+The transparent draw binds these generated shaders so transparent alpha, extinction, and color come from the same surface and BXDF logic as the opaque path. Transparent materials authored with explicit `shaders` fall back to the engine fixed transparent shaders.
 
 ## Material Metadata
 
@@ -112,6 +112,7 @@ Material asset metadata supports these fields:
 - `parameters`
 - `transparent`
 - `two_sided`
+- `refractive`
 
 `interface` names the material interface from a `.bind` file.
 
@@ -128,6 +129,8 @@ Material asset metadata supports these fields:
 `transparent` selects the transparent renderer path.
 
 `two_sided` affects material/raster behavior.
+
+`refractive` is a material-level caster classification used by refractive shadow and caustic paths. It is separate from `transparent`; the material flag only classifies the object, while IOR, thickness, transmission, and related refraction values come from the material `.surface` hook.
 
 ## `.bind` Files
 
@@ -161,6 +164,7 @@ flowchart LR
     ShaderCook["Shader cook<br/>variants + SPIR-V"]
     BindCook["Bind cook<br/>typed layout"]
     GeneratedPS["Generated material PS"]
+    GeneratedOccupancyPS["Generated AVBOIT occupancy/extinction PS"]
     GeneratedAvboitPS["Generated AVBOIT accumulate PS"]
     BxdfDispatch["Generated BXDF dispatch"]
     ShadowDispatch["Generated shadow transmittance dispatch"]
@@ -174,6 +178,8 @@ flowchart LR
     ShaderMeta --> ShaderCook --> Archive --> Runtime
     BindSource --> BindCook --> GeneratedPS --> ShaderCook
     SurfaceSource --> GeneratedPS
+    BindCook --> GeneratedOccupancyPS --> ShaderCook
+    SurfaceSource --> GeneratedOccupancyPS
     BindCook --> GeneratedAvboitPS --> ShaderCook
     SurfaceSource --> GeneratedAvboitPS
     BxdfSource --> BxdfDispatch
@@ -254,10 +260,11 @@ The renderer consumes material data in several places:
 - generated surface pixel shader execution
 - deferred BXDF dispatch by shading-model id
 - shadow transmittance dispatch by surface id
+- refractive caster classification for shadow and caustic work
 - material pass draw item gathering
 - typed material byte upload
 - opaque pass rendering
 - CSG receiver surface/cap rendering
-- transparent AVBOIT pass rendering, including per-material accumulate shading
+- transparent AVBOIT pass rendering, including per-material occupancy, extinction, and accumulate shading
 
 Materials expose the mesh and pixel stages for the ECS renderer. If the device lacks native mesh shader support, the renderer derives compute-emulation resources from the authored mesh shader path rather than requiring a different authored material.

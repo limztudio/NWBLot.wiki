@@ -153,7 +153,7 @@ The main runtime data direction is:
 2. `AssetManager` loads typed assets.
 3. ECS components store typed asset references and runtime state.
 4. ECS systems expand content into renderer-ready caches and draw state.
-5. `RendererSystem` prepares frame targets, material pipelines, CSG state, shadow state, transparent state, and composite work.
+5. `RendererSystem` prepares frame targets, material pipelines, CSG state, shadow state, caustic state, transparent state, and composite work.
 6. `core/graphics` executes command lists through the active backend.
 
 This direction is deliberate. Runtime code should not reach backward into authored source files for shader compilation, material parsing, or asset schema validation.
