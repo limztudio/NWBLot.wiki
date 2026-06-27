@@ -20,7 +20,8 @@ Shared engine shader assets live under `impl/assets/graphics`, including:
 - material pixel-shader authoring helpers
 - AVBOIT shaders
 - CSG interval shaders
-- shadow ray tracing and software traversal shaders
+- shadow ray tracing, software traversal, and half-resolution upsample shaders
+- refractive caustic producer, geometry downsample, and resolve shaders
 - BVH build/sort shaders
 - skinning compute shaders
 - ImGui shaders

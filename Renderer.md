@@ -122,6 +122,8 @@ When hardware ray tracing is unavailable, the renderer can use software/GPU-BVH 
 
 Both shadow backends use per-instance material records for shadow occluders. Transparent occluders evaluate the material surface hook through the cook-generated shadow transmittance dispatch, multiply the running RGB transmittance, and continue traversal. Opaque occluders zero transmittance and terminate traversal.
 
+The hardware ray-traced shadow path writes a half-resolution visibility texture, then runs `shadow_upsample_cs` to reconstruct the full-resolution visibility image with world-position/depth edge weights. This keeps the ray cost to one occlusion ray per half-resolution pixel while preserving receiver boundaries. The software GPU-BVH path writes the full-resolution visibility target directly.
+
 The deferred lighting pass samples the same visibility image either way. When no shadow backend writes it for a frame, the image is cleared to an all-lit white state so lighting does not read stale data.
 
 In debug builds, the ray tracing subsystem can run BVH self-tests: a sort self-test, a build self-test (which also validates refit as a second phase), and a scene BVH self-test.
@@ -135,7 +137,7 @@ Caustic work uses two backend-specific photon producers:
 - hardware ray tracing over the scene TLAS
 - software compute traversal over the software scene BVH and per-mesh BVHs
 
-Both producers splat into the same RGB integer accumulator. A shared compute resolve converts that accumulator into a screen-space caustic irradiance texture through a prepare pass and spatial edge-aware a-trous wavelet passes. Deferred lighting samples the resolved irradiance additively before tone mapping.
+Both producers splat into the same RGB integer accumulator. A shared compute resolve converts that accumulator into a screen-space caustic irradiance texture through a half-resolution path: a geometry downsample pre-pass builds the receiver cache, a prepare pass converts full-resolution accumulator flux into half-resolution irradiance, five spatial edge-aware a-trous wavelet passes denoise it, and a final edge-aware upsample writes the full-resolution irradiance target. Deferred lighting samples the resolved irradiance additively before tone mapping.
 
 The caustic irradiance target is cleared to black every frame. If no caustic light, refractive caster, or traceable scene exists, the black target is the additive no-op.
 

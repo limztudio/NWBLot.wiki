@@ -56,9 +56,12 @@ When acceleration structures and ray tracing pipeline support are active, the re
 - create RT shadow binding sets
 - create RT shadow pipeline
 - create shader table
-- render shadow visibility through ray tracing
+- trace shadow visibility into a half-resolution target
+- edge-aware upsample shadow visibility into the full-resolution target consumed by lighting
 
 The ray tracing path uses an any-hit shader for material-aware shadow transmittance. Transparent hits evaluate the material surface hook through the generated transmittance dispatch and keep tracing; opaque hits terminate traversal. The deferred lighting pass consumes the resulting RGB shadow visibility target.
+
+The hardware path traces one occlusion ray per half-resolution pixel. `shadow_upsample_cs` reconstructs full-resolution visibility with world-position/depth edge weights so shadows stay on their receiver instead of bleeding across silhouettes. Only active shadow slots are upsampled; inactive slots remain at the cleared all-lit value.
 
 ## Software GPU BVH Shadow Path
 
@@ -92,7 +95,7 @@ Both ray tracing backends have caustic photon producers:
 
 Both producers use the same photon push-constant layout, target refractive instance bounds, trace iterative refraction through the material surface data, and splat RGB flux into the same integer screen-space accumulator. The shared resolve pass converts that accumulator into the caustic irradiance texture that deferred lighting samples.
 
-The resolve is spatial, not temporal. It prepares the fixed-point accumulator once, then runs edge-aware a-trous wavelet passes through ping-pong irradiance/scratch targets. The irradiance target is cleared to black each frame; black is the additive identity, so a frame with no caustic work is a no-op for lighting.
+The resolve is spatial, not temporal. It prepares the fixed-point accumulator once, runs a geometry downsample pre-pass into a half-resolution receiver cache, runs five edge-aware a-trous wavelet passes through two half-resolution ping-pong targets, then edge-aware upsamples into the full-resolution irradiance target. The irradiance target is cleared to black each frame; black is the additive identity, so a frame with no caustic work is a no-op for lighting.
 
 Skinned refractors use a per-frame normal repack path so ray-traced shadows and caustics read live deformed normals instead of bind-pose attributes.
 
@@ -100,7 +103,7 @@ Skinned refractors use a per-frame normal repack path so ray-traced shadows and 
 
 Deferred lighting always samples shadow visibility. Therefore:
 
-- hardware RT writes RGB transmittance when available
+- hardware RT writes half-resolution RGB transmittance and upsamples it when available
 - software BVH writes RGB transmittance when selected
 - otherwise renderer clears it to all-lit white
 

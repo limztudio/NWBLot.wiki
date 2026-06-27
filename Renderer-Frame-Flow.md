@@ -87,7 +87,7 @@ The high-level command flow is:
 19. end the current render pass
 20. render or clear shadow visibility
 21. clear caustic targets
-22. render hardware or software caustic photons and resolve when caustic work exists
+22. render hardware or software caustic photons, downsample caustic geometry, and resolve/upsample when caustic work exists
 23. render deferred lighting
 24. clear AVBOIT targets when needed
 25. render AVBOIT passes when transparent renderers exist
@@ -108,8 +108,8 @@ flowchart TD
     Csg{"CSG frame work?"}
     Opaque["Render opaque material draws"]
     CsgWork["Receiver surfaces<br/>intervals<br/>CSG draws and caps"]
-    Shadows["Render or clear shadow visibility"]
-    Caustics["Clear caustic targets<br/>produce photons and resolve when active"]
+    Shadows["Render or clear shadow visibility<br/>half-res RT + upsample on HW path"]
+    Caustics["Clear caustic targets<br/>produce photons, downsample geometry, resolve/upsample when active"]
     Lighting["Deferred lighting"]
     Transparent{"Transparent renderers?"}
     Avboit["AVBOIT passes"]
@@ -155,7 +155,7 @@ The renderer has one shadow visibility target consumed by deferred lighting.
 
 During render:
 
-- hardware ray tracing writes RGB visibility when acceleration structure support is active and prepared resources are ready
+- hardware ray tracing writes half-resolution RGB visibility when acceleration structure support is active and prepared resources are ready, then `shadow_upsample_cs` edge-aware upsamples active slots into the full-resolution visibility image
 - software GPU BVH traversal writes RGB visibility when hardware ray tracing is unavailable but software resources are ready
 - otherwise the visibility image is cleared to all-lit white
 
@@ -171,7 +171,7 @@ During render:
 - software GPU BVH traversal writes caustic photons when hardware ray tracing is unavailable but software resources are ready
 - otherwise the irradiance image remains black after the per-frame clear
 
-Both producers write a shared RGB integer accumulator, and the common resolve pass converts it to the irradiance target through a spatial a-trous wavelet sequence. Deferred lighting samples the result before tone mapping and multiplies it by receiver albedo.
+Both producers write a shared RGB integer accumulator. The common resolve path first downsamples receiver world/depth state into a half-resolution geometry cache, then converts accumulator flux into half-resolution irradiance, runs five spatial a-trous wavelet passes through half-resolution ping-pong targets, and edge-aware upsamples into the full-resolution irradiance target. Deferred lighting samples the result before tone mapping and multiplies it by receiver albedo.
 
 ## Deferred Lighting and Composite
 
@@ -181,4 +181,4 @@ The composite pass then writes to the presentation framebuffer. Transparent AVBO
 
 ## GPU Timing and Telemetry
 
-Renderer command recording includes GPU timing scopes such as frame, opaque regular, opaque CSG receiver surface, opaque CSG, shadow visibility, caustic photons, caustic resolve, deferred lighting, and AVBOIT passes. `RendererSystem` also implements `IFrameGraphContributor`, so frame graph capture can include renderer pass information when telemetry capture is enabled.
+Renderer command recording includes GPU timing scopes such as frame, opaque regular, opaque CSG receiver surface, opaque CSG, shadow visibility, caustic photons, caustic resolve, deferred lighting, and AVBOIT passes. Shadow visibility timing includes the hardware half-resolution trace plus its upsample when that path is selected. `RendererSystem` also implements `IFrameGraphContributor`, so frame graph capture can include renderer pass information when telemetry capture is enabled.
