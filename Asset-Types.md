@@ -85,6 +85,8 @@ There is no `asset.alpha` material metadata field in the current schema.
 
 `refractive` is a caster classification for refractive shadow and caustic work. It is separate from `transparent`; the material `.surface` hook supplies refraction and transmission values.
 
+`interface`, `surface`, `bxdf`, and explicit stage `shaders` are material-authored policy paths and use the `project/` virtual root. Cook-generated engine stages are assigned by the material cook, not authored through those metadata fields.
+
 Material block classes:
 
 - `material_constant`

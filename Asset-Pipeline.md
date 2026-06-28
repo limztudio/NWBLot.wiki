@@ -24,6 +24,8 @@ The cook step is where shader-language compilation, metadata validation, typed m
 
 Source files live under asset roots. Shared engine assets live under `impl/assets`; project-specific authored assets live under project trees such as `Testbed/assets` and `tests/smoke/assets`.
 
+Cook entry points supply asset roots explicitly. Core asset-path helpers do not infer `impl/assets`; a full graphics cook that needs both shared engine assets and project assets passes both roots.
+
 ## Runtime Asset Loading
 
 Runtime loading is typed:
@@ -107,6 +109,8 @@ Each unique `.surface` source also receives a deterministic shadow-transmittance
 A material declares either `surface` or explicit `shaders`, not both. The normal generated path uses `surface`: the cook wraps the `.surface` hook with the engine pixel-shader authoring header and the material `.bind`, then points the material mesh stage at the shared engine mesh shader. If the material is transparent, the cook also wraps the same `.surface` hook with the AVBOIT occupancy, extinction, and accumulate authoring headers. Explicit `shaders` remains the direct stage-to-shader map.
 
 `refractive` classifies a material as a refractive caster for shadow and caustic work. It does not store refraction values in metadata; those values are produced by the `.surface` hook.
+
+Material-authored policy paths are project-rooted: `interface`, `surface`, `bxdf`, and explicit stage `shaders` use the `project/` virtual root and are resolved against the supplied asset roots during graphics volume preparation. Generated engine shader pieces are assigned by the cook rather than authored through material metadata.
 
 Typed material data is packed into deterministic block bytes. Runtime rendering binds material typed storage through generated typed accessors at binding `6`; legacy string lookup/fallback material binding is not part of the current renderer path.
 
@@ -215,7 +219,7 @@ Runtime uses a parallel registration concept for codecs: the loader builds an `A
 Several `impl` modules exist mainly to cook assets:
 
 - `impl/assets_shader` — compiles Slang to SPIR-V and records shader archive entries.
-- `impl/assets_material` — validates material metadata, builds typed `.bind` layouts, assigns BXDF shading-model and shadow-transmittance ids, and emits generated material pixel shader, AVBOIT occupancy/extinction/accumulate pixel shaders, deferred BXDF, and shadow transmittance sources.
+- `impl/assets_material` — validates project-rooted material metadata, builds typed `.bind` layouts, assigns BXDF shading-model and shadow-transmittance ids, and emits generated material pixel shader, AVBOIT occupancy/extinction/accumulate pixel shaders, deferred BXDF, and shadow transmittance sources.
 - `impl/assets_mesh` — cooks mesh and `skin` payloads (there is no separate `assets_skin`).
 - `impl/assets_skeleton`, `impl/assets_model` — cook skeleton and model payloads.
 - `impl/assets_csg` — cooks `csg_shape` metadata and generated shape includes.

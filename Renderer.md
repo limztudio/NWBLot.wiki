@@ -116,13 +116,15 @@ The renderer queries hardware ray tracing support through graphics features:
 - ray tracing pipeline
 - ray query
 
-When available, runtime ray tracing builds BLAS/TLAS resources and uses ray tracing pipelines/shader tables for shadow visibility.
+When available, runtime ray tracing builds BLAS/TLAS resources. Shadow visibility currently uses inline RayQuery compute; other ray tracing work can still depend on ray tracing pipeline support.
 
-When hardware ray tracing is unavailable, the renderer can use software/GPU-BVH shadow visibility paths built from available mesh/runtime data.
+The current hardware shadow path uses acceleration structures plus inline RayQuery from compute shaders. It builds BLAS/TLAS resources, writes a half-resolution visibility texture, then runs `shadow_resolve_cs` to produce the full-resolution visibility image. Flat regions use geometry-stopped bilinear reconstruction; edge regions re-trace at full resolution with the same RayQuery helper and four subpixel samples.
+
+When the hardware RayQuery shadow path is unavailable, the renderer can use software/GPU-BVH shadow visibility paths built from available mesh/runtime data.
 
 Both shadow backends use per-instance material records for shadow occluders. Transparent occluders evaluate the material surface hook through the cook-generated shadow transmittance dispatch, multiply the running RGB transmittance, and continue traversal. Opaque occluders zero transmittance and terminate traversal.
 
-The hardware ray-traced shadow path writes a half-resolution visibility texture, then runs `shadow_upsample_cs` to reconstruct the full-resolution visibility image with world-position/depth edge weights. This keeps the ray cost to one occlusion ray per half-resolution pixel while preserving receiver boundaries. The software GPU-BVH path writes the full-resolution visibility target directly.
+Transparent shadow integration uses geometric face normals for interval pairing and keeps the material hook's shading normal input stable, which preserves hard normals across transparent occluders. The software GPU-BVH path writes the full-resolution visibility target directly.
 
 The deferred lighting pass samples the same visibility image either way. When no shadow backend writes it for a frame, the image is cleared to an all-lit white state so lighting does not read stale data.
 

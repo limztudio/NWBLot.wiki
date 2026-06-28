@@ -103,7 +103,7 @@ Observed feature selection:
 
 - Native mesh shaders were not activated on this device. The renderer selected `CS + PS` by compiling mesh shaders for compute emulation because the device does not support mesh shaders.
 - Ray tracing was active. Acceleration structure, ray tracing pipeline, and ray query capability were all reported as `true`.
-- Runtime ray tracing setup completed, including BLAS builds, scene TLAS creation, RT shadow pipeline creation, and shader table creation.
+- Runtime ray tracing setup completed, including BLAS builds, scene TLAS creation, and inline RayQuery shadow trace/resolve pipeline creation.
 
 Conclusion: on this Linux debug run, Testbed rendered through compute-emulated mesh processing while the ray tracing path was enabled.
 

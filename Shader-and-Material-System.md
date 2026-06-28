@@ -20,7 +20,7 @@ Shared engine shader assets live under `impl/assets/graphics`, including:
 - material pixel-shader authoring helpers
 - AVBOIT shaders
 - CSG interval shaders
-- shadow ray tracing, software traversal, and half-resolution upsample shaders
+- shadow inline RayQuery trace, adaptive resolve, and software traversal shaders
 - refractive caustic producer, geometry downsample, and resolve shaders
 - BVH build/sort shaders
 - skinning compute shaders
@@ -79,6 +79,8 @@ Material authoring splits surface description from lighting:
 - `.surface` defines `nwbMaterialSurface()`, the per-material hook that reads typed material data and returns base color, normal, alpha, BXDF parameters, shadow transmittance, and shader-side refraction values.
 - `.bxdf` defines `NWB_DEFERRED_BXDF_FUNCTION(NwbBxdfSurface surface, int2 pixel)`, the lighting model for surfaces using that material.
 
+Shader-side surface color, BXDF color, AVBOIT color, and shadow transmittance paths use half-precision values where the contract supports it. Material `.bind` files can declare `half`, `half2`, `half3`, and `half4` fields; generated shader accessors unpack those from the typed material storage.
+
 For materials that declare `surface`, the cook generates a G-buffer pixel shader from:
 
 - the engine pixel-shader authoring header
@@ -115,13 +117,13 @@ Material asset metadata supports these fields:
 - `two_sided`
 - `refractive`
 
-`interface` names the material interface from a `.bind` file.
+`interface` names the material interface from a project-rooted `.bind` file. The cooked material stores the extensionless interface name.
 
-`surface` names a `project/`- or `engine/`-rooted `.surface` hook. When `surface` is present and `shaders` is absent, the cook generates the material pixel shader and assigns the shared engine mesh shader.
+`surface` names a project-rooted `.surface` hook. When `surface` is present and `shaders` is absent, the cook generates the material pixel shader and assigns the shared engine mesh shader.
 
-`bxdf` names a `project/`- or `engine/`-rooted `.bxdf` lighting model. It is required at cook time and is baked into the material as a shading-model id.
+`bxdf` names a project-rooted `.bxdf` lighting model. It is required at cook time and is baked into the material as a shading-model id.
 
-`shaders` maps stages to shader assets for explicit materials. A material declares exactly one of `surface` or `shaders`.
+`shaders` maps stages to project-rooted shader assets for explicit materials. A material declares exactly one of `surface` or `shaders`.
 
 `shader_variant` selects the cooked shader define combination.
 
@@ -132,6 +134,8 @@ Material asset metadata supports these fields:
 `two_sided` affects material/raster behavior.
 
 `refractive` is a material-level caster classification used by refractive shadow and caustic paths. It is separate from `transparent`; the material flag only classifies the object, while IOR, thickness, transmission, and related refraction values come from the material `.surface` hook.
+
+Material-authored policy assets use the `project/` virtual root: `interface` names a project-rooted `.bind` file, `surface` names a project-rooted `.surface`, `bxdf` names a project-rooted `.bxdf`, and explicit `shaders` entries name project-rooted shader assets. Shared engine shaders can still be assigned by cook logic; the generated material path, for example, assigns `engine/graphics/mesh/shared_ms` as the mesh stage.
 
 ## `.bind` Files
 
@@ -249,6 +253,8 @@ Each override records:
 - field name
 - field type
 - packed value
+
+`half4` mutable overrides are supported through the half-precision material value path and are packed into the same 16-bit typed layout as authored `half4` defaults.
 
 The renderer prunes material instance mutable cache state during system update and gathers typed bytes for upload during material pass rendering.
 

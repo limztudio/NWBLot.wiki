@@ -41,6 +41,18 @@ Mesh cooking is split across focused helpers:
 
 Runtime validation runs again when loading mesh payloads, so invalid cooked data should fail before renderer resource creation.
 
+## Source Mesh Refresh
+
+`nwb_fbx_to_nwb` can refresh existing mesh `.nwb` sources as well as import FBX files. Passing a `.nwb` input, or passing `--refresh-nwb`, reads the authored mesh metadata, canonicalizes mesh streams, rewrites vertex references/indices, preserves the source line-ending style, and reports before/after counts for positions, normals, tangents, UVs, colors, skin weights, vertex references, and indices.
+
+Typical refresh usage:
+
+```sh
+nwb_fbx_to_nwb path/to/mesh.nwb --refresh-nwb -o path/to/mesh.nwb --force -y
+```
+
+Refresh mode is meant to keep large authored mesh sources deterministic after importer or canonicalization changes. It is not an FBX import mode; options such as `--list-meshes` are rejected for `.nwb` refresh.
+
 ## Skeleton Assets
 
 `Skeleton` assets contain:

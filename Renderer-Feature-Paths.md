@@ -36,7 +36,7 @@ The ray tracing system queries:
 - ray tracing pipeline
 - ray query
 
-When hardware support is present, it can build BLAS/TLAS resources and create ray tracing shadow pipelines/shader tables.
+When hardware support is present, it can build BLAS/TLAS resources. Shadow visibility currently uses inline RayQuery compute; other ray tracing work can still depend on the reported pipeline capability.
 
 Runtime logs report capability once. The log line is:
 
@@ -46,26 +46,27 @@ RendererSystem: ray tracing capability - accel struct {}, pipeline {}, ray query
 
 where the three `{}` are filled with the boolean results of the accel-struct, pipeline, and ray-query feature queries.
 
-## Hardware Shadow Path
+## Hardware RayQuery Shadow Path
 
-When acceleration structures and ray tracing pipeline support are active, the renderer can:
+When acceleration structures and ray query support are active, the renderer can:
 
 - build per-mesh BLAS resources
 - build scene TLAS resources
 - upload per-instance shadow material records
-- create RT shadow binding sets
-- create RT shadow pipeline
-- create shader table
+- create shadow trace and resolve binding sets
+- create inline RayQuery shadow trace and adaptive resolve compute pipelines
 - trace shadow visibility into a half-resolution target
-- edge-aware upsample shadow visibility into the full-resolution target consumed by lighting
+- edge-adaptively resolve shadow visibility into the full-resolution target consumed by lighting
 
-The ray tracing path uses an any-hit shader for material-aware shadow transmittance. Transparent hits evaluate the material surface hook through the generated transmittance dispatch and keep tracing; opaque hits terminate traversal. The deferred lighting pass consumes the resulting RGB shadow visibility target.
+Shadow selection uses acceleration structures plus ray query. Ray tracing pipeline support is still reported as a graphics capability, but this shadow path is an inline RayQuery compute path rather than an RT pipeline/shader-table path.
 
-The hardware path traces one occlusion ray per half-resolution pixel. `shadow_upsample_cs` reconstructs full-resolution visibility with world-position/depth edge weights so shadows stay on their receiver instead of bleeding across silhouettes. Only active shadow slots are upsampled; inactive slots remain at the cleared all-lit value.
+Transparent hits evaluate the material surface hook through the generated transmittance dispatch and keep tracing; opaque hits terminate traversal. The integrator pairs transparent intervals with geometric face normals while preserving the material hook's shading normal input, so hard normals stay stable in transparent shadow paths.
+
+The hardware path traces one occlusion ray per half-resolution pixel. `shadow_resolve_cs` reconstructs full-resolution visibility by using geometry-stopped bilinear filtering in flat regions and re-tracing only edge pixels at full resolution. The retrace path uses the same RayQuery helper as the half-resolution trace and averages four subpixel samples for smoother silhouettes. Only active shadow slots are resolved; inactive slots remain at the cleared all-lit value. `NWB_SHADOW_RESOLVE_EDGE_THRESHOLD` can override the per-channel edge threshold for tuning.
 
 ## Software GPU BVH Shadow Path
 
-When hardware ray tracing is unavailable, the renderer can fall back to a software/GPU-BVH path.
+When the acceleration-structure plus RayQuery shadow path is unavailable, the renderer can fall back to a software/GPU-BVH path.
 
 Software path work includes:
 
