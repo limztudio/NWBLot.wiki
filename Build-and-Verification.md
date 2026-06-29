@@ -129,6 +129,7 @@ Common CTest target names include:
 - `nwb_logserver_crash_tests`
 - `nwb_testbed_window_capture_smoke`
 - `nwb_transparent_multi_capture_smoke`
+- `nwb_transparent_multi_sw_capture_smoke`
 - `nwb_caustic_sphere_capture_smoke`
 - `nwb_skinned_caustic_capture_early_smoke`
 - `nwb_skinned_caustic_capture_mid_smoke`
@@ -139,7 +140,7 @@ Common CTest target names include:
 - `nwb_csg_skinned_visible_capture_smoke`
 - `nwb_skinning_culling_benchmark`
 
-This is a representative subset. The smoke suite also configures additional CSG, transparency, and caustic variants, including forced software-emulation caustic executables for hardware/software producer comparison, sphere and transparent-sphere skinned CSG captures, early/mid/late capture timings, `nwb_rgd_decode_smoke`, and the `nwb_fbx_to_nwb_*` tool tests.
+This is a representative subset. The smoke suite also configures additional CSG, transparency, and caustic variants, including forced software-emulation transparent-shadow and caustic executables for hardware/software producer comparison, sphere and transparent-sphere skinned CSG captures, early/mid/late capture timings, `nwb_rgd_decode_smoke`, and the `nwb_fbx_to_nwb_*` tool tests.
 
 Smoke tests are configured only when their dependencies are available. Window-capture tests use a display resource lock and skip with code `77` in headless environments where a usable display server is unavailable.
 

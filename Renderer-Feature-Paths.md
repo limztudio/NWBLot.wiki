@@ -53,16 +53,23 @@ When acceleration structures and ray query support are active, the renderer can:
 - build per-mesh BLAS resources
 - build scene TLAS resources
 - upload per-instance shadow material records
-- create shadow trace and resolve binding sets
-- create inline RayQuery shadow trace and adaptive resolve compute pipelines
-- trace shadow visibility into a half-resolution target
-- edge-adaptively resolve shadow visibility into the full-resolution target consumed by lighting
+- create the inline RayQuery shadow binding set
+- create the inline RayQuery opaque shadow compute pipeline
+- trace opaque shadow visibility directly into the full-resolution target consumed by lighting
 
 Shadow selection uses acceleration structures plus ray query. Ray tracing pipeline support is still reported as a graphics capability, but this shadow path is an inline RayQuery compute path rather than an RT pipeline/shader-table path.
 
-Transparent hits evaluate the material surface hook through the generated transmittance dispatch and keep tracing; opaque hits terminate traversal. The integrator pairs transparent intervals with geometric face normals while preserving the material hook's shading normal input, so hard normals stay stable in transparent shadow paths.
+The hardware RayQuery pass is intentionally opaque-only. It treats any opaque hit as fully shadowed and skips transparent hits. That keeps the hardware path binary and order-independent, avoiding colored-transmittance errors from hardware/software triangle-crossing differences at grazing transparent silhouettes.
 
-The hardware path traces one occlusion ray per half-resolution pixel. `shadow_resolve_cs` reconstructs full-resolution visibility by using geometry-stopped bilinear filtering in flat regions and re-tracing only edge pixels at full resolution. The retrace path uses the same RayQuery helper as the half-resolution trace and averages four subpixel samples for smoother silhouettes. Only active shadow slots are resolved; inactive slots remain at the cleared all-lit value. `NWB_SHADOW_RESOLVE_EDGE_THRESHOLD` can override the per-channel edge threshold for tuning.
+The hardware path traces one occlusion ray per full-resolution pixel and writes the visibility array directly. There is no half-resolution intermediate target, adaptive shadow resolve shader, or `NWB_SHADOW_RESOLVE_EDGE_THRESHOLD` tuning override in the current path.
+
+When the scene also contains transparent occluders, the renderer builds the software shadow BVHs even on RT hardware and runs a second software traversal pass. That pass traces the transparent colored transmittance and multiplies it onto the hardware-written opaque mask:
+
+```text
+final shadow visibility = opaque binary mask * transparent RGB transmittance
+```
+
+Opaque-only hardware scenes skip the software shadow BVH work.
 
 ## Software GPU BVH Shadow Path
 
@@ -77,7 +84,11 @@ Software path work includes:
 - per-instance shadow material records
 - software shadow compute pipeline
 - software shadow binding set
-- GPU traversal into the same shadow visibility target
+- GPU traversal into the same full-resolution shadow visibility target
+
+In standalone fallback mode, the software traversal overwrites the visibility target and handles both opaque blockers and transparent transmittance. In hybrid RT mode, it runs only when transparent occluders exist and multiplies transparent transmittance onto the hardware opaque mask.
+
+Transparent hits evaluate the material surface hook through the generated transmittance dispatch and keep tracing; opaque hits terminate standalone software traversal. The integrator pairs transparent intervals with geometric face normals while preserving the material hook's shading normal input, so hard normals stay stable in transparent shadow paths.
 
 Debug builds may run BVH self-tests. There are three self-test functions:
 
@@ -104,8 +115,9 @@ Skinned refractors use a per-frame normal repack path so ray-traced shadows and 
 
 Deferred lighting always samples shadow visibility. Therefore:
 
-- hardware RT writes half-resolution RGB transmittance and upsamples it when available
-- software BVH writes RGB transmittance when selected
+- hardware RayQuery writes a full-resolution opaque mask when available
+- hybrid software BVH multiplies transparent RGB transmittance onto that mask when transparent occluders exist on RT hardware
+- standalone software BVH writes full RGB visibility when the hardware RayQuery shadow path is unavailable
 - otherwise renderer clears it to all-lit white
 
 This avoids stale occlusion data affecting later frames.

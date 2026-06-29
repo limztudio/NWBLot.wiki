@@ -133,7 +133,7 @@ The dispatches interleave with the material passes (occupancy -> depth warp -> e
 
 Transparent rendering shares scene camera, light, material, and CSG state with the opaque path.
 
-Transparent shadowing is also material-driven. Transparent occluders contribute RGB transmittance from the same surface hook used by the raster paths, and both hardware ray tracing and software GPU-BVH shadows consume the cook-generated transmittance dispatch.
+Transparent shadowing is also material-driven. Transparent occluders contribute RGB transmittance from the same surface hook used by the raster paths. The software GPU-BVH traversal consumes the cook-generated transmittance dispatch; on RT hardware it runs as a hybrid second pass only when transparent occluders exist, multiplying transparent color onto the hardware-written opaque shadow mask.
 
 ## Refractive Caustics
 
@@ -171,6 +171,7 @@ flowchart TD
 Smoke coverage includes:
 
 - transparent multi-object rendering
+- transparent multi-object software shadow fallback
 - material-shaded transparent accumulation and colored shadow transmittance
 - caustic sphere rendering
 - hardware/software caustic producer parity through forced software-emulation smoke targets

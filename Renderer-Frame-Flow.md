@@ -108,7 +108,7 @@ flowchart TD
     Csg{"CSG frame work?"}
     Opaque["Render opaque material draws"]
     CsgWork["Receiver surfaces<br/>intervals<br/>CSG draws and caps"]
-    Shadows["Render or clear shadow visibility<br/>half-res RayQuery + adaptive resolve on HW path"]
+    Shadows["Render or clear shadow visibility<br/>full-res HW opaque mask + optional SW transparent multiply"]
     Caustics["Clear caustic targets<br/>produce photons, downsample geometry, resolve/upsample when active"]
     Lighting["Deferred lighting"]
     Transparent{"Transparent renderers?"}
@@ -151,12 +151,13 @@ Camera data comes from `ActiveCameraComponent`, `CameraComponent`, and `Transfor
 
 ## Shadow Visibility
 
-The renderer has a full-resolution shadow visibility target consumed by deferred lighting. The hardware RayQuery path also owns a half-resolution intermediate target.
+The renderer has a full-resolution shadow visibility target consumed by deferred lighting.
 
 During render:
 
-- hardware RayQuery writes half-resolution RGB visibility when acceleration structure and ray query support are active and prepared resources are ready, then `shadow_resolve_cs` adaptively reconstructs active slots into the full-resolution visibility image
-- software GPU BVH traversal writes RGB visibility when the hardware RayQuery shadow path is unavailable but software resources are ready
+- hardware RayQuery writes a full-resolution binary opaque mask when acceleration structure and ray query support are active and prepared resources are ready
+- when RT hardware is active and transparent occluders exist, software GPU BVH traversal multiplies colored transparent transmittance onto the hardware opaque mask
+- when the hardware RayQuery shadow path is unavailable, software GPU BVH traversal overwrites the full-resolution target with both opaque and transparent visibility when software resources are ready
 - otherwise the visibility image is cleared to all-lit white
 
 Deferred lighting always samples the visibility image, so it must never contain stale data.
@@ -181,4 +182,4 @@ The composite pass then writes to the presentation framebuffer. Transparent AVBO
 
 ## GPU Timing and Telemetry
 
-Renderer command recording includes GPU timing scopes such as frame, opaque regular, opaque CSG receiver surface, opaque CSG, shadow visibility, caustic photons, caustic resolve, deferred lighting, and AVBOIT passes. Shadow visibility timing includes the hardware half-resolution trace plus its adaptive resolve when that path is selected. `RendererSystem` also implements `IFrameGraphContributor`, so frame graph capture can include renderer pass information when telemetry capture is enabled.
+Renderer command recording includes GPU timing scopes such as frame, opaque regular, opaque CSG receiver surface, opaque CSG, shadow visibility, caustic photons, caustic resolve, deferred lighting, and AVBOIT passes. Shadow visibility timing covers the selected hardware/software shadow work, including the hybrid transparent software multiply pass when it runs. `RendererSystem` also implements `IFrameGraphContributor`, so frame graph capture can include renderer pass information when telemetry capture is enabled.

@@ -116,15 +116,17 @@ The renderer queries hardware ray tracing support through graphics features:
 - ray tracing pipeline
 - ray query
 
-When available, runtime ray tracing builds BLAS/TLAS resources. Shadow visibility currently uses inline RayQuery compute; other ray tracing work can still depend on ray tracing pipeline support.
+When available, runtime ray tracing builds BLAS/TLAS resources. Shadow visibility currently uses inline RayQuery compute for opaque occluders; other ray tracing work can still depend on ray tracing pipeline support.
 
-The current hardware shadow path uses acceleration structures plus inline RayQuery from compute shaders. It builds BLAS/TLAS resources, writes a half-resolution visibility texture, then runs `shadow_resolve_cs` to produce the full-resolution visibility image. Flat regions use geometry-stopped bilinear reconstruction; edge regions re-trace at full resolution with the same RayQuery helper and four subpixel samples.
+The current hardware shadow path uses acceleration structures plus inline RayQuery from compute shaders. It builds BLAS/TLAS resources and writes a full-resolution binary opaque visibility mask directly into the shadow visibility image. There is no half-resolution shadow target or `shadow_resolve_cs` pass in the current renderer.
 
-When the hardware RayQuery shadow path is unavailable, the renderer can use software/GPU-BVH shadow visibility paths built from available mesh/runtime data.
+Transparent shadows use a hybrid split on RT hardware. The hardware RayQuery pass skips transparent occluders; when the scene contains transparent occluders, the renderer also builds software shadow BVHs and runs the software traversal to multiply colored transparent transmittance onto the hardware opaque mask. Opaque-only RT scenes skip this software pass.
 
-Both shadow backends use per-instance material records for shadow occluders. Transparent occluders evaluate the material surface hook through the cook-generated shadow transmittance dispatch, multiply the running RGB transmittance, and continue traversal. Opaque occluders zero transmittance and terminate traversal.
+When the hardware RayQuery shadow path is unavailable, the renderer can use software/GPU-BVH shadow visibility paths built from available mesh/runtime data. In standalone fallback mode, the software traversal writes the full-resolution visibility target directly and handles both opaque blockers and transparent transmittance.
 
-Transparent shadow integration uses geometric face normals for interval pairing and keeps the material hook's shading normal input stable, which preserves hard normals across transparent occluders. The software GPU-BVH path writes the full-resolution visibility target directly.
+Both shadow paths use per-instance material records for shadow occluders. Transparent occluders evaluate the material surface hook through the cook-generated shadow transmittance dispatch in the software traversal, multiply the running RGB transmittance, and continue traversal. Opaque occluders zero transmittance and terminate standalone software traversal, while the hardware opaque path treats any opaque hit as fully blocked.
+
+Transparent shadow integration uses geometric face normals for interval pairing and keeps the material hook's shading normal input stable, which preserves hard normals across transparent occluders.
 
 The deferred lighting pass samples the same visibility image either way. When no shadow backend writes it for a frame, the image is cleared to an all-lit white state so lighting does not read stale data.
 
@@ -176,7 +178,7 @@ Main inputs:
 Main outputs:
 
 - deferred frame targets
-- shadow visibility image
+- full-resolution shadow visibility image
 - caustic irradiance image
 - AVBOIT targets
 - presentation framebuffer composite

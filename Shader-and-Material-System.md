@@ -20,7 +20,7 @@ Shared engine shader assets live under `impl/assets/graphics`, including:
 - material pixel-shader authoring helpers
 - AVBOIT shaders
 - CSG interval shaders
-- shadow inline RayQuery trace, adaptive resolve, and software traversal shaders
+- shadow inline RayQuery opaque trace and software traversal shaders
 - refractive caustic producer, geometry downsample, and resolve shaders
 - BVH build/sort shaders
 - skinning compute shaders
@@ -93,7 +93,7 @@ For deferred lighting, the cook resolves every material `bxdf`, assigns determin
 
 The same `NwbBxdfSurface` contract is shared by deferred lighting and the transparent AVBOIT accumulate path. Opaque deferred lighting builds it from the G-buffer, while AVBOIT accumulate builds it directly from the material's `.surface` hook before dispatching the material BXDF. AVBOIT passes a negative pixel sentinel to the BXDF dispatch because transparent fragments are not present in the opaque screen-space shadow target.
 
-For shadow transmittance, the cook assigns a separate `shadowTransmittanceModelId` by unique `.surface` source and emits `shadow/generated/transmittance_dispatch.slangi`. Hardware ray tracing and software GPU-BVH traversal include that dispatch, evaluate the hit material's surface hook, and multiply the running RGB transmittance for transparent occluders. Opaque occluders terminate shadow traversal without reading the hook transmittance.
+For shadow transmittance, the cook assigns a separate `shadowTransmittanceModelId` by unique `.surface` source and emits `shadow/generated/transmittance_dispatch.slangi`. Software GPU-BVH shadow traversal includes that dispatch, evaluates the hit material's surface hook, and multiplies the running RGB transmittance for transparent occluders. On RT hardware, inline RayQuery handles only opaque blockers and the software traversal multiplies transparent transmittance onto that opaque mask when transparent occluders exist. Opaque occluders terminate standalone software traversal without reading the hook transmittance.
 
 For transparent materials authored with `surface`, the cook also generates per-material AVBOIT occupancy, extinction, and accumulate pixel shaders from:
 
