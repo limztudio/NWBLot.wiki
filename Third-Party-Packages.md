@@ -65,39 +65,41 @@ The RGD stack currently aligns these static targets with the engine runtime sett
 
 ## Current Package Set
 
-Current top-level package directories are:
+Current top-level package directories and versions from `nwb_update.txt` on `main`:
 
-```text
-CLI11
-VulkanMemoryAllocator
-aftermath
-comgr
-comgr_utils
-curl
-cxxopts
-dev_driver
-googletest
-imgui
-isa_spec_manager
-libmicrohttpd
-miniz
-nlohmann_json
-oneTBB
-pevents
-pix_events
-radeon_gpu_detective
-rapidjson
-rdf
-rmv
-system_info_utils
-tinyxml2
-tsl
-ufbx
-volk
-wmi
-zlib
-zstd
-```
+| Package | Version | Updated |
+| --- | --- | --- |
+| `CLI11` | `2.6.2` | `2026-04-21` |
+| `VulkanMemoryAllocator` | `3.4.0` | `2026-06-20T15:40:47Z` |
+| `aftermath` | `2.26 (GFSDK_Aftermath_Version_API 0x21A)` | `2026-06-20` |
+| `comgr` | `AMD_COMGR_INTERFACE_VERSION 3.0 (COMGR windows build 93)` | `2026-06-23T16:02:45Z` |
+| `comgr_utils` | `rdts-2026-06-11 (commit c99b131128d50bca3d76f0a4cde7993cfc947741)` | `2026-06-23T16:02:45Z` |
+| `curl` | `8.21.0` | `2026-06-30T16:04:00Z` |
+| `cxxopts` | `3.3.1` | `2026-06-23T16:02:45Z` |
+| `dev_driver` | `AMD GPUOpen DevDriver (rgdevents.h from RGD v1.6.3)` | `2026-06-23T16:02:45Z` |
+| `googletest` | `1.17.0` | `2026-06-23T16:02:45Z` |
+| `imgui` | `1.92.8` | `2026-06-20T15:40:47Z` |
+| `isa_spec_manager` | `1.2.0` | `2026-06-23T16:02:45Z` |
+| `libmicrohttpd` | `1.0.5` | `2026-06-20T18:35:29Z` |
+| `miniz` | `3.1.1 (MZ_VERSION macro 11.3.1)` | `2026-06-20T18:35:29Z` |
+| `nlohmann_json` | `3.12.0` | `2026-06-20T15:40:47Z` |
+| `oneTBB` | `2023.0.0 (TBB 12)` | `2026-06-15` |
+| `pevents` | `1.22.11` | `2026-06-23T16:02:45Z` |
+| `pix_events` | `commit 3a7e70dd (PIX3BLOB v2)` | `2026-06-20` |
+| `radeon_gpu_detective` | `1.6.3.0` | `2026-06-23T16:02:45Z` |
+| `rapidjson` | `1.1.0 (bundled system_info_utils snapshot)` | `2026-06-20T15:40:47Z` |
+| `rdf` | `1.4.2 (RDF_INTERFACE_VERSION 1.4)` | `2026-06-20T15:40:47Z` |
+| `rmv` | `1.15` | `2026-06-23T16:02:45Z` |
+| `system_info_utils` | `2.3` | `2026-06-23T16:02:45Z` |
+| `tinyxml2` | `11.0.0` | `2026-06-23T16:02:45Z` |
+| `tsl` | `robin-map 1.4.1` | `2026-06-20T15:40:47Z` |
+| `ufbx` | `0.23.0` | `2026-06-30T16:04:00Z` |
+| `volk` | `header v350 (Vulkan 1.4.350)` | `2026-06-20T15:40:47Z` |
+| `wmi` | `1.0` | `2026-06-23T16:02:45Z` |
+| `zlib` | `1.3.2.1-motley (commit e3dc0a85b7032e98380dec011bc8f2c2ee0d8fca)` | `2026-06-20T15:40:47Z` |
+| `zstd` | `1.5.7` | `2026-06-23T16:02:45Z` |
+
+The latest main-branch vendor refresh moved `curl` to `8.21.0` and `ufbx` to `0.23.0`. The `curl` package remains a public-headers-plus-`lib/` import from the official release tarball, with generated autoconf `Makefile.in` files pruned and NWB-owned CMake integration kept local.
 
 ## Related Build Invariants
 

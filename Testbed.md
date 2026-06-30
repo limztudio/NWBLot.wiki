@@ -122,3 +122,5 @@ __cmake/build/linux-clang-x64/Testing/smoke/dbg/testbed_window_capture.bmp
 ```
 
 In headless Linux environments without a usable display server, the smoke test is expected to skip rather than fail.
+
+On X11, the window search accepts either an exact requested title or the requested title followed by a space and runtime suffix, while still checking the process id when the window publishes one. This lets smoke projects share the same capture runner even when they append live diagnostic state to the title bar.
