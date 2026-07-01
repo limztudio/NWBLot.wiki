@@ -144,7 +144,7 @@ The renderer supports both backend paths:
 - hardware ray tracing traces caustic photons through the TLAS
 - software fallback traces caustic photons through the software scene BVH and per-mesh BVHs
 
-Both paths target refractive instance bounds, splat photon flux into the same RGB integer accumulator, and use the same resolve pass. The resolve writes screen-space caustic irradiance that deferred lighting adds before tone mapping. The target is cleared to black each frame, so absent caustic work contributes nothing.
+Both paths target refractive instance bounds, splat photon flux into the same RGB integer accumulator, and use the same resolve pass. The resolve writes screen-space caustic irradiance that deferred lighting adds before tone mapping. The irradiance target is cleared to black each frame, so absent resolved caustic work contributes nothing. The accumulator is cleared each frame only when temporal decay is disabled; with `NWB_CAUSTIC_TEMPORAL_DECAY` enabled, it persists as splat-space history, decays before each new photon splat, and is normalized in the resolve so static brightness stays stable.
 
 Skinned refractive meshes use a per-frame normal repack before trace work so shadows and caustics bend from the live deformed normals.
 
@@ -176,6 +176,7 @@ Smoke coverage includes:
 - caustic sphere rendering
 - hardware/software caustic producer parity through forced software-emulation smoke targets
 - skinned glass caustics with early/mid/late captures
+- `stress-test` and `flicker-test` launcher scenes with hardware and forced-software variants for shadow and caustic flicker reproduction
 - transparent CSG early/mid/late captures
 - visible CSG capture
 - compute-emulated CSG capture

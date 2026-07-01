@@ -128,6 +128,8 @@ Both shadow paths use per-instance material records for shadow occluders. Transp
 
 Transparent shadow integration uses geometric face normals for interval pairing and keeps the material hook's shading normal input stable, which preserves hard normals across transparent occluders.
 
+The software fallback has adaptive shadow modes. Transparent shadows can use a coarse trace plus full-resolution edge refinement, with an optional compacted indirect pass for edge pixels. When hardware RayQuery is unavailable, the opaque software pre-pass can also use a coarse-plus-edge-refine path with a dilated edge test to reduce hard-shadow popping while avoiding full-resolution tracing in flat regions.
+
 The deferred lighting pass samples the same visibility image either way. When no shadow backend writes it for a frame, the image is cleared to an all-lit white state so lighting does not read stale data.
 
 In debug builds, the ray tracing subsystem can run BVH self-tests: a sort self-test, a build self-test (which also validates refit as a second phase), and a scene BVH self-test.
@@ -143,7 +145,7 @@ Caustic work uses two backend-specific photon producers:
 
 Both producers splat into the same RGB integer accumulator. A shared compute resolve converts that accumulator into a screen-space caustic irradiance texture through a half-resolution path: a geometry downsample pre-pass builds the receiver cache, a prepare pass converts full-resolution accumulator flux into half-resolution irradiance, five spatial edge-aware a-trous wavelet passes denoise it, and a final edge-aware upsample writes the full-resolution irradiance target. Deferred lighting samples the resolved irradiance additively before tone mapping.
 
-The caustic irradiance target is cleared to black every frame. If no caustic light, refractive caster, or traceable scene exists, the black target is the additive no-op.
+The caustic irradiance target is cleared to black every frame. The fixed-point accumulator is per-frame when temporal decay is disabled; when `NWB_CAUSTIC_TEMPORAL_DECAY` is positive, the accumulator persists, decays before each new photon splat, and is normalized in the resolve so static brightness does not change. If no caustic light, refractive caster, or traceable scene exists, the black irradiance target is the additive no-op.
 
 Skinned refractors use the mesh skinning system's per-frame normal repack so refractive shadow and caustic rays use live deformed normals.
 

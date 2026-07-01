@@ -142,6 +142,8 @@ Common CTest target names include:
 
 This is a representative subset. The smoke suite also configures additional CSG, transparency, and caustic variants, including forced software-emulation transparent-shadow and caustic executables for hardware/software producer comparison, sphere and transparent-sphere skinned CSG captures, early/mid/late capture timings, `nwb_rgd_decode_smoke`, and the `nwb_fbx_to_nwb_*` tool tests.
 
+For interactive smoke reproduction, `tests/smoke/launcher.py` can build and launch named scenes such as `transparent-multi`, `transparent-csg`, `caustic-sphere`, `csg-visible`, `stress-test`, and `flicker-test`, with backend variants including `hw`, `sw`, and `compute` where configured.
+
 Smoke tests are configured only when their dependencies are available. Window-capture tests use a display resource lock and skip with code `77` in headless environments where a usable display server is unavailable.
 
 ## Cook Convergence

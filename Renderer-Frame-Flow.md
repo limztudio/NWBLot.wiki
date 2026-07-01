@@ -86,8 +86,8 @@ The high-level command flow is:
 18. render CSG interval caps
 19. end the current render pass
 20. render or clear shadow visibility
-21. clear caustic targets
-22. render hardware or software caustic photons, downsample caustic geometry, and resolve/upsample when caustic work exists
+21. clear caustic irradiance and, when temporal caustics are disabled, clear the caustic accumulator
+22. render hardware or software caustic photons, optionally decay the temporal accumulator, downsample caustic geometry, and resolve/upsample when caustic work exists
 23. render deferred lighting
 24. clear AVBOIT targets when needed
 25. render AVBOIT passes when transparent renderers exist
@@ -109,7 +109,7 @@ flowchart TD
     Opaque["Render opaque material draws"]
     CsgWork["Receiver surfaces<br/>intervals<br/>CSG draws and caps"]
     Shadows["Render or clear shadow visibility<br/>full-res HW opaque mask + optional SW transparent multiply"]
-    Caustics["Clear caustic targets<br/>produce photons, downsample geometry, resolve/upsample when active"]
+    Caustics["Clear caustic irradiance<br/>produce photons, optional accumulator decay<br/>downsample geometry, resolve/upsample when active"]
     Lighting["Deferred lighting"]
     Transparent{"Transparent renderers?"}
     Avboit["AVBOIT passes"]
@@ -157,7 +157,7 @@ During render:
 
 - hardware RayQuery writes a full-resolution binary opaque mask when acceleration structure and ray query support are active and prepared resources are ready
 - when RT hardware is active and transparent occluders exist, software GPU BVH traversal multiplies colored transparent transmittance onto the hardware opaque mask
-- when the hardware RayQuery shadow path is unavailable, software GPU BVH traversal overwrites the full-resolution target with both opaque and transparent visibility when software resources are ready
+- when the hardware RayQuery shadow path is unavailable, software GPU BVH traversal overwrites the full-resolution target with both opaque and transparent visibility when software resources are ready; adaptive coarse/refine modes can reduce full-resolution tracing in flat regions
 - otherwise the visibility image is cleared to all-lit white
 
 Deferred lighting always samples the visibility image, so it must never contain stale data.
@@ -172,7 +172,7 @@ During render:
 - software GPU BVH traversal writes caustic photons when hardware ray tracing is unavailable but software resources are ready
 - otherwise the irradiance image remains black after the per-frame clear
 
-Both producers write a shared RGB integer accumulator. The common resolve path first downsamples receiver world/depth state into a half-resolution geometry cache, then converts accumulator flux into half-resolution irradiance, runs five spatial a-trous wavelet passes through half-resolution ping-pong targets, and edge-aware upsamples into the full-resolution irradiance target. Deferred lighting samples the result before tone mapping and multiplies it by receiver albedo.
+Both producers write a shared RGB integer accumulator. With `NWB_CAUSTIC_TEMPORAL_DECAY` enabled, that accumulator persists as splat-space temporal history: it is cleared on the first enabled frame or after resize, then decayed in place before each new photon splat. With temporal decay disabled, it is cleared each frame. The common resolve path first downsamples receiver world/depth state into a half-resolution geometry cache, then converts accumulator flux into half-resolution irradiance, runs five spatial a-trous wavelet passes through half-resolution ping-pong targets, and edge-aware upsamples into the full-resolution irradiance target. Deferred lighting samples the result before tone mapping and multiplies it by receiver albedo.
 
 ## Deferred Lighting and Composite
 

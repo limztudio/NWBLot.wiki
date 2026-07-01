@@ -90,6 +90,16 @@ In standalone fallback mode, the software traversal overwrites the visibility ta
 
 Transparent hits evaluate the material surface hook through the generated transmittance dispatch and keep tracing; opaque hits terminate standalone software traversal. The integrator pairs transparent intervals with geometric face normals while preserving the material hook's shading normal input, so hard normals stay stable in transparent shadow paths.
 
+The software path has adaptive coarse/refine modes. Transparent shadows can trace a half-resolution coarse layer, classify full-resolution pixels from the 2x2 coarse neighbourhood, and either interpolate flat regions or re-trace edge pixels. The compact mode appends only edge pixels and runs them through an indirect trace pass so edge rays launch coherently. In no-RT software mode, opaque hard shadows can use a similar coarse-plus-edge-refine pre-pass; its edge test is dilated so sweeping hard silhouettes are promoted to full-resolution tracing before they cross the next coarse sample.
+
+Runtime tuning is environment-driven:
+
+- `NWB_SW_SHADOW_ADAPTIVE`: enables the adaptive transparent path by default.
+- `NWB_SW_SHADOW_COMPACT`: enables compacted indirect edge tracing by default.
+- `NWB_SW_SHADOW_ADAPTIVE_OPAQUE`: enables adaptive opaque fallback shadows by default on the no-RT path.
+- `NWB_SW_SHADOW_EDGE_THRESHOLD`: controls the coarse-neighbourhood range threshold.
+- `NWB_SW_SHADOW_EDGE_STATS`: enables periodic traced/total edge-fraction logging.
+
 Debug builds may run BVH self-tests. There are three self-test functions:
 
 - BVH sort
@@ -107,7 +117,9 @@ Both ray tracing backends have caustic photon producers:
 
 Both producers use the same photon push-constant layout, target refractive instance bounds, trace iterative refraction through the material surface data, and splat RGB flux into the same integer screen-space accumulator. The shared resolve pass converts that accumulator into the caustic irradiance texture that deferred lighting samples.
 
-The resolve is spatial, not temporal. It prepares the fixed-point accumulator once, runs a geometry downsample pre-pass into a half-resolution receiver cache, runs five edge-aware a-trous wavelet passes through two half-resolution ping-pong targets, then edge-aware upsamples into the full-resolution irradiance target. The irradiance target is cleared to black each frame; black is the additive identity, so a frame with no caustic work is a no-op for lighting.
+The resolve itself remains spatial: there is no image-space reprojection or motion-vector history. The renderer first runs a geometry downsample pre-pass into a half-resolution receiver cache, prepares accumulator flux into half-resolution irradiance, runs five edge-aware a-trous wavelet passes through two half-resolution ping-pong targets, then edge-aware upsamples into the full-resolution irradiance target.
+
+The accumulator can optionally hold splat-space temporal history. `NWB_CAUSTIC_TEMPORAL_DECAY` is read once, defaults to `0.85`, clamps to `[0, 1)`, and disables temporal behavior at `0` or below. When temporal decay is enabled, the first enabled frame or post-resize frame clears the accumulator; later frames decay the fixed-point accumulator in place before adding this frame's photons. The resolve scales effective intensity by `1 - decay` so static caustic brightness stays unchanged while moving caustics smooth out sparkle. The irradiance target is still cleared to black every frame; black is the additive identity, so a frame with no resolved caustic work is a no-op for lighting.
 
 Skinned refractors use a per-frame normal repack path so ray-traced shadows and caustics read live deformed normals instead of bind-pose attributes.
 
@@ -124,10 +136,11 @@ This avoids stale occlusion data affecting later frames.
 
 Deferred lighting also samples caustic irradiance. Therefore:
 
-- hardware RT and software BVH caustic producers write the same accumulator/resolve target
-- otherwise renderer clears the caustic irradiance target to black
+- hardware RT and software BVH caustic producers write the same accumulator and resolve into the same irradiance target
+- the irradiance target is cleared to black before caustic work each frame
+- the accumulator is cleared each frame only when temporal decay is disabled; with temporal decay enabled it persists and is decayed before the next photon splat
 
-This keeps additive caustic lighting deterministic and prevents stale focused light from affecting later frames.
+This keeps additive caustic lighting deterministic while allowing temporal smoothing to live only in the fixed-point splat accumulator.
 
 ## Vulkan Device Policy
 
