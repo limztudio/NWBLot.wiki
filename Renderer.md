@@ -118,17 +118,23 @@ The renderer queries hardware ray tracing support through graphics features:
 
 When available, runtime ray tracing builds BLAS/TLAS resources. Shadow visibility currently uses inline RayQuery compute for opaque occluders; other ray tracing work can still depend on ray tracing pipeline support.
 
-The current hardware shadow path uses acceleration structures plus inline RayQuery from compute shaders. It builds BLAS/TLAS resources and writes a full-resolution binary opaque visibility mask directly into the shadow visibility image. There is no half-resolution shadow target or `shadow_resolve_cs` pass in the current renderer.
+Each shadow-slot light can carry a physical soft-shadow source size. Directional lights use `LightComponent::angularRadius`, while point and spot lights use `LightComponent::sourceRadius`. A zero source size collapses to the hard-shadow path.
+
+The current hardware shadow path uses acceleration structures plus inline RayQuery from compute shaders. It builds BLAS/TLAS resources and writes one full-resolution cone-jittered opaque visibility sample directly into the shadow visibility image. The hardware path itself does not run the half-resolution soft-shadow resolve pipeline.
 
 Transparent shadows use a hybrid split on RT hardware. The hardware RayQuery pass skips transparent occluders; when the scene contains transparent occluders, the renderer also builds software shadow BVHs and runs the software traversal to multiply colored transparent transmittance onto the hardware opaque mask. Opaque-only RT scenes skip this software pass.
 
-When the hardware RayQuery shadow path is unavailable, the renderer can use software/GPU-BVH shadow visibility paths built from available mesh/runtime data. In standalone fallback mode, the software traversal writes the full-resolution visibility target directly and handles both opaque blockers and transparent transmittance.
+When the hardware RayQuery shadow path is unavailable, the renderer can use software/GPU-BVH shadow visibility paths built from available mesh/runtime data. The standalone fallback starts with a full-resolution opaque pre-pass so every shadow slot has a valid hard mask.
+
+When soft-shadow resources are ready, the no-RT software path overwrites active slot lights with a half-resolution cone-jittered soft opaque trace, a half-resolution geometry downsample, optional temporal reproject-merge, five a-trous wavelet passes, and a bilateral upsample into the full-resolution visibility target. If the temporal merge is unavailable, the path still runs the spatial resolve; if the soft path is unavailable, the hard pre-pass remains the fallback.
+
+The no-RT software path also has a parallel soft transparent signal. Transparent occluders are traced into a separate half-resolution colored transmittance buffer, denoised with the RGB variant of the shadow resolve, and multiplied onto the soft opaque visibility only during the final upsample. If that soft transparent fold does not run, the renderer uses the transparent coarse/adaptive/compact fallback or uniform transparent multiply.
 
 Both shadow paths use per-instance material records for shadow occluders. Transparent occluders evaluate the material surface hook through the cook-generated shadow transmittance dispatch in the software traversal, multiply the running RGB transmittance, and continue traversal. Opaque occluders zero transmittance and terminate standalone software traversal, while the hardware opaque path treats any opaque hit as fully blocked.
 
 Transparent shadow integration uses geometric face normals for interval pairing and keeps the material hook's shading normal input stable, which preserves hard normals across transparent occluders.
 
-The software fallback has adaptive shadow modes. Transparent shadows can use a coarse trace plus full-resolution edge refinement, with an optional compacted indirect pass for edge pixels. When hardware RayQuery is unavailable, the opaque software pre-pass can also use a coarse-plus-edge-refine path with a dilated edge test to reduce hard-shadow popping while avoiding full-resolution tracing in flat regions.
+The adaptive software economizer is transparent-only in the current renderer. It traces a coarse transparent layer, classifies full-resolution edge pixels, and can launch only the compacted edge list through an indirect pass. The opaque software pre-pass stays full-resolution and hard; soft opaque shadows are handled by the separate half-resolution jittered trace and resolve path.
 
 The deferred lighting pass samples the same visibility image either way. When no shadow backend writes it for a frame, the image is cleared to an all-lit white state so lighting does not read stale data.
 

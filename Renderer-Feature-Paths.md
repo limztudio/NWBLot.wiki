@@ -61,7 +61,7 @@ Shadow selection uses acceleration structures plus ray query. Ray tracing pipeli
 
 The hardware RayQuery pass is intentionally opaque-only. It treats any opaque hit as fully shadowed and skips transparent hits. That keeps the hardware path binary and order-independent, avoiding colored-transmittance errors from hardware/software triangle-crossing differences at grazing transparent silhouettes.
 
-The hardware path traces one occlusion ray per full-resolution pixel and writes the visibility array directly. There is no half-resolution intermediate target, adaptive shadow resolve shader, or `NWB_SHADOW_RESOLVE_EDGE_THRESHOLD` tuning override in the current path.
+The hardware path traces one full-resolution opaque sample per pixel and writes the visibility array directly. For soft-light sources, that sample is cone-jittered from the light's physical source size. A zero-radius light samples the axis exactly and keeps the hard-shadow result. The hardware path itself has no half-resolution intermediate target or a-trous soft-shadow resolve.
 
 When the scene also contains transparent occluders, the renderer builds the software shadow BVHs even on RT hardware and runs a second software traversal pass. That pass traces the transparent colored transmittance and multiplies it onto the hardware-written opaque mask:
 
@@ -82,23 +82,24 @@ Software path work includes:
 - scene BVH buffers
 - per-mesh normal/UV attribute buffers for hit shading
 - per-instance shadow material records
-- software shadow compute pipeline
+- software shadow compute pipelines
 - software shadow binding set
+- soft-shadow geometry, resolve, and reproject resources when the no-RT soft path is available
 - GPU traversal into the same full-resolution shadow visibility target
 
-In standalone fallback mode, the software traversal overwrites the visibility target and handles both opaque blockers and transparent transmittance. In hybrid RT mode, it runs only when transparent occluders exist and multiplies transparent transmittance onto the hardware opaque mask.
+In standalone fallback mode, the software path first writes a full-resolution opaque pre-pass so the visibility target always has a hard opaque mask. In hybrid RT mode, software shadow traversal runs only when transparent occluders exist and multiplies transparent transmittance onto the hardware opaque mask.
 
 Transparent hits evaluate the material surface hook through the generated transmittance dispatch and keep tracing; opaque hits terminate standalone software traversal. The integrator pairs transparent intervals with geometric face normals while preserving the material hook's shading normal input, so hard normals stay stable in transparent shadow paths.
 
-The software path has adaptive coarse/refine modes. Transparent shadows can trace a half-resolution coarse layer, classify full-resolution pixels from the 2x2 coarse neighbourhood, and either interpolate flat regions or re-trace edge pixels. The compact mode appends only edge pixels and runs them through an indirect trace pass so edge rays launch coherently. In no-RT software mode, opaque hard shadows can use a similar coarse-plus-edge-refine pre-pass; its edge test is dilated so sweeping hard silhouettes are promoted to full-resolution tracing before they cross the next coarse sample.
+The software path has a transparent-shadow coarse/refine economizer. The adaptive path traces a coarse transparent layer, classifies full-resolution pixels from the coarse neighbourhood, and either interpolates flat regions or re-traces edge pixels. The compact mode appends only edge pixels and runs them through an indirect trace pass so edge rays launch coherently. These transparent settings are fixed in renderer state today: adaptive on, compact on, edge threshold `0.1`, and edge-fraction stats off by default.
 
-Runtime tuning is environment-driven:
+The no-RT software path also supports the full soft-shadow resolve path:
 
-- `NWB_SW_SHADOW_ADAPTIVE`: enables the adaptive transparent path by default.
-- `NWB_SW_SHADOW_COMPACT`: enables compacted indirect edge tracing by default.
-- `NWB_SW_SHADOW_ADAPTIVE_OPAQUE`: enables adaptive opaque fallback shadows by default on the no-RT path.
-- `NWB_SW_SHADOW_EDGE_THRESHOLD`: controls the coarse-neighbourhood range threshold.
-- `NWB_SW_SHADOW_EDGE_STATS`: enables periodic traced/total edge-fraction logging.
+- the opaque soft trace writes a half-resolution cone-jittered visibility sample for every active shadow slot
+- a slot-independent geometry downsample packs receiver normal, camera distance, and validity for the resolve
+- the temporal reproject-merge can accumulate the noisy half-resolution trace through a previous-frame `worldToClip` matrix
+- the scalar `shadow_resolve_cs` path runs prepare, five half-resolution a-trous wavelet passes, and bilateral upsample
+- the transparent soft path traces a separate colored half-resolution transmittance signal, denoises it with the RGB `shadow_resolve_rgb_cs` variant, and multiply-folds it onto the opaque result
 
 Debug builds may run BVH self-tests. There are three self-test functions:
 
@@ -127,9 +128,10 @@ Skinned refractors use a per-frame normal repack path so ray-traced shadows and 
 
 Deferred lighting always samples shadow visibility. Therefore:
 
-- hardware RayQuery writes a full-resolution opaque mask when available
+- hardware RayQuery writes a full-resolution opaque visibility sample when available
 - hybrid software BVH multiplies transparent RGB transmittance onto that mask when transparent occluders exist on RT hardware
-- standalone software BVH writes full RGB visibility when the hardware RayQuery shadow path is unavailable
+- standalone software BVH writes a full-resolution hard opaque mask when the hardware RayQuery shadow path is unavailable
+- the no-RT software soft path may overwrite active slot lights with denoised soft opaque visibility and fold denoised transparent transmittance onto it
 - otherwise renderer clears it to all-lit white
 
 This avoids stale occlusion data affecting later frames.

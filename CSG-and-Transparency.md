@@ -135,6 +135,8 @@ Transparent rendering shares scene camera, light, material, and CSG state with t
 
 Transparent shadowing is also material-driven. Transparent occluders contribute RGB transmittance from the same surface hook used by the raster paths. The software GPU-BVH traversal consumes the cook-generated transmittance dispatch; on RT hardware it runs as a hybrid second pass only when transparent occluders exist, multiplying transparent color onto the hardware-written opaque shadow mask.
 
+On the no-RT software path, transparent soft shadows can use a separate half-resolution colored trace, the RGB soft-shadow resolve, and a final multiply fold onto the soft opaque visibility. If the soft transparent path is not available, the renderer falls back to the transparent coarse/adaptive/compact path or the uniform transparent multiply.
+
 ## Refractive Caustics
 
 Refractive caustics are tied to material authoring, not to a separate hard-coded glass path. A material marked `refractive` is eligible as a caustic caster; its `.surface` hook supplies the shader-side refraction and transmission values. Lights with caustic slots provide the emission source.

@@ -108,7 +108,7 @@ flowchart TD
     Csg{"CSG frame work?"}
     Opaque["Render opaque material draws"]
     CsgWork["Receiver surfaces<br/>intervals<br/>CSG draws and caps"]
-    Shadows["Render or clear shadow visibility<br/>full-res HW opaque mask + optional SW transparent multiply"]
+    Shadows["Render or clear shadow visibility<br/>HW RayQuery or SW BVH<br/>hard/soft plus transparent fold"]
     Caustics["Clear caustic irradiance<br/>produce photons, optional accumulator decay<br/>downsample geometry, resolve/upsample when active"]
     Lighting["Deferred lighting"]
     Transparent{"Transparent renderers?"}
@@ -155,9 +155,11 @@ The renderer has a full-resolution shadow visibility target consumed by deferred
 
 During render:
 
-- hardware RayQuery writes a full-resolution binary opaque mask when acceleration structure and ray query support are active and prepared resources are ready
+- hardware RayQuery writes one full-resolution opaque visibility sample per shadow-slot light when acceleration structure and ray query support are active and prepared resources are ready
 - when RT hardware is active and transparent occluders exist, software GPU BVH traversal multiplies colored transparent transmittance onto the hardware opaque mask
-- when the hardware RayQuery shadow path is unavailable, software GPU BVH traversal overwrites the full-resolution target with both opaque and transparent visibility when software resources are ready; adaptive coarse/refine modes can reduce full-resolution tracing in flat regions
+- when the hardware RayQuery shadow path is unavailable, software GPU BVH traversal writes a full-resolution hard opaque pre-pass when software resources are ready
+- when no-RT soft-shadow resources are ready, the software path overwrites active shadow slots through half-resolution cone-jittered trace, optional temporal reproject-merge, scalar a-trous denoise, and bilateral upsample
+- when the no-RT soft transparent path is ready, a separate colored half-resolution transparent signal is RGB-denoised and multiplied onto the soft opaque visibility; otherwise transparent shadows use the coarse/adaptive/compact or uniform multiply fallback
 - otherwise the visibility image is cleared to all-lit white
 
 Deferred lighting always samples the visibility image, so it must never contain stale data.

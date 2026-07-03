@@ -135,6 +135,8 @@ Common expansion components:
 
 This approach keeps authored composition in assets while allowing renderer and skinning systems to operate on simple component sets.
 
+The model system separates expansion from per-frame transform maintenance. `prepare` synchronizes model runtimes and creates or removes spawned model objects; `update` refreshes model object transforms and static mesh attachments. Projects that create model entities during startup can call `syncModelRuntimes` immediately to make expanded objects available before the first render.
+
 ## Mesh System
 
 `MeshSystem` owns runtime mesh registration and mesh resource tracking. It is also used by the skinning system so skinned runtime mesh handles can be registered consistently with static mesh handles.

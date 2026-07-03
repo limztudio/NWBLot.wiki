@@ -78,6 +78,7 @@ Important world operations:
 - `tryGetComponent<T>`
 - `hasComponent<T>`
 - `view<T...>`
+- `view<T...>().parallelEach(...)`
 - `addSystem<T>`
 - `getSystem<T>`
 - `postMessage<T>`
@@ -86,6 +87,8 @@ Important world operations:
 - `clear`
 
 Component pools are created lazily. Adding the first component of a type creates the pool for that component type. Mutation versions are tracked per component pool, which lets systems observe when component data changed.
+
+`View<T...>` supports serial `each` iteration and thread-pool-backed `parallelEach`. The parallel form can take an explicit grain size and uses the view's anchor pool just like serial iteration, so single-component and multi-component views share the same candidate filtering behavior.
 
 Systems derive from `ISystem` and are stored in the world. The world scheduler ticks systems and tracks system access declarations. `RendererSystem` is both an ECS system and an `IRenderPass`; `MeshSkinningSystem` and `UiSystem` also participate in render pass ordering.
 
@@ -172,6 +175,8 @@ If camera aspect ratio is zero, renderer code derives aspect from the active fra
 - point lights
 - spot lights
 
+It also carries physical soft-shadow source size: `angularRadius` for directional lights and `sourceRadius` for point/spot lights. `enableCaustics` controls whether a directional or spot light can receive a caustic slot when refractive casters are present.
+
 Scene helpers gather renderer-ready `SceneLight` records and provide a default neutral directional light when the world has no lights.
 
 ## Model Expansion
@@ -179,6 +184,8 @@ Scene helpers gather renderer-ready `SceneLight` records and provide a default n
 Model assets describe object composition through typed references. At runtime, the model ECS system expands a `ModelComponent` into entities and components for static meshes, skinned meshes, skeleton objects, material references, and renderer participation.
 
 That keeps authored model composition in assets while letting runtime systems operate on focused ECS components.
+
+`ModelSystem::prepare` calls `syncModelRuntimes`, while `update` keeps expanded object transforms and static mesh attachments current. Testbed and smoke helpers can call `syncModelRuntimes` after startup entity creation so model-owned child entities exist before the first render frame.
 
 Model expansion produces object entities that can include:
 
