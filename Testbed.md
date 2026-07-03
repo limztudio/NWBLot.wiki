@@ -103,7 +103,7 @@ Observed feature selection:
 
 - Native mesh shaders were not activated on this device. The renderer selected `CS + PS` by compiling mesh shaders for compute emulation because the device does not support mesh shaders.
 - Ray tracing was active. Acceleration structure, ray tracing pipeline, and ray query capability were all reported as `true`.
-- Runtime ray tracing setup completed, including BLAS builds, scene TLAS creation, and inline RayQuery opaque shadow trace pipeline creation.
+- Runtime ray tracing setup completed, including BLAS builds, scene TLAS creation, inline RayQuery opaque shadow trace resources, and the shared soft-shadow resolve path when prepared.
 - Shadow-slot lights carry physical soft-shadow source size through scene light data; the exact softness depends on each light's authored `angularRadius` or `sourceRadius`.
 
 Conclusion: on this Linux debug run, Testbed rendered through compute-emulated mesh processing while the ray tracing path was enabled.

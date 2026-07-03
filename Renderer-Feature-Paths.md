@@ -55,21 +55,25 @@ When acceleration structures and ray query support are active, the renderer can:
 - upload per-instance shadow material records
 - create the inline RayQuery shadow binding set
 - create the inline RayQuery opaque shadow compute pipeline
-- trace opaque shadow visibility directly into the full-resolution target consumed by lighting
+- create the inline RayQuery soft opaque half-resolution trace pipeline
+- trace opaque soft visibility into the shared soft-shadow resolve chain when those resources are ready
+- fall back to a direct full-resolution opaque trace if the soft chain is unavailable for the frame
 
 Shadow selection uses acceleration structures plus ray query. Ray tracing pipeline support is still reported as a graphics capability, but this shadow path is an inline RayQuery compute path rather than an RT pipeline/shader-table path.
 
 The hardware RayQuery pass is intentionally opaque-only. It treats any opaque hit as fully shadowed and skips transparent hits. That keeps the hardware path binary and order-independent, avoiding colored-transmittance errors from hardware/software triangle-crossing differences at grazing transparent silhouettes.
 
-The hardware path traces one full-resolution opaque sample per pixel and writes the visibility array directly. For soft-light sources, that sample is cone-jittered from the light's physical source size. A zero-radius light samples the axis exactly and keeps the hard-shadow result. The hardware path itself has no half-resolution intermediate target or a-trous soft-shadow resolve.
+When soft-shadow resources are ready, the hardware path runs `shadow_rayquery_soft_cs`: one half-resolution thread casts cone-jittered opaque RayQuery samples from the light's physical source and writes the averaged result into the same `shadowSoftHalfA` target used by the software soft trace. The shared geometry downsample, optional temporal reproject-merge, scalar a-trous denoise, and bilateral upsample chain then writes the full-resolution visibility target consumed by deferred lighting. A zero-radius light samples the axis exactly and collapses to the hard-shadow result through the same chain.
 
-When the scene also contains transparent occluders, the renderer builds the software shadow BVHs even on RT hardware and runs a second software traversal pass. That pass traces the transparent colored transmittance and multiplies it onto the hardware-written opaque mask:
+If the hardware soft path cannot be prepared, the renderer falls back to the direct full-resolution RayQuery trace for that frame. That fallback writes one opaque visibility sample per output pixel directly into the visibility array.
+
+When the scene also contains transparent occluders, the renderer builds the software shadow BVHs even on RT hardware. If the soft transparent resources are ready, the colored transparent signal is traced with the software transparent path, denoised through the RGB soft-shadow resolve, and fold-multiplied during the shared upsample:
 
 ```text
-final shadow visibility = opaque binary mask * transparent RGB transmittance
+final shadow visibility = soft opaque visibility * soft transparent RGB transmittance
 ```
 
-Opaque-only hardware scenes skip the software shadow BVH work.
+If that soft transparent fold is not available, the renderer falls back to the older hybrid multiply: a software traversal pass traces transparent colored transmittance and multiplies it onto the hardware-written opaque mask. Opaque-only hardware scenes skip the software shadow BVH work.
 
 ## Software GPU BVH Shadow Path
 
@@ -84,7 +88,7 @@ Software path work includes:
 - per-instance shadow material records
 - software shadow compute pipelines
 - software shadow binding set
-- soft-shadow geometry, resolve, and reproject resources when the no-RT soft path is available
+- soft-shadow geometry, resolve, and reproject resources when the shared soft path is available
 - GPU traversal into the same full-resolution shadow visibility target
 
 In standalone fallback mode, the software path first writes a full-resolution opaque pre-pass so the visibility target always has a hard opaque mask. In hybrid RT mode, software shadow traversal runs only when transparent occluders exist and multiplies transparent transmittance onto the hardware opaque mask.
@@ -93,7 +97,7 @@ Transparent hits evaluate the material surface hook through the generated transm
 
 The software path has a transparent-shadow coarse/refine economizer. The adaptive path traces a coarse transparent layer, classifies full-resolution pixels from the coarse neighbourhood, and either interpolates flat regions or re-traces edge pixels. The compact mode appends only edge pixels and runs them through an indirect trace pass so edge rays launch coherently. These transparent settings are fixed in renderer state today: adaptive on, compact on, edge threshold `0.1`, and edge-fraction stats off by default.
 
-The no-RT software path also supports the full soft-shadow resolve path:
+The software path also supports the full soft-shadow resolve path, using the same denoise and upsample chain that the hardware soft path feeds:
 
 - the opaque soft trace writes a half-resolution cone-jittered visibility sample for every active shadow slot
 - a slot-independent geometry downsample packs receiver normal, camera distance, and validity for the resolve
@@ -128,10 +132,10 @@ Skinned refractors use a per-frame normal repack path so ray-traced shadows and 
 
 Deferred lighting always samples shadow visibility. Therefore:
 
-- hardware RayQuery writes a full-resolution opaque visibility sample when available
-- hybrid software BVH multiplies transparent RGB transmittance onto that mask when transparent occluders exist on RT hardware
+- hardware RayQuery writes through the shared half-resolution soft resolve when available, or through a direct full-resolution trace fallback
+- hybrid software BVH folds transparent RGB transmittance through the soft transparent resolve when available, or multiplies it onto the opaque mask as a fallback
 - standalone software BVH writes a full-resolution hard opaque mask when the hardware RayQuery shadow path is unavailable
-- the no-RT software soft path may overwrite active slot lights with denoised soft opaque visibility and fold denoised transparent transmittance onto it
+- the software soft path may overwrite active slot lights with denoised soft opaque visibility and fold denoised transparent transmittance onto it
 - otherwise renderer clears it to all-lit white
 
 This avoids stale occlusion data affecting later frames.

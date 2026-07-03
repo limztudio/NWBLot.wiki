@@ -138,6 +138,8 @@ Common CTest target names include:
 - `nwb_csg_visible_capture_smoke`
 - `nwb_csg_visible_compute_emulation_capture_smoke`
 - `nwb_csg_skinned_visible_capture_smoke`
+- `nwb_soft_shadow_test_smoke`
+- `nwb_soft_shadow_test_sw_smoke`
 - `nwb_skinning_culling_benchmark`
 
 This is a representative subset. The smoke suite also configures additional CSG, transparency, and caustic variants, including forced software-emulation transparent-shadow and caustic executables for hardware/software producer comparison, sphere and transparent-sphere skinned CSG captures, early/mid/late capture timings, `nwb_rgd_decode_smoke`, and the `nwb_fbx_to_nwb_*` tool tests.
