@@ -26,7 +26,7 @@ State groups owned by `RendererSystem` include:
 - CSG state
 - deferred state
 - AVBOIT state
-- ray tracing state
+- ray tracing state, including surfel GI state
 - prepared CSG frame state
 - validated render command list
 - validated shadow preparation command list
@@ -155,6 +155,20 @@ The caustic irradiance target is cleared to black every frame. The fixed-point a
 
 Skinned refractors use the mesh skinning system's per-frame normal repack so refractive shadow and caustic rays use live deformed normals.
 
+## Global Illumination
+
+Diffuse indirect lighting currently uses a surfel GI path owned by the ray tracing subsystem. It replaces the old world-grid DDGI sample layer with a persistent, screen-spawned surfel field stored in renderer ray tracing state so window resizes do not reset convergence.
+
+Surfel GI uses the software scene BVH and the same per-instance material context used by software shadows and caustics. Per-frame work is:
+
+- age-free stale surfels into a persistent free list
+- clear and rebuild the world-hash cell heads from live surfels
+- spawn one surfel per empty hash bucket from G-buffer world position and normal samples
+- trace a round-robin set of surfels through the software BVH
+- resolve the surfel field once per screen pixel into a full-resolution `surfelIrradiance` texture
+
+The trace stores directional irradiance as a 2-band spherical-harmonic field in each surfel record. It also snapshots the previous frame's surfel pool and cell-head table before mutation so surfel-to-surfel bounce gathering reads a stable frame-start field. The deferred lighting pixel shader samples the resolved irradiance texture rather than the writable surfel pool; if surfel GI is disabled or no surfel covers a pixel, the alpha-zero resolve result falls back to the existing hemi-ambient path.
+
 ## Feature-Gated Vulkan Paths
 
 The graphics layer exposes feature queries for meshlets, ray query, acceleration structures, ray tracing pipelines, sampler feedback, variable rate shading, shader specializations, virtual resources, cooperative vector support, and several advanced ray tracing extensions.
@@ -188,6 +202,7 @@ Main outputs:
 - deferred frame targets
 - full-resolution shadow visibility image
 - caustic irradiance image
+- surfel GI irradiance image
 - AVBOIT targets
 - presentation framebuffer composite
 - GPU timing scopes

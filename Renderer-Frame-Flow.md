@@ -88,12 +88,13 @@ The high-level command flow is:
 20. render or clear shadow visibility
 21. clear caustic irradiance and, when temporal caustics are disabled, clear the caustic accumulator
 22. render hardware or software caustic photons, optionally decay the temporal accumulator, downsample caustic geometry, and resolve/upsample when caustic work exists
-23. render deferred lighting
-24. clear AVBOIT targets when needed
-25. render AVBOIT passes when transparent renderers exist
-26. transition composite bindings
-27. render deferred composite into the presentation framebuffer
-28. close and execute the command list
+23. render surfel GI age-free, hash-build, spawn, trace, and resolve work when enabled
+24. render deferred lighting
+25. clear AVBOIT targets when needed
+26. render AVBOIT passes when transparent renderers exist
+27. transition composite bindings
+28. render deferred composite into the presentation framebuffer
+29. close and execute the command list
 
 That command flow fits together like this:
 
@@ -110,6 +111,7 @@ flowchart TD
     CsgWork["Receiver surfaces<br/>intervals<br/>CSG draws and caps"]
     Shadows["Render or clear shadow visibility<br/>HW RayQuery or SW BVH<br/>hard/soft plus transparent fold"]
     Caustics["Clear caustic irradiance<br/>produce photons, optional accumulator decay<br/>downsample geometry, resolve/upsample when active"]
+    SurfelGi["Surfel GI<br/>age-free, hash-build, spawn, trace, resolve"]
     Lighting["Deferred lighting"]
     Transparent{"Transparent renderers?"}
     Avboit["AVBOIT passes"]
@@ -119,7 +121,7 @@ flowchart TD
     Validate --> Prepare --> ShadowPrep --> Render --> Scene --> Gather --> Csg
     Csg -->|no| Opaque
     Csg -->|yes| CsgWork --> Opaque
-    Opaque --> Shadows --> Caustics --> Lighting --> Transparent
+    Opaque --> Shadows --> Caustics --> SurfelGi --> Lighting --> Transparent
     Transparent -->|yes| Avboit --> Composite
     Transparent -->|no| Composite
     Composite --> Execute
@@ -146,6 +148,7 @@ The renderer updates:
 - CSG frame data
 - shadow visibility resources
 - caustic accumulator, scratch, and irradiance resources
+- surfel pool, world-hash, counters, snapshots, and resolved irradiance
 
 Camera data comes from `ActiveCameraComponent`, `CameraComponent`, and `TransformComponent`. Light data comes from `LightComponent` plus scene transform data.
 
@@ -176,12 +179,26 @@ During render:
 
 Both producers write a shared RGB integer accumulator. With `NWB_CAUSTIC_TEMPORAL_DECAY` enabled, that accumulator persists as splat-space temporal history: it is cleared on the first enabled frame or after resize, then decayed in place before each new photon splat. With temporal decay disabled, it is cleared each frame. The common resolve path first downsamples receiver world/depth state into a half-resolution geometry cache, then converts accumulator flux into half-resolution irradiance, runs five spatial a-trous wavelet passes through half-resolution ping-pong targets, and edge-aware upsamples into the full-resolution irradiance target. Deferred lighting samples the result before tone mapping and multiplies it by receiver albedo.
 
+## Surfel GI
+
+Surfel GI runs after caustic production and before deferred lighting so lighting sees this frame's resolved indirect irradiance.
+
+During render:
+
+- live surfels unseen for the configured age are recycled into a persistent free list
+- the world-hash cell-head table is cleared and rebuilt from live surfels
+- screen tiles sample the G-buffer and spawn surfels into empty hash buckets
+- the trace pass runs 64 software-BVH rays per active surfel workgroup, using all surfels for bootstrap and a round-robin fraction after seeding
+- the resolve pass gathers the surfel hash into the full-resolution `surfelIrradiance` texture
+
+The writable surfel pool is compute-only. Deferred lighting samples the resolved texture; alpha zero falls back to hemi-ambient, so disabled or unprepared surfel GI does not inject stale light.
+
 ## Deferred Lighting and Composite
 
-After material, CSG, shadow, and caustic work, deferred lighting reads scene buffers, G-buffer/deferred targets, shadow visibility, and caustic irradiance.
+After material, CSG, shadow, caustic, and surfel GI work, deferred lighting reads scene buffers, G-buffer/deferred targets, shadow visibility, caustic irradiance, and surfel indirect irradiance.
 
 The composite pass then writes to the presentation framebuffer. Transparent AVBOIT output is integrated before or during final composition depending on the target path.
 
 ## GPU Timing and Telemetry
 
-Renderer command recording includes GPU timing scopes such as frame, opaque regular, opaque CSG receiver surface, opaque CSG, shadow visibility, caustic photons, caustic resolve, deferred lighting, and AVBOIT passes. Shadow visibility timing covers the selected hardware/software shadow work, including the hybrid transparent software multiply pass when it runs. `RendererSystem` also implements `IFrameGraphContributor`, so frame graph capture can include renderer pass information when telemetry capture is enabled.
+Renderer command recording includes GPU timing scopes such as frame, opaque regular, opaque CSG receiver surface, opaque CSG, shadow visibility, caustic photons, caustic resolve, surfel spawn, surfel age-free, surfel hash-build, surfel trace, surfel resolve, deferred lighting, and AVBOIT passes. Shadow visibility timing covers the selected hardware/software shadow work, including the hybrid transparent software multiply pass when it runs. `RendererSystem` also implements `IFrameGraphContributor`, so frame graph capture can include renderer pass information when telemetry capture is enabled.

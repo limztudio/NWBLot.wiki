@@ -78,7 +78,7 @@ Telemetry events include text logs, diagnostics, frame graph frames, perf frames
 
 Perf capture can be enabled independently from telemetry upload. `ProjectRuntimeContext::setPerfCapture(Core::Perf::CaptureOptions::GpuTimingOnly())` enables the perf-session sink and the graphics GPU query recorder, and `ProjectRuntimeContext::gpuTimingView()` exposes the read-only timing view to project code.
 
-Renderer command recording publishes per-pass GPU scopes such as shadow visibility, caustic photons, caustic resolve, deferred lighting, material draws, CSG work, and AVBOIT passes. GPU timing is asynchronous: the visible timing window reflects previously collected query results rather than the work submitted later in the same project update.
+Renderer command recording publishes per-pass GPU scopes such as shadow visibility, caustic photons, caustic resolve, surfel GI spawn/age-free/hash-build/trace/resolve, deferred lighting, material draws, CSG work, and AVBOIT passes. GPU timing is asynchronous: the visible timing window reflects previously collected query results rather than the work submitted later in the same project update.
 
 Smoke projects use `GpuPassTimingProbe` to fold per-pass GPU timing over short intervals and log average/min/max milliseconds per scope. The transparent multi and skinned caustic smoke projects opt into this path so caustic photon, caustic resolve, shadow, and skinning costs are visible in runtime logs.
 
