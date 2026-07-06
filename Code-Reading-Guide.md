@@ -122,6 +122,8 @@ Then move through renderer subsystem files:
 - ray tracing and software BVH shadows
 - frame graph export
 
+The renderer implementation is split by domain. For material pass changes, start with `material_pass.cpp`, `material_pass_resources.cpp`, `material_pass_draw.cpp`, `material_pipeline.cpp`, `material_instance.cpp`, and `mesh_bindings.cpp`. For ray tracing, shadows, caustics, software BVH, and surfel GI, use `raytracing_system.cpp` as the coordinator and then read the `rt_*.cpp` files for each feature path.
+
 Only after that, read the backend:
 
 - `core/graphics/module.h`
@@ -138,6 +140,8 @@ Some shader constants are shared between C++ and Slang. Read these as part of re
 - shared headers under `impl/assets/graphics`
 - mesh binding and runtime constant headers
 - scene, shadow, BVH, AVBOIT, CSG, and ImGui binding slot headers
+
+For material cook changes, read `impl/assets_material/cook.cpp` first, then the focused helpers: `bind_parse.cpp`, `bind_typed_layout.cpp`, `material_parse.cpp`, `material_generated_shaders.cpp`, `material_bind_codegen.cpp`, and `material_dispatch_codegen.cpp`.
 
 These files keep CPU and GPU code aligned. Avoid treating shader constants as isolated shader-only details.
 

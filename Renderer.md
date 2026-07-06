@@ -50,6 +50,7 @@ Material pass work includes:
 - resolving renderer-visible components
 - loading material and shader assets
 - creating material pipelines
+- creating or reusing material and mesh binding resources
 - gathering draw items
 - partitioning regular, CSG, and CSG receiver surface draws
 - building instance GPU data
@@ -182,6 +183,8 @@ Material and shader parameter binding is typed-only at binding `6` using generat
 In generated materials, the pixel shader is the stage that reads typed material data through the `.surface` hook. The shared mesh shader stays generic and interface-free.
 
 The current renderer path enforces material or shader interface-name matches with stable authored instance identifiers. Legacy binding `5` and string fallback material lookup behavior are not part of the current design.
+
+Binding layouts and binding sets are prepared before draw command recording. Draw code uses the prepared resources and asserts typed upload invariants instead of creating descriptor state inside the draw loop.
 
 ## Renderer Inputs and Outputs
 

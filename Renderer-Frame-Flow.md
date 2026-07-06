@@ -60,6 +60,8 @@ Main steps:
 
 Shadow and caustic trace resources are prepared before the main render command list so BLAS/TLAS or software BVH work is ready for the render phase.
 
+Material preparation also creates or reuses material pipelines, binding layouts, binding sets, typed material storage, and mesh binding resources before draw recording starts. The render phase expects those resources to be prepared already, then uploads per-frame data and records draws against the prepared bindings.
+
 ## Render Command List
 
 `render(framebuffer)` consumes prepared state and records scene work into the validated render command list.
