@@ -90,7 +90,7 @@ The high-level command flow is:
 20. render or clear shadow visibility
 21. clear caustic irradiance and, when temporal caustics are disabled, clear the caustic accumulator
 22. render hardware or software caustic photons, optionally decay the temporal accumulator, downsample caustic geometry, and resolve/upsample when caustic work exists
-23. render surfel GI age-free, hash-build, spawn, trace, and resolve work when enabled
+23. render surfel GI age-free, hash-build, spawn, trace-buildargs, selected trace backend, half-resolution resolve, and upsample work when enabled
 24. render deferred lighting
 25. clear AVBOIT targets when needed
 26. render AVBOIT passes when transparent renderers exist
@@ -113,7 +113,7 @@ flowchart TD
     CsgWork["Receiver surfaces<br/>intervals<br/>CSG draws and caps"]
     Shadows["Render or clear shadow visibility<br/>HW RayQuery or SW BVH<br/>hard/soft plus transparent fold"]
     Caustics["Clear caustic irradiance<br/>produce photons, optional accumulator decay<br/>downsample geometry, resolve/upsample when active"]
-    SurfelGi["Surfel GI<br/>age-free, hash-build, spawn, trace, resolve"]
+    SurfelGi["Surfel GI<br/>age-free, hash-build, spawn<br/>build indirect args, trace<br/>half-res resolve, upsample"]
     Lighting["Deferred lighting"]
     Transparent{"Transparent renderers?"}
     Avboit["AVBOIT passes"]
@@ -150,7 +150,7 @@ The renderer updates:
 - CSG frame data
 - shadow visibility resources
 - caustic accumulator, scratch, and irradiance resources
-- surfel pool, world-hash, counters, snapshots, and resolved irradiance
+- surfel pool, world-hash, counters, snapshots, indirect trace arguments, half-resolution irradiance, and resolved full-resolution irradiance
 
 Camera data comes from `ActiveCameraComponent`, `CameraComponent`, and `TransformComponent`. Light data comes from `LightComponent` plus scene transform data.
 
@@ -190,8 +190,10 @@ During render:
 - live surfels unseen for the configured age are recycled into a persistent free list
 - the world-hash cell-head table is cleared and rebuilt from live surfels
 - screen tiles sample the G-buffer and spawn surfels into empty hash buckets
-- the trace pass runs 64 software-BVH rays per active surfel workgroup, using all surfels for bootstrap and a round-robin fraction after seeding
-- the resolve pass gathers the surfel hash into the full-resolution `surfelIrradiance` texture
+- a one-thread build-args pass writes indirect trace dispatch dimensions from the live bump counter and update divisor
+- the trace pass runs 64 rays per live surfel workgroup through the selected backend: software scene BVH or hardware inline RayQuery over the TLAS
+- the resolve pass gathers the surfel hash into a half-resolution irradiance target
+- the upsample pass reconstructs full-resolution `surfelIrradiance` with G-buffer normal and world-position guidance
 
 The writable surfel pool is compute-only. Deferred lighting samples the resolved texture; alpha zero falls back to hemi-ambient, so disabled or unprepared surfel GI does not inject stale light.
 
@@ -203,4 +205,4 @@ The composite pass then writes to the presentation framebuffer. Transparent AVBO
 
 ## GPU Timing and Telemetry
 
-Renderer command recording includes GPU timing scopes such as frame, opaque regular, opaque CSG receiver surface, opaque CSG, shadow visibility, caustic photons, caustic resolve, surfel spawn, surfel age-free, surfel hash-build, surfel trace, surfel resolve, deferred lighting, and AVBOIT passes. Shadow visibility timing covers the selected hardware/software shadow work, including the hybrid transparent software multiply pass when it runs. `RendererSystem` also implements `IFrameGraphContributor`, so frame graph capture can include renderer pass information when telemetry capture is enabled.
+Renderer command recording includes GPU timing scopes such as frame, opaque regular, opaque CSG receiver surface, opaque CSG, shadow visibility, caustic photons, caustic resolve, surfel spawn, surfel age-free, surfel hash-build, surfel trace, surfel resolve, surfel upsample, deferred lighting, and AVBOIT passes. Shadow visibility timing covers the selected hardware/software shadow work, including the hybrid transparent software multiply pass when it runs. `RendererSystem` also implements `IFrameGraphContributor`, so frame graph capture can include renderer pass information when telemetry capture is enabled.

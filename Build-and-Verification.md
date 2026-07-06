@@ -140,6 +140,8 @@ Common CTest target names include:
 - `nwb_csg_skinned_visible_capture_smoke`
 - `nwb_soft_shadow_test_smoke`
 - `nwb_soft_shadow_test_sw_smoke`
+- `nwb_gi_test_smoke`
+- `nwb_stress_test_smoke`
 - `nwb_skinning_culling_benchmark`
 
 This is a representative subset. The smoke suite also configures additional CSG, transparency, and caustic variants, including forced software-emulation transparent-shadow and caustic executables for hardware/software producer comparison, sphere and transparent-sphere skinned CSG captures, early/mid/late capture timings, `nwb_rgd_decode_smoke`, and the `nwb_fbx_to_nwb_*` tool tests.
@@ -152,7 +154,7 @@ python launcher.py smoke soft-shadow-test --backend sw
 python launcher.py smoke flicker-test --backend hw
 ```
 
-Available smoke scenes include `transparent-multi`, `transparent-csg`, `caustic-sphere`, `csg-visible`, `stress-test`, `flicker-test`, and `soft-shadow-test`, with backend variants including `hw`, `sw`, and `compute` where configured. Add `--with-profile` to have the launcher build/start the log server and connect the launched app for profiling capture.
+Available smoke scenes include `transparent-multi`, `transparent-csg`, `caustic-sphere`, `csg-visible`, `gi-test`, `stress-test`, `flicker-test`, and `soft-shadow-test`, with backend variants including `hw`, `sw`, and `compute` where configured. Add `--with-profile` to have the launcher build/start the log server and connect the launched app for profiling capture.
 
 Smoke tests are configured only when their dependencies are available. Window-capture tests use a display resource lock and skip with code `77` in headless environments where a usable display server is unavailable.
 

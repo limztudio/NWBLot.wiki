@@ -8,7 +8,7 @@ Major source roots:
 
 - `global/`: platform-independent utilities, containers, strings, smart pointers, math, filesystem helpers, text helpers, blocking read/write helpers, compile/platform macros, synchronization primitives, process helpers, atomics, and low-level algorithms.
 - `core/`: reusable engine services, including allocation, application/log helpers, crash capture, assets, filesystem volumes, frame/window loop, input, graphics, ECS, mesh utilities, metascript parsing, performance capture, and telemetry.
-- `impl/`: concrete engine implementations built on `core`, including authored/cooked asset types, asset cookers, ECS scene/content components, renderer systems, mesh/skinning/model systems, CSG integration, and ImGui integration.
+- `impl/`: concrete engine implementations built on `core`, including authored/cooked asset types, asset cookers, ECS scene/content components, renderer systems, mesh/skinning/model systems, CSG integration, and ImGui integration. The renderer implementation is split by domain under `impl/ecs_render`: `kernel`, `shared`, `shader`, `mesh`, `material`, `deferred`, `csg`, `avboit`, and `raytrace`.
 - `resource_cooker/`: the executable that scans authored asset roots and writes cooked runtime volume data.
 - `loader/`: the runtime executable shell. It sets up logging, crash capture, frame/graphics/input, mounts cooked resources, registers assets, and runs project callbacks.
 - `Testbed/`: the current project using the engine. It builds a startup scene with a skinned character, ground plane, camera, lights, and ImGui controls.

@@ -109,8 +109,8 @@ Then read implementation systems under `impl` that use ECS for scene, model, ski
 
 Start with:
 
-- `impl/ecs_render/system.h`
-- `impl/ecs_render/system.cpp`
+- `impl/ecs_render/kernel/system.h`
+- `impl/ecs_render/kernel/system.cpp`
 
 Then move through renderer subsystem files:
 
@@ -122,7 +122,7 @@ Then move through renderer subsystem files:
 - ray tracing and software BVH shadows
 - frame graph export
 
-The renderer implementation is split by domain. For material pass changes, start with `material_pass.cpp`, `material_pass_resources.cpp`, `material_pass_draw.cpp`, `material_pipeline.cpp`, `material_instance.cpp`, and `mesh_bindings.cpp`. For ray tracing, shadows, caustics, software BVH, and surfel GI, use `raytracing_system.cpp` as the coordinator and then read the `rt_*.cpp` files for each feature path.
+The renderer implementation is split by domain under `impl/ecs_render`. For material pass changes, start with `material/material_pass.cpp`, `material/material_pass_resources.cpp`, `material/material_pass_draw.cpp`, `material/material_pipeline.cpp`, `material/material_instance.cpp`, and `mesh/mesh_bindings.cpp`. For ray tracing, shadows, caustics, software BVH, and surfel GI, use `raytrace/raytracing_system.cpp` as the coordinator and then read the `raytrace/rt_*.cpp` files for each feature path.
 
 Only after that, read the backend:
 
@@ -172,7 +172,7 @@ For a first complete pass through the engine, read in this order:
 6. `core/assets/manager.cpp`
 7. `resource_cooker/module.cpp`
 8. `core/ecs`
-9. `impl/ecs_render/system.cpp`
+9. `impl/ecs_render/kernel/system.cpp`
 10. `core/graphics/vulkan/device.cpp`
 
 That path starts from visible runtime behavior and only later enters low-level details.

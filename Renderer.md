@@ -18,6 +18,8 @@ This page is the subsystem overview. For the exact per-frame sequence, see [Rend
 
 The renderer validates and recreates frame targets when dimensions, sample count, or presentation framebuffer compatibility changes. Pipeline caches must include framebuffer/render-target compatibility, not only material or shader identity.
 
+The implementation is organized by renderer domain under `impl/ecs_render`: `kernel`, `shared`, `shader`, `mesh`, `material`, `deferred`, `csg`, `avboit`, and `raytrace`. Public renderer state is also split into per-concern state groups so the subsystem code keeps ownership local while `RendererSystem` remains the coordinator.
+
 State groups owned by `RendererSystem` include:
 
 - mesh state
@@ -26,7 +28,7 @@ State groups owned by `RendererSystem` include:
 - CSG state
 - deferred state
 - AVBOIT state
-- ray tracing state, including surfel GI state
+- ray tracing state, including scene BVH, hardware shadow, software shadow, caustic, and surfel GI concerns
 - prepared CSG frame state
 - validated render command list
 - validated shadow preparation command list
@@ -160,15 +162,17 @@ Skinned refractors use the mesh skinning system's per-frame normal repack so ref
 
 Diffuse indirect lighting currently uses a surfel GI path owned by the ray tracing subsystem. It replaces the old world-grid DDGI sample layer with a persistent, screen-spawned surfel field stored in renderer ray tracing state so window resizes do not reset convergence.
 
-Surfel GI uses the software scene BVH and the same per-instance material context used by software shadows and caustics. Per-frame work is:
+Surfel GI can trace through either the software scene BVH or a hardware inline RayQuery twin over the TLAS. Both producers write the same surfel pool and share the same material/light contract. Per-frame work is:
 
 - age-free stale surfels into a persistent free list
 - clear and rebuild the world-hash cell heads from live surfels
 - spawn one surfel per empty hash bucket from G-buffer world position and normal samples
-- trace a round-robin set of surfels through the software BVH
-- resolve the surfel field once per screen pixel into a full-resolution `surfelIrradiance` texture
+- build indirect trace dispatch arguments from the live surfel counter
+- trace live surfels through the selected software-BVH or hardware-RayQuery backend
+- resolve the surfel field into a half-resolution irradiance target
+- upsample that target into the full-resolution `surfelIrradiance` texture through a surface-gated joint-bilinear filter
 
-The trace stores directional irradiance as a 2-band spherical-harmonic field in each surfel record. It also snapshots the previous frame's surfel pool and cell-head table before mutation so surfel-to-surfel bounce gathering reads a stable frame-start field. The deferred lighting pixel shader samples the resolved irradiance texture rather than the writable surfel pool; if surfel GI is disabled or no surfel covers a pixel, the alpha-zero resolve result falls back to the existing hemi-ambient path.
+The trace stores directional irradiance as a 2-band spherical-harmonic field in each surfel record. It also snapshots the previous frame's surfel pool and cell-head table before mutation so surfel-to-surfel bounce gathering reads a stable frame-start field. The trace dispatch is indirect so dead pool slots do not launch workgroups. The deferred lighting pixel shader samples the resolved full-resolution texture rather than the writable surfel pool; if surfel GI is disabled or no surfel covers a pixel, the alpha-zero resolve result falls back to the existing hemi-ambient path.
 
 ## Feature-Gated Vulkan Paths
 

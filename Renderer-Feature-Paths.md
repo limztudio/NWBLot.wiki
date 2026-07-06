@@ -130,7 +130,7 @@ Skinned refractors use a per-frame normal repack path so ray-traced shadows and 
 
 ## Surfel GI Path
 
-Diffuse global illumination is produced by a persistent surfel field rather than a world-grid DDGI volume. The path is enabled once the software scene BVH is resident, because the surfel trace reuses the same software scene nodes, instance records, mesh BVHs, material typed buffer, and light list used by the software shadow and caustic paths.
+Diffuse global illumination is produced by a persistent surfel field rather than a world-grid DDGI volume. The path is enabled once ray-tracing scene data is resident. The software trace reuses the same software scene nodes, instance records, mesh BVHs, material typed buffer, and light list used by software shadow and caustic paths. The hardware trace is an inline RayQuery twin that walks the scene TLAS, reads the same light/material context, and writes the same surfel records.
 
 The surfel field lives in renderer ray tracing state:
 
@@ -139,11 +139,13 @@ The surfel field lives in renderer ray tracing state:
 - `surfel_counter`: bump top and free-list top
 - `surfel_free_list`: recycled surfel ids
 - previous-frame pool and cell-head snapshots for stable surfel-to-surfel bounce gathering
+- `surfel_trace_indirect_args`: `DispatchIndirectArguments` generated from the live surfel count
+- `surfelIrradianceHalf`: half-resolution screen-space resolve target
 - `surfelIrradiance`: full-resolution screen-space resolve target owned by deferred frame targets
 
-Per frame, the renderer runs age-free, hash-build, spawn, trace, and resolve passes. Spawn reads the G-buffer world position and normal and claims at most one surfel per empty hash bucket, which keeps cell walks deterministic and avoids the overstuffed-cell flicker that the grid replacement was designed to remove. Trace uses 64 hemisphere rays per surfel and traces all surfels on the bootstrap frame, then a round-robin fraction in steady state. Resolve gathers the hash once per pixel into `surfelIrradiance`.
+Per frame, the renderer runs age-free, hash-build, spawn, trace-buildargs, trace, half-resolution resolve, and full-resolution upsample passes. Spawn reads the G-buffer world position and normal and claims at most one surfel per empty hash bucket, which keeps cell walks deterministic and avoids the overstuffed-cell flicker that the grid replacement was designed to remove. Trace uses 64 hemisphere rays per live surfel workgroup, traces all surfels on the bootstrap frame, and then uses the update divisor for steady-state round-robin work. The build-args pass makes this an indirect dispatch keyed to the live bump counter instead of fixed pool capacity. Resolve gathers the hash into `surfelIrradianceHalf`, and the upsample pass reconstructs `surfelIrradiance` with surface-gated G-buffer guidance.
 
-The deferred lighting path samples the resolved texture, not the writable surfel pool. Alpha zero means no surfel contribution and falls back to hemi-ambient, so a disabled or unprepared surfel path is a no-op. The current producer is the software BVH path; a hardware RayQuery surfel trace is planned as a parallel producer rather than a different consumer contract.
+The deferred lighting path samples the full-resolution resolved texture, not the writable surfel pool. Alpha zero means no surfel contribution and falls back to hemi-ambient, so a disabled or unprepared surfel path is a no-op. Hardware RayQuery and software BVH surfel tracing are parallel producers behind the same consumer contract.
 
 ## Visibility And Caustic Target Rules
 
@@ -168,6 +170,7 @@ This keeps additive caustic lighting deterministic while allowing temporal smoot
 Deferred lighting also samples surfel GI irradiance. Therefore:
 
 - the surfel resolve target is cleared to black before surfel work
+- the half-resolution surfel resolve target is an intermediate and the full-resolution target remains the lighting contract
 - the surfel pool and hash persist across frames and are not tied to window-size target lifetime
 - the lighting path treats alpha zero as a fallback to hemi-ambient
 - surfel-to-surfel bounce gathering reads previous-frame snapshots, not the live pool being mutated
