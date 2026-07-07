@@ -44,6 +44,16 @@ Main build presets:
 
 Engine-only and Testbed-only variants also exist for each platform/configuration.
 
+## Name Symbol Capture
+
+The optional `nwb_namesym` target captures readable `Name` sidecars for optimized/final diagnostics. It configures and builds a separate build-mode preset, runs the configured capture workloads, and copies generated `.namesym` files next to the normal configuration outputs:
+
+```sh
+__cmake/tool-venv/bin/cmake --build --preset linux-clang-opt --target nwb_namesym
+```
+
+The target is explicit rather than a normal build dependency because some capture workloads launch GUI smoke tests and may skip in headless environments. The headless resource-cooker capture still covers cook-side symbols.
+
 ## Third-Party Packages
 
 Third-party packages are vendored under `3rd_parties/` and integrated by repository CMake, not fetched during configure. See [Third-Party Packages](Third-Party-Packages) for the current layout, `nwb_update.txt` metadata requirements, and package wiring rules.

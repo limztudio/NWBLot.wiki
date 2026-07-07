@@ -8,6 +8,8 @@ Logging is centralized through the logger client/server system, with standalone 
 
 Tools and non-interactive executables should route output through logger APIs instead of ad hoc console output when they are part of the engine/tooling ecosystem.
 
+Name-symbol decoding is a logger-server responsibility. Build-mode executables may write `.namesym` sidecars, and the server loads them to decode hash tokens in formatted log lines. The logger client must not depend on `core/common/name_symbols.h` or carry client-side name-symbol upload bookkeeping in normal operation.
+
 ## Crash Capture
 
 The loader installs crash capture early, before CLI parsing or logging setup. Crash packages can include:
@@ -54,6 +56,7 @@ Several current engine rules matter when changing code:
 - Runtime graphics should not parse authored `.nwb`, `.bind`, `.slang`, `.slangi`, `.surface`, or `.bxdf` files.
 - Shared reusable shader/material assets belong under `impl/assets`.
 - Project-specific authored assets belong under project trees such as `Testbed/assets` or `tests/smoke/assets`.
+- The logger server is the sole normal name-symbol resolver; do not move sidecar loading or symbol-table upload ownership back into the logger client.
 
 ## Material Invariants
 
@@ -85,6 +88,10 @@ Deferred lighting always samples caustic irradiance. If no caustic producer writ
 
 Renderer pipeline caches must account for framebuffer/render-target compatibility, not just material or shader identity.
 
+Software shadow, caustic, and surfel-GI traversal share the quantized BVH ABI: `NwbBvhNodeQ` stores 16-bit conservative min/max cells per axis, and `NwbBvhRefBoundsQ` carries the scene reference at element `0` and per-mesh object references at `1 + meshIndex`. Traversal must keep dequantization conservative so it can add false-positive node visits but never drop a true hit.
+
+Software scene-BVH construction should keep the binned-SAH split policy with primitive-count leaf weights and the median fallback for degenerate centroid ranges. Reverting to a largest-axis median split is a quality/performance regression for mixed-size scenes.
+
 ## Asset Cook Invariants
 
 Runtime graphics consumes cooked SPIR-V bytecode. Project-specific authored assets live under project trees such as `Testbed/assets` and `tests/smoke/assets`; shared reusable shader and material-interface assets live under `impl/assets`.
@@ -92,6 +99,8 @@ Runtime graphics consumes cooked SPIR-V bytecode. Project-specific authored asse
 Shader dependency checks use stable alias roots. Cooked asset payloads are expected to be deterministic for isolated cook checks.
 
 Cook success and byte-level determinism should be tracked separately.
+
+The graphics volume cook uses a pack manifest. Registry-backed typed assets are serialized into content-addressed `.nwbobj` files under the cook cache, and each manifest entry carries the payload size, payload hash, and cook-key hash that the volume writer verifies before staging the bytes. Runtime loading must continue to consume the published volume, not the cook cache.
 
 ## Testing Invariants
 

@@ -81,7 +81,7 @@ Current top-level package directories and versions from `nwb_update.txt` on `mai
 | `imgui` | `1.92.8` | `2026-06-20T15:40:47Z` |
 | `isa_spec_manager` | `1.2.0` | `2026-06-23T16:02:45Z` |
 | `libmicrohttpd` | `1.0.5` | `2026-06-20T18:35:29Z` |
-| `miniz` | `3.1.1 (MZ_VERSION macro 11.3.1)` | `2026-06-20T18:35:29Z` |
+| `miniz` | `3.1.2 (MZ_VERSION macro 11.3.2)` | `2026-07-07T16:03:26Z` |
 | `nlohmann_json` | `3.12.0` | `2026-06-20T15:40:47Z` |
 | `oneTBB` | `2023.0.0 (TBB 12)` | `2026-06-15` |
 | `pevents` | `1.22.11` | `2026-06-23T16:02:45Z` |
@@ -99,7 +99,7 @@ Current top-level package directories and versions from `nwb_update.txt` on `mai
 | `zlib` | `1.3.2.1-motley (commit e3dc0a85b7032e98380dec011bc8f2c2ee0d8fca)` | `2026-06-20T15:40:47Z` |
 | `zstd` | `1.5.7` | `2026-06-23T16:02:45Z` |
 
-The latest main-branch vendor refresh moved `curl` to `8.21.0` and `ufbx` to `0.23.0`. The `curl` package remains a public-headers-plus-`lib/` import from the official release tarball, with generated autoconf `Makefile.in` files pruned and NWB-owned CMake integration kept local.
+The latest main-branch vendor refresh moved `miniz` to `3.1.2`. Upstream 3.1.x is integrated as `miniz.c` plus the split `miniz_tdef`, `miniz_tinfl`, and `miniz_zip` sources/headers, with a local CMake template generating the static-build `miniz_export.h` into the binary tree. The earlier `curl` and `ufbx` refresh remains in place: `curl` is a public-headers-plus-`lib/` import from the official release tarball, with generated autoconf `Makefile.in` files pruned and NWB-owned CMake integration kept local.
 
 ## Related Build Invariants
 

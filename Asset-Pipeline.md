@@ -26,6 +26,8 @@ Source files live under asset roots. Shared engine assets live under `impl/asset
 
 Cook entry points supply asset roots explicitly. Core asset-path helpers do not infer `impl/assets`; a full graphics cook that needs both shared engine assets and project assets passes both roots.
 
+The final graphics volume cook stages its work through a pack manifest. Direct byte payloads, such as shader archive records and generated graphics metadata, remain in-memory manifest entries. Registry-backed typed assets are serialized into content-addressed `.nwbobj` files under the cook cache first, and the manifest stores the cached object path plus a payload identity made from payload size, payload hash, and cook-key hash. The volume writer revalidates that identity before pushing the bytes into the staged volume.
+
 ## Runtime Asset Loading
 
 Runtime loading is typed:
@@ -214,6 +216,8 @@ The resource cooker builds an `AssetCookerRegistry` and registers auto-collected
 
 Runtime uses a parallel registration concept for codecs: the loader builds an `AssetRegistry` and calls auto-collected codec registration before constructing the `AssetManager`.
 
+Volume cooking also registers prepare steps. A prepare step can append a manifest-cooker callback after it has gathered metadata, generated shader/material/CSG entries, or otherwise prepared payloads. Registry object writing is bucket-parallel through the worker thread pool, then bucket manifests are merged while checking for duplicate virtual paths.
+
 ## Cook-Side Modules
 
 Several `impl` modules exist mainly to cook assets:
@@ -225,7 +229,7 @@ Several `impl` modules exist mainly to cook assets:
 - `impl/assets_csg` — cooks `csg_shape` metadata and generated shape includes.
 - `impl/assets_bunch` — expands one authored `.nwb` bundle into several individual assets.
 - `impl/assets_graphics` — shared graphics cook logic that aggregates shader, material, and CSG entries into the graphics volume metadata. This is the cook-logic module and is distinct from `impl/assets/graphics`, which holds the shared CPU/GPU ABI headers.
-- `impl/assets_volume` — the cooker for the final `graphics` volume; it gathers per-type cooked payloads and publishes the single volume the runtime mounts.
+- `impl/assets_volume` — the cooker for the final `graphics` volume; it gathers per-type cooked payloads and publishes the single volume the runtime mounts. It owns the pack manifest, content-addressed registry object cache, and staged volume writer.
 
 The concrete `nwb_resource_cooker` command-line flags are listed in [Build and Verification](Build-and-Verification).
 
@@ -247,3 +251,5 @@ Determinism is verified by the Linux convergence procedure rather than by an aut
 - whether independent cook outputs are byte-identical
 
 A cook can succeed while still producing non-identical bytes, so keeping these outcomes separate makes failures easier to diagnose.
+
+The registry object cache keeps unchanged typed asset payloads at a stable object path across repeated cooks and writes a new object file only when the serialized payload identity changes. This reduces repeated volume-pack work, but the runtime contract is unchanged: the application still loads typed assets from the published cooked volume, not from the cook cache.

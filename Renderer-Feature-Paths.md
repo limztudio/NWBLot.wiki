@@ -83,7 +83,8 @@ Software path work includes:
 
 - per-mesh BVH build or refit
 - BVH bitonic sort resources
-- scene BVH buffers
+- quantized scene BVH buffers
+- out-of-band quantized BVH reference bounds for the scene and each mesh
 - per-mesh normal/UV attribute buffers for hit shading
 - per-instance shadow material records
 - software shadow compute pipelines
@@ -110,6 +111,12 @@ Debug builds may run BVH self-tests. There are three self-test functions:
 - BVH sort
 - BVH build (which also validates refit as a second phase)
 - scene BVH
+
+The per-mesh and scene traversal nodes now use `NwbBvhNodeQ`, a 20-byte quantized mirror of the float BVH node. Each axis packs 16-bit min and max cell indices into one `uint`, and the traversal dequantizes against a reference box carried in a shared `NwbBvhRefBoundsQ` buffer. Element `0` is the scene world-space reference; element `1 + meshIndex` is the mesh object-space reference. The quantized box is conservative, so traversal can add false-positive node tests but should not lose true hits. The 16-bit form replaced an earlier 8-bit global-root quantization that inflated scene boxes too much and caused a large node-visit regression.
+
+Software shadow traversal is front-to-back at both scene and per-mesh levels. Each internal-node visit ranks children by ray-entry distance, descends the near child inline, and pushes only the far child. Opaque hits and near-zero transparent transmittance therefore terminate earlier, while transparent order remains stable because crossings are integrated per occluder and sorted during finalization. Triangle index fetches use contiguous `Load3` reads.
+
+The CPU-built scene/instance BVH now chooses split axis and split position with a fixed-grid binned SAH over all three centroid axes. Production builds weight each instance leaf by primitive count, so a large mesh instance biases the tree like a large primitive. Degenerate centroid ranges fall back to a median split so the builder never produces an empty side.
 
 ## Refractive Caustic Path
 
@@ -146,6 +153,10 @@ The surfel field lives in renderer ray tracing state:
 Per frame, the renderer runs age-free, hash-build, spawn, trace-buildargs, trace, half-resolution resolve, and full-resolution upsample passes. Spawn reads the G-buffer world position and normal and claims at most one surfel per empty hash bucket, which keeps cell walks deterministic and avoids the overstuffed-cell flicker that the grid replacement was designed to remove. Trace uses 64 hemisphere rays per live surfel workgroup, traces all surfels on the bootstrap frame, and then uses the update divisor for steady-state round-robin work. The build-args pass makes this an indirect dispatch keyed to the live bump counter instead of fixed pool capacity. Resolve gathers the hash into `surfelIrradianceHalf`, and the upsample pass reconstructs `surfelIrradiance` with surface-gated G-buffer guidance.
 
 The deferred lighting path samples the full-resolution resolved texture, not the writable surfel pool. Alpha zero means no surfel contribution and falls back to hemi-ambient, so a disabled or unprepared surfel path is a no-op. Hardware RayQuery and software BVH surfel tracing are parallel producers behind the same consumer contract.
+
+On the software side, surfel GI reuses the same quantized software scene/per-mesh BVH data and reference-bounds buffer shape as the shadow and caustic paths. The hardware RayQuery twin reads TLAS plus hardware-resident per-mesh position/index buffers, but both producers write the same surfel records and use the same indirect trace argument buffer.
+
+The software surfel trace keeps BVH geometry bindings in slots `0` through `11`; surfel-specific constants, pool, cell-head, counter, G-buffer inputs, free list, and snapshot buffers start at binding `12`. That split is required because the shared GI software trace include declares the BVH slots itself.
 
 ## Visibility And Caustic Target Rules
 

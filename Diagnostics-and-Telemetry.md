@@ -15,6 +15,12 @@ Important expectations:
 
 The loader can attach telemetry upload through the logger client. Smoke tests may launch a log server when the target exists, or run with `--no-logserver`.
 
+## Name Symbols
+
+Optimized and final builds can emit `.namesym` sidecars so hash-style `Name` debug tokens can be decoded back to readable strings. `NWB_BUILDMODE` installs the runtime name-symbol registry and writes a sidecar on normal executable shutdown. The on-demand `nwb_namesym` target drives a separate build-mode preset, runs a headless resource-cooker workload and selected graceful window-capture workloads, then copies sidecars such as `resource_cooker.namesym` and `testbed.namesym` next to the normal configuration outputs.
+
+Name-symbol resolution is server-owned in the current logger flow. The log server loads sidecars from its executable directory at startup and decodes hash tokens as it formats incoming log lines. The logger client should not load or upload its own name-symbol table in normal operation; if a client cannot see a sidecar, `Name::c_str()` falls back to hash text in optimized/final builds.
+
 ## Crash Capture
 
 The loader installs crash capture before command-line parsing and logging setup. Early install means failures during startup can still produce a package.
@@ -81,6 +87,8 @@ Perf capture can be enabled independently from telemetry upload. `ProjectRuntime
 Renderer command recording publishes per-pass GPU scopes such as shadow visibility, caustic photons, caustic resolve, surfel GI spawn/age-free/hash-build/trace/resolve/upsample, deferred lighting, material draws, CSG work, and AVBOIT passes. GPU timing is asynchronous: the visible timing window reflects previously collected query results rather than the work submitted later in the same project update.
 
 Smoke projects use `GpuPassTimingProbe` to fold per-pass GPU timing over short intervals and log average/min/max milliseconds per scope. When `NWB_GPU_TIMING_FILE` is set, the probe also appends the same interval report to that file so GUI smoke runs can be profiled by an automated harness without scraping the log-server window. Transparent multi, skinned caustic, GI, and stress smoke projects opt into this path so caustic photon, caustic resolve, surfel GI, shadow, and skinning costs are visible in runtime logs or the optional timing file.
+
+Readable optimized/final GPU timing scope names depend on the log server having the matching `.namesym` sidecars loaded. Without those sidecars, the timing report still exists but scope tokens remain hash text.
 
 ## Frame Graph
 

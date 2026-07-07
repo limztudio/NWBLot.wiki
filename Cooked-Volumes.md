@@ -21,14 +21,33 @@ The runtime does not scan source asset directories. It reads virtual paths from 
 
 The resource cooker writes a volume through staged publication:
 
-1. gather cooked asset payloads
+1. gather cooked asset payloads and cached object payload references into a pack manifest
 2. build a staged volume in a staging directory
-3. write payload data and metadata
+3. validate manifest identities and write payload data plus metadata
 4. flush the staged volume
 5. promote staged volume segments into the output directory
 6. back up and restore existing segments if promotion fails
 
 This avoids leaving partially written runtime assets in the final `res` directory when a cook fails midway.
+
+## Pack Manifest And Object Cache
+
+The graphics volume cook separates payload preparation from volume writing with `AssetVolumePackManifest`.
+
+Manifest entries have two source kinds:
+
+- `PayloadBytes`: bytes already held by the cook, with a size/hash identity.
+- `ObjectFilePayload`: a content-addressed object file in the cook cache, with the same size/hash identity plus a cook-key hash.
+
+Registry-backed typed assets use the object-cache path. Each serialized asset is written under:
+
+```text
+<cache>/<configuration>/objects/<asset-type-hash>/v2_<cook-key>__<payload-hash>__<payload-size>.nwbobj
+```
+
+The object file contains a small header followed by the serialized asset payload. The header records the asset type hash, payload size, payload hash, and cook-key hash. Repeated cooks reuse the same object path when the serialized bytes and cook key are unchanged; changed payloads produce a new object path. The volume writer reads the object file back, verifies the identity against the manifest entry, and only then pushes the payload into the staged volume.
+
+Registry object writing runs per registry bucket through the cook worker thread pool. Each bucket produces its own manifest slice, then the volume cook merges the slices while enforcing unique virtual paths.
 
 ## Volume Segment Naming
 
@@ -105,6 +124,8 @@ __build_obj/asset_cache/<platform>/<arch>/<domain>
 
 The cache is separate from the runtime `res` output. Runtime only consumes the cooked volume.
 
+The cache can include registry object files. These are cook acceleration artifacts, not a runtime mount format.
+
 ## Determinism
 
 Cook determinism matters because the same source roots should produce byte-identical cooked payloads when inputs and configuration are unchanged.
@@ -118,5 +139,6 @@ Important deterministic behaviors:
 - deterministic typed material layout and packed bytes
 - deterministic meshlet stream and skeleton serialization
 - staged volume promotion
+- stable registry object cache paths for unchanged serialized typed assets
 
 Determinism is verified by the Linux convergence procedure (isolated two-root cooks), not by an automated in-tree byte-diff test. That procedure reports cook success separately from byte-level determinism, because a cook can succeed while still producing non-identical bytes — different failure modes that are easier to diagnose when tracked apart.
