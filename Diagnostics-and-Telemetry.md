@@ -86,9 +86,11 @@ Perf capture can be enabled independently from telemetry upload. `ProjectRuntime
 
 Renderer command recording publishes per-pass GPU scopes such as shadow visibility, caustic photons, caustic resolve, surfel GI spawn/age-free/hash-build/trace/resolve/upsample, deferred lighting, material draws, CSG work, and AVBOIT passes. GPU timing is asynchronous: the visible timing window reflects previously collected query results rather than the work submitted later in the same project update.
 
-Smoke projects use `GpuPassTimingProbe` to fold per-pass GPU timing over short intervals and log average/min/max milliseconds per scope. When `NWB_GPU_TIMING_FILE` is set, the probe also appends the same interval report to that file so GUI smoke runs can be profiled by an automated harness without scraping the log-server window. Transparent multi, skinned caustic, GI, and stress smoke projects opt into this path so caustic photon, caustic resolve, surfel GI, shadow, and skinning costs are visible in runtime logs or the optional timing file.
+Smoke projects use `GpuPassTimingProbe` to fold per-pass GPU timing over short intervals and log average/min/max milliseconds per scope. When `NWB_GPU_TIMING_FILE` is set, the probe reads it through the shared smoke environment helper and appends the same interval report to that file so GUI smoke runs can be profiled by an automated harness without scraping the log-server window. Transparent multi, skinned caustic, GI, and stress smoke projects opt into this path so caustic photon, caustic resolve, surfel GI, shadow, and skinning costs are visible in runtime logs or the optional timing file.
 
 Readable optimized/final GPU timing scope names depend on the log server having the matching `.namesym` sidecars loaded. Without those sidecars, the timing report still exists but scope tokens remain hash text.
+
+For small shader-side A/B changes, compare the target scope against unrelated control scopes in the same run. The July 2026 software shadow traversal cleanup removed a redundant per-node slab re-test, but the measured shadow-visibility delta was in the same 1-2% drift band as unrelated passes, so it is treated as below the measurement floor rather than a proven performance win.
 
 ## Frame Graph
 

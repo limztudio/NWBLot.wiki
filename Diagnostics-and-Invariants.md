@@ -88,7 +88,9 @@ Deferred lighting always samples caustic irradiance. If no caustic producer writ
 
 Renderer pipeline caches must account for framebuffer/render-target compatibility, not just material or shader identity.
 
-Software shadow, caustic, and surfel-GI traversal share the quantized BVH ABI: `NwbBvhNodeQ` stores 16-bit conservative min/max cells per axis, and `NwbBvhRefBoundsQ` carries the scene reference at element `0` and per-mesh object references at `1 + meshIndex`. Traversal must keep dequantization conservative so it can add false-positive node visits but never drop a true hit.
+Software shadow, caustic, and surfel-GI traversal share the float `NwbBvhNode` ABI. `NwbBvhNodeQ`, `NwbBvhRefBounds*`, and quantized/dequantized mirror bindings are retired for the current workload and should not be reintroduced as a performance path without new measurements.
+
+Software shadow traversal should keep front-to-back child ranking, near-child inline descent, far-child stack deferral, contiguous triangle-index `Load3` fetches, and root-only scene/mesh slab tests. Re-adding a loop-top slab re-test for every visited node is redundant with the parent child-ranking tests.
 
 Software scene-BVH construction should keep the binned-SAH split policy with primitive-count leaf weights and the median fallback for degenerate centroid ranges. Reverting to a largest-axis median split is a quality/performance regression for mixed-size scenes.
 
@@ -109,3 +111,5 @@ Tests in this repository use direct GTest `TEST` bodies. Prerequisite checks tha
 Negative cook tests that expect validation failures should be gated to `NWB_FINAL` when non-final builds may trigger debug breaks.
 
 Window capture smoke tests may skip in headless Linux environments without a usable display server.
+
+Smoke diagnostic environment overrides should be read through `tests/smoke/smoke_environment.h` helpers. Individual smoke projects and probes should not grow new fixed-size local environment buffers for float/text parsing.

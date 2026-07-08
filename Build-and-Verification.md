@@ -166,6 +166,8 @@ python launcher.py smoke flicker-test --backend hw
 
 Available smoke scenes include `transparent-multi`, `transparent-csg`, `caustic-sphere`, `csg-visible`, `gi-test`, `stress-test`, `flicker-test`, and `soft-shadow-test`, with backend variants including `hw`, `sw`, and `compute` where configured. Add `--with-profile` to have the launcher build/start the log server and connect the launched app for profiling capture.
 
+Smoke-project diagnostic overrides such as spin angles, soft-shadow light size, and GPU timing file output are parsed through `tests/smoke/smoke_environment.h`. Keep new smoke diagnostics on that helper path instead of adding fixed-size per-project environment buffers.
+
 Smoke tests are configured only when their dependencies are available. Window-capture tests use a display resource lock and skip with code `77` in headless environments where a usable display server is unavailable.
 
 ## Cook Convergence

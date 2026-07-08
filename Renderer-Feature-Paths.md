@@ -83,8 +83,7 @@ Software path work includes:
 
 - per-mesh BVH build or refit
 - BVH bitonic sort resources
-- quantized scene BVH buffers
-- out-of-band quantized BVH reference bounds for the scene and each mesh
+- scene BVH buffers
 - per-mesh normal/UV attribute buffers for hit shading
 - per-instance shadow material records
 - software shadow compute pipelines
@@ -112,9 +111,11 @@ Debug builds may run BVH self-tests. There are three self-test functions:
 - BVH build (which also validates refit as a second phase)
 - scene BVH
 
-The per-mesh and scene traversal nodes now use `NwbBvhNodeQ`, a 20-byte quantized mirror of the float BVH node. Each axis packs 16-bit min and max cell indices into one `uint`, and the traversal dequantizes against a reference box carried in a shared `NwbBvhRefBoundsQ` buffer. Element `0` is the scene world-space reference; element `1 + meshIndex` is the mesh object-space reference. The quantized box is conservative, so traversal can add false-positive node tests but should not lose true hits. The 16-bit form replaced an earlier 8-bit global-root quantization that inflated scene boxes too much and caused a large node-visit regression.
+The per-mesh and scene traversal nodes use the float `NwbBvhNode` ABI shared by the BVH build shaders and runtime software shadow, caustic, and surfel-GI traversal. The shader node is a 32-byte, two-`float4` std430 record with float AABB bounds and child or leaf indices; the C++ mirror is `NwbBvhNodeGpu`. Node quantization was measured and reverted for the current shadow workload, so `NwbBvhNodeQ` and `NwbBvhRefBounds*` should not return without fresh evidence.
 
 Software shadow traversal is front-to-back at both scene and per-mesh levels. Each internal-node visit ranks children by ray-entry distance, descends the near child inline, and pushes only the far child. Opaque hits and near-zero transparent transmittance therefore terminate earlier, while transparent order remains stable because crossings are integrated per occluder and sorted during finalization. Triangle index fetches use contiguous `Load3` reads.
+
+The shadow traversal tests each scene or mesh root AABB once, then relies on the parent child-ranking slab test for every descended or stacked child. Internal nodes still test both children because their tight boxes can miss a padded parent. The 2026-07-08 A/B for dropping the loop-top per-node slab re-test was correctness-preserving but below the host's GPU timing floor: `render.shadow_visibility` moved from 4.679 ms to 4.603 ms while unrelated control passes drifted by similar amounts.
 
 The CPU-built scene/instance BVH now chooses split axis and split position with a fixed-grid binned SAH over all three centroid axes. Production builds weight each instance leaf by primitive count, so a large mesh instance biases the tree like a large primitive. Degenerate centroid ranges fall back to a median split so the builder never produces an empty side.
 
@@ -154,7 +155,7 @@ Per frame, the renderer runs age-free, hash-build, spawn, trace-buildargs, trace
 
 The deferred lighting path samples the full-resolution resolved texture, not the writable surfel pool. Alpha zero means no surfel contribution and falls back to hemi-ambient, so a disabled or unprepared surfel path is a no-op. Hardware RayQuery and software BVH surfel tracing are parallel producers behind the same consumer contract.
 
-On the software side, surfel GI reuses the same quantized software scene/per-mesh BVH data and reference-bounds buffer shape as the shadow and caustic paths. The hardware RayQuery twin reads TLAS plus hardware-resident per-mesh position/index buffers, but both producers write the same surfel records and use the same indirect trace argument buffer.
+On the software side, surfel GI reuses the same float software scene/per-mesh BVH data as the shadow and caustic paths. The hardware RayQuery twin reads TLAS plus hardware-resident per-mesh position/index buffers, but both producers write the same surfel records and use the same indirect trace argument buffer.
 
 The software surfel trace keeps BVH geometry bindings in slots `0` through `11`; surfel-specific constants, pool, cell-head, counter, G-buffer inputs, free list, and snapshot buffers start at binding `12`. That split is required because the shared GI software trace include declares the BVH slots itself.
 
