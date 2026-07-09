@@ -102,7 +102,7 @@ The software path also supports the full soft-shadow resolve path, using the sam
 - the opaque soft trace writes a half-resolution cone-jittered visibility sample for every active shadow slot
 - a slot-independent geometry downsample packs receiver normal, camera distance, and validity for the resolve
 - the temporal reproject-merge can accumulate the noisy half-resolution trace through a previous-frame `worldToClip` matrix
-- the scalar `shadow_resolve_cs` path runs prepare, five half-resolution a-trous wavelet passes, and bilateral upsample
+- the scalar `shadow_resolve_cs` path runs prepare, one half-resolution a-trous wavelet pass, and bilateral upsample
 - the transparent soft path traces a separate colored half-resolution transmittance signal, denoises it with the RGB `shadow_resolve_rgb_cs` variant, and multiply-folds it onto the opaque result
 
 Debug builds may run BVH self-tests. There are three self-test functions:
@@ -117,6 +117,8 @@ Software shadow traversal is front-to-back at both scene and per-mesh levels. Ea
 
 The shadow traversal tests each scene or mesh root AABB once, then relies on the parent child-ranking slab test for every descended or stacked child. Internal nodes still test both children because their tight boxes can miss a padded parent. The 2026-07-08 A/B for dropping the loop-top per-node slab re-test was correctness-preserving but below the host's GPU timing floor: `render.shadow_visibility` moved from 4.679 ms to 4.603 ms while unrelated control passes drifted by similar amounts.
 
+The shared soft-shadow resolve deliberately uses a single scalar a-trous pass for the opaque signal. That keeps only the dilation-1 half-resolution tap; temporal reproject-merge and bilateral upsample carry the wider reconstruction. The July 2026 same-HEAD software A/B moved `render.shadow_visibility` from 4.549 ms to 4.023 ms with flat controls, accepting more penumbra grain on curved self-shadow and disoccluded regions.
+
 The CPU-built scene/instance BVH now chooses split axis and split position with a fixed-grid binned SAH over all three centroid axes. Production builds weight each instance leaf by primitive count, so a large mesh instance biases the tree like a large primitive. Degenerate centroid ranges fall back to a median split so the builder never produces an empty side.
 
 ## Refractive Caustic Path
@@ -129,6 +131,8 @@ Both ray tracing backends have caustic photon producers:
 - software fallback dispatches a compute shader over the software scene BVH and per-mesh BVHs
 
 Both producers use the same photon push-constant layout, target refractive instance bounds, trace iterative refraction through the material surface data, and splat RGB flux into the same integer screen-space accumulator. The shared resolve pass converts that accumulator into the caustic irradiance texture that deferred lighting samples.
+
+The photon producers emit a 2x temporal-reuse checkerboard. `gridSide` is the full square emission grid, `photonCount` is the per-frame half budget, and `frameIndex & 1` selects which `(column ^ row)` parity is emitted this frame. Dispatch dimensions are halved instead of launching discarded threads. The complementary phase covers the other half on the next frame; jitter is keyed to the full-grid cell so stratification stays stable, and doubled per-photon flux keeps the steady-state accumulator energy unchanged.
 
 The resolve itself remains spatial: there is no image-space reprojection or motion-vector history. The renderer first runs a geometry downsample pre-pass into a half-resolution receiver cache, prepares accumulator flux into half-resolution irradiance, runs five edge-aware a-trous wavelet passes through two half-resolution ping-pong targets, then edge-aware upsamples into the full-resolution irradiance target.
 

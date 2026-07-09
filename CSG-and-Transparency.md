@@ -148,6 +148,8 @@ The renderer supports both backend paths:
 
 Both paths target refractive instance bounds, splat photon flux into the same RGB integer accumulator, and use the same resolve pass. The resolve writes screen-space caustic irradiance that deferred lighting adds before tone mapping. The irradiance target is cleared to black each frame, so absent resolved caustic work contributes nothing. The accumulator is cleared each frame only when temporal decay is disabled; with `NWB_CAUSTIC_TEMPORAL_DECAY` enabled, it persists as splat-space history, decays before each new photon splat, and is normalized in the resolve so static brightness stays stable.
 
+Both caustic producers use the same two-frame checkerboard emission contract. Each frame traces half of the full photon grid selected by `frameIndex & 1`, and the temporal accumulator combines the complementary phases while preserving energy through the per-frame photon-count normalization.
+
 Skinned refractive meshes use a per-frame normal repack before trace work so shadows and caustics bend from the live deformed normals.
 
 The transparent path uses the same renderer state, then runs the AVBOIT sequence before final composition:

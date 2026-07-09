@@ -53,6 +53,8 @@ nwb_fbx_to_nwb path/to/mesh.nwb --refresh-nwb -o path/to/mesh.nwb --force -y
 
 Refresh mode is meant to keep large authored mesh sources deterministic after importer or canonicalization changes. It is not an FBX import mode; options such as `--list-meshes` are rejected for `.nwb` refresh.
 
+Importer and mesh-cook hot paths keep SIMD loads at explicit helper boundaries. FBX triangle area/normal math uses an AVX2 path when the build target provides it, with scalar and narrower SIMD fallbacks preserving the same result contract. Meshlet scoring similarly loads precomputed triangle positions, centroids, and area normals through shared helpers before the frontier and scoring code consume SIMD vectors.
+
 ## Skeleton Assets
 
 `Skeleton` assets contain:

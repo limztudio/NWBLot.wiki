@@ -54,7 +54,7 @@ The frame owns separate graphics and project scheduling resources. This lets ren
 
 ## ECS Infrastructure
 
-`core/ecs` owns generic ECS behavior:
+`global/core/ecs` owns generic ECS behavior:
 
 - entity lifetime
 - component pools

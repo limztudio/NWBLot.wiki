@@ -94,7 +94,7 @@ flowchart LR
 The source tree has a clear ownership structure:
 
 - `global` is the low-level utility layer.
-- `core` is reusable engine infrastructure.
+- `global/core` is reusable engine infrastructure.
 - `impl` is concrete engine content and rendering behavior.
 - `resource_cooker` is the cook executable.
 - `loader` is the runtime shell.
@@ -102,9 +102,9 @@ The source tree has a clear ownership structure:
 - `tests` contains regression and smoke coverage.
 - `utilities` contains standalone tools.
 
-The most important split is `core` versus `impl`.
+The most important split is the core service layer versus `impl`.
 
-`core` should stay generic. It owns asset management, ECS mechanics, graphics abstraction, frame/window control, filesystem volume support, crash handling, telemetry, and logging.
+The core service layer should stay generic. It lives under `global/core` and owns asset management, ECS mechanics, graphics abstraction, frame/window control, filesystem volume support, crash handling, telemetry, and logging.
 
 `impl` owns concrete engine behavior. It provides asset types, material/shader cooking, scene systems, renderer systems, model/skinning systems, CSG, and UI integration.
 
@@ -136,7 +136,7 @@ At startup:
 5. `loader` builds `ProjectRuntimeContext`.
 6. `Testbed` creates an ECS world.
 7. Engine systems load assets and prepare runtime resources.
-8. `core/frame` drives update and rendering.
+8. `global/core/frame` drives update and rendering.
 
 During a frame:
 

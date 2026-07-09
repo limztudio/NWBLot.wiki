@@ -129,7 +129,7 @@ Transparent shadows use a hybrid split on RT hardware. The hardware RayQuery pas
 
 When the hardware RayQuery shadow path is unavailable, the renderer can use software/GPU-BVH shadow visibility paths built from available mesh/runtime data. The standalone fallback starts with a full-resolution opaque pre-pass so every shadow slot has a valid hard mask.
 
-When soft-shadow resources are ready, both the hardware soft path and the no-RT software path can feed a half-resolution cone-jittered soft opaque trace into a shared resolve sequence: half-resolution geometry downsample, optional temporal reproject-merge, five a-trous wavelet passes, and a bilateral upsample into the full-resolution visibility target. If the temporal merge is unavailable, the path still runs the spatial resolve; if the soft path is unavailable, the hardware direct trace or software hard pre-pass remains the fallback.
+When soft-shadow resources are ready, both the hardware soft path and the no-RT software path can feed a half-resolution cone-jittered soft opaque trace into a shared resolve sequence: half-resolution geometry downsample, optional temporal reproject-merge, one scalar a-trous wavelet pass, and a bilateral upsample into the full-resolution visibility target. If the temporal merge is unavailable, the path still runs the spatial resolve; if the soft path is unavailable, the hardware direct trace or software hard pre-pass remains the fallback.
 
 The soft transparent path has a parallel colored signal. Transparent occluders are traced into a separate half-resolution colored transmittance buffer, denoised with the RGB variant of the shadow resolve, and multiplied onto the soft opaque visibility only during the final upsample. If that soft transparent fold does not run, the renderer uses the transparent coarse/adaptive/compact fallback or uniform transparent multiply.
 
@@ -153,6 +153,8 @@ Caustic work uses two backend-specific photon producers:
 - software compute traversal over the software scene BVH and per-mesh BVHs
 
 Both producers splat into the same RGB integer accumulator. A shared compute resolve converts that accumulator into a screen-space caustic irradiance texture through a half-resolution path: a geometry downsample pre-pass builds the receiver cache, a prepare pass converts full-resolution accumulator flux into half-resolution irradiance, five spatial edge-aware a-trous wavelet passes denoise it, and a final edge-aware upsample writes the full-resolution irradiance target. Deferred lighting samples the resolved irradiance additively before tone mapping.
+
+Both caustic producers use 2x temporal-reuse checkerboard emission. `gridSide` remains the full photon-grid side, but each frame emits only the parity-selected half of that full grid and advances `frameIndex`; the next frame emits the complementary cells. Per-photon jitter is keyed to the full-grid cell, while per-frame photon count is halved and flux is correspondingly normalized so the splat-space temporal accumulator recombines the two-frame union without reducing steady-state energy.
 
 The caustic irradiance target is cleared to black every frame. The fixed-point accumulator is per-frame when temporal decay is disabled; when `NWB_CAUSTIC_TEMPORAL_DECAY` is positive, the accumulator persists, decays before each new photon splat, and is normalized in the resolve so static brightness does not change. If no caustic light, refractive caster, or traceable scene exists, the black irradiance target is the additive no-op.
 

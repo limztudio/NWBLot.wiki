@@ -81,7 +81,7 @@ The cook step compiles Slang to SPIR-V bytecode and writes deterministic runtime
 
 Shared CPU/GPU shader ABI constants live under `impl/assets/graphics` in macro-only headers usable by both C++ and Slang.
 
-Shader bytecode validation expects SPIR-V bytecode to be word-aligned and begin with the SPIR-V magic value. Runtime shader assets store bytecode only.
+Shader bytecode validation is split by responsibility. The runtime `Shader` asset rejects invalid payload shape such as non-word-aligned bytecode or a missing SPIR-V magic word, then stores bytecode only. The graphics backend validates the full SPIR-V word stream before creating a shader module by scanning bounded instructions and resolving the requested entry point for the requested shader stage.
 
 The material cook can also synthesize shader entries. Materials that declare `surface` get a generated G-buffer pixel shader in the cook cache; surface-authored transparent materials also get generated AVBOIT occupancy, extinction, and accumulate pixel shaders. Generated sources are prepared and compiled like other shader entries.
 

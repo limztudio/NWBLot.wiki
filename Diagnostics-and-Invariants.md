@@ -8,7 +8,7 @@ Logging is centralized through the logger client/server system, with standalone 
 
 Tools and non-interactive executables should route output through logger APIs instead of ad hoc console output when they are part of the engine/tooling ecosystem.
 
-Name-symbol decoding is a logger-server responsibility. Build-mode executables may write `.namesym` sidecars, and the server loads them to decode hash tokens in formatted log lines. The logger client must not depend on `core/common/name_symbols.h` or carry client-side name-symbol upload bookkeeping in normal operation.
+Name-symbol decoding is a logger-server responsibility. Build-mode executables may write `.namesym` sidecars, and the server loads them to decode hash tokens in formatted log lines. The logger client must not depend on the `global/core/common/name_symbols.h` implementation or carry client-side name-symbol upload bookkeeping in normal operation.
 
 ## Crash Capture
 
@@ -97,6 +97,8 @@ Software scene-BVH construction should keep the binned-SAH split policy with pri
 ## Asset Cook Invariants
 
 Runtime graphics consumes cooked SPIR-V bytecode. Project-specific authored assets live under project trees such as `Testbed/assets` and `tests/smoke/assets`; shared reusable shader and material-interface assets live under `impl/assets`.
+
+Shader assets validate basic bytecode shape at asset load, while backend shader-module creation validates the SPIR-V instruction stream and stage-specific entry point. Do not replace the backend module check with only magic-word validation or report malformed modules as ordinary missing-entry-point failures.
 
 Shader dependency checks use stable alias roots. Cooked asset payloads are expected to be deterministic for isolated cook checks.
 

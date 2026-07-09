@@ -49,9 +49,9 @@ This explains how NWBLot becomes an actual running project instead of only engin
 
 Read:
 
-- `core/frame/module.h`
-- `core/frame/module.cpp`
-- `core/frame/linux.cpp` or `core/frame/win32.cpp`
+- `global/core/frame/module.h`
+- `global/core/frame/module.cpp`
+- `global/core/frame/linux.cpp` or `global/core/frame/win32.cpp`
 
 These files show who drives update and rendering. Look for:
 
@@ -69,12 +69,12 @@ This explains why project code does not own the platform loop directly.
 
 Read runtime asset infrastructure first:
 
-- `core/assets/manager.h`
-- `core/assets/manager.cpp`
-- `core/assets/registry.h`
-- `core/assets/registry.cpp`
-- `core/assets/ref.h`
-- `core/assets/module.h`
+- `global/core/assets/manager.h`
+- `global/core/assets/manager.cpp`
+- `global/core/assets/registry.h`
+- `global/core/assets/registry.cpp`
+- `global/core/assets/ref.h`
+- `global/core/assets/module.h`
 
 Then read concrete asset modules:
 
@@ -92,7 +92,7 @@ This order helps because runtime loading explains what cooked payloads must prov
 
 ## 5. Read ECS Mechanics
 
-Read the generic ECS code under `core/ecs`.
+Read the generic ECS code under `global/core/ecs`.
 
 Focus on:
 
@@ -126,10 +126,10 @@ The renderer implementation is split by domain under `impl/ecs_render`. For mate
 
 Only after that, read the backend:
 
-- `core/graphics/module.h`
-- `core/graphics/module.cpp`
-- `core/graphics/backend_contract.h`
-- `core/graphics/vulkan`
+- `global/core/graphics/module.h`
+- `global/core/graphics/module.cpp`
+- `global/core/graphics/backend_contract.h`
+- `global/core/graphics/vulkan`
 
 The renderer system explains what the backend is being asked to do. Vulkan internals make more sense after that.
 
@@ -168,11 +168,11 @@ For a first complete pass through the engine, read in this order:
 2. `loader/project_entry.h`
 3. `Testbed/entry.cpp`
 4. `Testbed/runtime.cpp`
-5. `core/frame/module.cpp`
-6. `core/assets/manager.cpp`
+5. `global/core/frame/module.cpp`
+6. `global/core/assets/manager.cpp`
 7. `resource_cooker/module.cpp`
-8. `core/ecs`
+8. `global/core/ecs`
 9. `impl/ecs_render/kernel/system.cpp`
-10. `core/graphics/vulkan/device.cpp`
+10. `global/core/graphics/vulkan/device.cpp`
 
 That path starts from visible runtime behavior and only later enters low-level details.

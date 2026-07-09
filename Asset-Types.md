@@ -47,6 +47,8 @@ SPIR-V bytecode validation checks:
 - byte size is word-aligned
 - first word matches SPIR-V magic
 
+Backend shader-module creation performs the deeper module check: the SPIR-V word stream must scan cleanly through bounded instructions, and the requested entry point must exist for the requested shader stage. A malformed instruction stream is reported as invalid SPIR-V rather than as a missing entry point.
+
 ## Material
 
 `Material` is a typed asset with type name `material`.
