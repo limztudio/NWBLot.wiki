@@ -81,6 +81,8 @@ More detail:
 - `TypedAsset<T>` binds a C++ type to an asset type name such as `shader`, `material`, `mesh`, `skin`, `skeleton`, or `model`.
 - `AssetCodec<T>` owns binary deserialization for one typed asset class.
 - cook builds can also use codecs for serialization.
+- Asset modules contribute codec and cooker factories through `AssetCodecAutoRegistrar` and `AssetCookerAutoRegistrar`. The common `CreateAssetCodec<T>` and `CreateAssetCooker<T>` helpers construct the standard factory products, while collection deduplicates factories before registration.
+- At startup the loader drains the collected codec factories into `AssetRegistry`; the resource cooker similarly drains cooker factories into `AssetCookerRegistry` before parsing command-line options.
 - `AssetManager::loadSync` reads bytes from an `IAssetBinarySource`, then asks `AssetRegistry` to deserialize by asset type.
 - async loading is represented by request IDs and `AssetLoadResult`, with optional external async executor support.
 

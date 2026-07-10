@@ -75,6 +75,8 @@ Read runtime asset infrastructure first:
 - `global/core/assets/registry.cpp`
 - `global/core/assets/ref.h`
 - `global/core/assets/module.h`
+- `global/core/assets/auto_registration.h`
+- `global/core/assets/auto_registration.cpp`
 
 Then read concrete asset modules:
 
@@ -87,8 +89,10 @@ After that, read the cooker:
 - `resource_cooker/main.cpp`
 - `resource_cooker/module.h`
 - `resource_cooker/module.cpp`
+- `resource_cooker/command_line.h`
+- `resource_cooker/command_line.cpp`
 
-This order helps because runtime loading explains what cooked payloads must provide.
+This order helps because runtime loading explains what cooked payloads must provide. The resource-cooker module owns process setup and registry initialization; its command-line files own option parsing and usage output.
 
 ## 5. Read ECS Mechanics
 

@@ -33,6 +33,8 @@ Common source asset forms include:
 
 Asset types provide cook logic through engine modules. Cook registration connects an authored asset type to code that knows how to parse, validate, compile, and serialize it.
 
+Concrete asset modules register codec or cooker factories through the core auto-registration helpers. The loader collects codec factories into its `AssetRegistry`; `nwb_resource_cooker` collects cooker factories into its `AssetCookerRegistry` before it processes a cook request. Factory collection is deduplicated, so a linked module contributes each factory once.
+
 Examples of concrete cook ownership:
 
 - `impl/assets_shader` cooks shader assets
