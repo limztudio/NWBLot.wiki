@@ -6,8 +6,8 @@ NWBLot is not arranged as a single monolithic application. It is organized aroun
 
 Major source roots:
 
-- `global/`: platform-independent utilities, containers, strings, smart pointers, math, filesystem helpers, text helpers, blocking read/write helpers, compile/platform macros, synchronization primitives, process helpers, atomics, low-level algorithms, and the `global/core/` reusable engine service tree.
-- `global/core/`: reusable engine services, including allocation, application/log helpers, crash capture, assets, filesystem volumes, frame/window loop, input, graphics, ECS, mesh utilities, metascript parsing, performance capture, and telemetry.
+- `global/`: platform-independent utilities, containers, strings, smart pointers, math, filesystem helpers, text helpers, blocking read/write helpers, compile/platform macros, synchronization primitives, process helpers, atomics, and low-level algorithms.
+- `core/`: reusable engine services, including allocation, application/log helpers, crash capture, assets, filesystem volumes, frame/window loop, input, graphics, ECS, mesh utilities, metascript parsing, performance capture, and telemetry.
 - `impl/`: concrete engine implementations built on the core service layer, including authored/cooked asset types, asset cookers, ECS scene/content components, renderer systems, mesh/skinning/model systems, CSG integration, and ImGui integration. The renderer implementation is split by domain under `impl/ecs_render`: `kernel`, `shared`, `shader`, `mesh`, `material`, `deferred`, `csg`, `avboit`, and `raytrace`.
 - `resource_cooker/`: the executable that scans authored asset roots and writes cooked runtime volume data.
 - `loader/`: the runtime executable shell. It sets up logging, crash capture, frame/graphics/input, mounts cooked resources, registers assets, and runs project callbacks.
@@ -20,9 +20,9 @@ Major source roots:
 
 ## Layering
 
-`global` is the shared substrate. It provides math, containers, string/storage primitives, filesystem helpers, process helpers, synchronization, compiler/platform macros, and the physical home for reusable core services.
+`global` is the shared substrate. It provides math, containers, string/storage primitives, filesystem helpers, process helpers, synchronization, and compiler/platform macros.
 
-The core service layer under `global/core` owns reusable engine infrastructure. It does not own production scene content. Its systems are content-agnostic: assets, ECS mechanics, frame ownership, graphics abstractions, filesystem volumes, logging, crash handling, telemetry, and common runtime utilities.
+The core service layer under `core/` owns reusable engine infrastructure. It does not own production scene content. Its systems are content-agnostic: assets, ECS mechanics, frame ownership, graphics abstractions, filesystem volumes, logging, crash handling, telemetry, and common runtime utilities.
 
 `impl` owns concrete engine behavior. Scene components, renderer-facing ECS systems, material/shader/mesh/model assets, CSG support, skinning, and UI integration live there. This keeps the core service layer generic while still letting the engine ship a complete rendering/content stack.
 
@@ -35,7 +35,7 @@ The core service layer under `global/core` owns reusable engine infrastructure. 
 Important ownership boundaries:
 
 - `global` should not depend on engine systems.
-- `global/core` should stay content-agnostic.
+- `core` should stay content-agnostic.
 - `impl` may depend on the core service layer and owns engine-provided content systems.
 - projects depend on the loader/project API and concrete engine modules they choose to use.
 - shader-language compilation stays in cook targets.
@@ -63,7 +63,7 @@ Important ownership boundaries:
 
 The public math API lives at global scope. `SIMDMatrix` stores row vectors in `v[0..3]`, translation lives in the fourth column, and vector transforms evaluate `result = M * v`. Scene transforms use decomposed position, quaternion rotation, and scale in ECS components, while asset/model transforms use explicit matrix payloads where that better matches authored data.
 
-### `global/core/assets`
+### `core/assets`
 
 The asset system is typed. Asset classes derive from `TypedAsset<T>`, expose a stable asset type name, and load binary payloads through registered codecs.
 
@@ -86,31 +86,33 @@ More detail:
 - `AssetManager::loadSync` reads bytes from an `IAssetBinarySource`, then asks `AssetRegistry` to deserialize by asset type.
 - async loading is represented by request IDs and `AssetLoadResult`, with optional external async executor support.
 
-### `global/core/filesystem`
+Shared cook infrastructure also lives here: `core/assets/bunch` expands generic asset bunches, while `core/assets/volume` owns the staged volume writer, object cache, and pack-manifest support. Asset-specific parsing and serialization remain in implementation modules.
+
+### `core/filesystem`
 
 The filesystem layer includes volume mounting, volume segment naming, staged volume building, publishing, and read/write operations over virtual paths. Runtime assets are stored in cooked volume segments, and the loader looks for the `graphics` volume in `res`.
 
 Volume publishing is staged. The cooker builds a volume in a staging directory and promotes the finished segments into the output directory. Existing segments can be backed up and restored if promotion fails.
 
-### `global/core/metascript`
+### `core/metascript`
 
 Metascript is the parser/lexer layer used for authored `.nwb` metadata. Cookers parse source metadata through this layer and validate asset-specific schemas before producing runtime binaries.
 
-### `global/core/ecs`
+### `core/ecs`
 
 The ECS owns entity lifetime, component pools, system storage, queries, message buffers, and ticking. `World` is the ownership source of truth. `Entity` is the component operation facade.
 
-Core ECS is content-agnostic. Scene/render/model/skinning components live under `impl/`, not in `global/core/ecs`.
+Core ECS is content-agnostic. Scene/render/model/skinning components live under `impl/`, not in `core/ecs`.
 
 The world also implements `Alloc::ITaskScheduler`, so ECS systems can be scheduled through the world-owned scheduler. Systems declare component access, and the world handles component pool creation, entity component lists, and message buffers.
 
-### `global/core/frame`
+### `core/frame`
 
 `Frame` owns platform setup, window lifecycle, graphics initialization, input dispatch, project update callbacks, render pass execution, timing, arenas, worker pools, telemetry, and frame graph capture.
 
 Project code requests shutdown through `ProjectRuntimeContext::requestQuit`, which maps to `Frame::requestQuit`.
 
-### `global/core/graphics`
+### `core/graphics`
 
 The graphics layer is an explicit API abstraction with a Vulkan backend selected by default in the current tree. The backend contract covers:
 
@@ -143,7 +145,7 @@ The engine uses explicit arenas and engine-owned allocators rather than broad pr
 - crash reporting arena
 - domain-specific arena names for diagnostics
 
-`global/core/alloc` provides global and persistent arenas, scratch allocation, TLSF allocation, thread pools, job system orchestration, and standalone allocation runtime support.
+`core/alloc` provides global and persistent arenas, scratch allocation, TLSF allocation, thread pools, job system orchestration, and standalone allocation runtime support.
 
 The frame owns separate graphics and project scheduling resources. The graphics layer uses `Alloc::JobSystem` for orchestration-level async work, while Vulkan internals retain `Alloc::ThreadPool` for fine-grained parallel workloads. The resource cooker also creates a worker thread pool and normally uses one fewer worker than the available core count.
 
@@ -156,6 +158,6 @@ The main runtime data direction is:
 3. ECS components store typed asset references and runtime state.
 4. ECS systems expand content into renderer-ready caches and draw state.
 5. `RendererSystem` prepares frame targets, material pipelines, CSG state, shadow state, caustic state, transparent state, and composite work.
-6. `global/core/graphics` executes command lists through the active backend.
+6. `core/graphics` executes command lists through the active backend.
 
 This direction is deliberate. Runtime code should not reach backward into authored source files for shader compilation, material parsing, or asset schema validation.

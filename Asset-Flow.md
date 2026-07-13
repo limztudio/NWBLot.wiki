@@ -42,6 +42,8 @@ Examples of concrete cook ownership:
 - mesh, skeleton, model, and CSG implementation modules cook their own runtime payloads (the `skin` asset is cooked inside `impl/assets_mesh`, not a separate `assets_skin` module)
 - `resource_cooker` orchestrates discovery, dependency handling, and volume publishing
 
+`core/assets` owns the generic cook plumbing: entry registration, asset-bunch expansion, and staged volume publication. Implementation modules retain each asset type's parsing, validation, compilation, and serialization rules.
+
 The cooker is intentionally the place where expensive or fragile validation belongs.
 
 ## Step 3: Parse And Validate
@@ -87,7 +89,7 @@ Mesh/model/skinning cooking prepares renderer-usable geometry and animation data
 
 ## Step 5: Publish Cooked Volumes
 
-The cooker writes output through the filesystem volume path. Publishing is staged so incomplete output is not promoted as a finished runtime volume. The `graphics` volume itself is produced by a dedicated volume cooker (`impl/assets_volume`), which gathers the per-type cooked payloads and publishes them as the single mountable volume.
+The cooker writes output through the filesystem volume path. Publishing is staged so incomplete output is not promoted as a finished runtime volume. Shared volume writing, cook-cache, and pack-manifest support live in `core/assets/volume`; registered prepare steps gather the per-type payloads into the single mountable `graphics` volume.
 
 At runtime, the loader mounts the `graphics` volume from the `res` directory. The mounted volume becomes the binary source for asset loading.
 

@@ -220,16 +220,16 @@ Volume cooking also registers prepare steps. A prepare step can append a manifes
 
 ## Cook-Side Modules
 
-Several `impl` modules exist mainly to cook assets:
+Several modules support asset cooking:
 
 - `impl/assets_shader` — compiles Slang to SPIR-V and records shader archive entries.
 - `impl/assets_material` — validates project-rooted material metadata, builds typed `.bind` layouts, assigns BXDF shading-model and shadow-transmittance ids, and emits generated material pixel shader, AVBOIT occupancy/extinction/accumulate pixel shaders, deferred BXDF, and shadow transmittance sources. The implementation is split by bind parsing, typed layout building, material metadata parsing, generated shader source, and dispatch codegen so cook contracts are easier to audit independently.
 - `impl/assets_mesh` — cooks mesh and `skin` payloads (there is no separate `assets_skin`).
 - `impl/assets_skeleton`, `impl/assets_model` — cook skeleton and model payloads.
 - `impl/assets_csg` — cooks `csg_shape` metadata and generated shape includes.
-- `impl/assets_bunch` — expands one authored `.nwb` bundle into several individual assets.
+- `core/assets/bunch` — expands one authored `.nwb` bundle into several individual assets.
 - `impl/assets_graphics` — shared graphics cook logic that aggregates shader, material, and CSG entries into the graphics volume metadata. This is the cook-logic module and is distinct from `impl/assets/graphics`, which holds the shared CPU/GPU ABI headers.
-- `impl/assets_volume` — the cooker for the final `graphics` volume; it gathers per-type cooked payloads and publishes the single volume the runtime mounts. It owns the pack manifest, content-addressed registry object cache, and staged volume writer.
+- `core/assets/volume` — shared cooker support for the final `graphics` volume. Registered prepare steps gather per-type payloads, while this module owns the pack manifest, content-addressed registry object cache, staged volume writer, and final publication.
 
 The concrete `nwb_resource_cooker` command-line flags are listed in [Build and Verification](Build-and-Verification).
 

@@ -8,7 +8,7 @@ Logging is centralized through the logger client/server system, with standalone 
 
 Tools and non-interactive executables should route output through logger APIs instead of ad hoc console output when they are part of the engine/tooling ecosystem.
 
-Name-symbol decoding is a logger-server responsibility. Build-mode executables may write `.namesym` sidecars, and the server loads them to decode hash tokens in formatted log lines. The logger client must not depend on the `global/core/common/name_symbols.h` implementation or carry client-side name-symbol upload bookkeeping in normal operation.
+Name-symbol decoding is a logger-server responsibility. Build-mode executables may write `.namesym` sidecars, and the server loads them to decode hash tokens in formatted log lines. The logger client must not depend on the `core/common/name_symbols.h` implementation or carry client-side name-symbol upload bookkeeping in normal operation.
 
 ## Crash Capture
 
