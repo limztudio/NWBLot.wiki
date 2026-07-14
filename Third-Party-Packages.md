@@ -49,7 +49,17 @@ Vendored CMake files may be rewritten. Expected changes include:
 - forcing static library builds when runtime DLL deployment is not intended
 - linking against shared top-level dependency targets instead of compiling duplicate sources
 
-For Windows-linked static libraries that feed engine targets, use `nwb_match_engine_runtime(<target>)` when CRT or `_ITERATOR_DEBUG_LEVEL` mismatches can occur. This applies the engine's custom lowercase configuration mapping (`dbg`, `opt`, `fin`) without forcing the rest of the engine compile policy onto vendor code.
+Every static C/C++ vendor library linked into an engine target must use `nwb_match_engine_runtime(<target>)`. The helper applies the engine's custom lowercase configuration mapping (`dbg`, `opt`, `fin`): it selects the matching CRT on Windows and supplies the matching `_DEBUG`/`NDEBUG` definition without forcing the rest of the engine compile policy (such as warning, RTTI, or exception flags) onto vendor code. It is target-guarded so platform-specific vendors can remain in the common registration list safely.
+
+The engine-facing static targets currently covered by this policy are:
+
+- `gtest`
+- `nwb_vendor_imgui`
+- `nwb_vendor_volk`
+- `nwb_vendor_ufbx`
+- `nwb_vendor_curl`
+- `nwb_vendor_microhttpd`
+- `nwb_vendor_miniz`
 
 The RGD stack currently aligns these static targets with the engine runtime settings:
 
@@ -74,36 +84,37 @@ Current top-level package directories and versions from `nwb_update.txt` on `mai
 | `aftermath` | `2.26 (GFSDK_Aftermath_Version_API 0x21A)` | `2026-06-20` |
 | `comgr` | `AMD_COMGR_INTERFACE_VERSION 3.0 (COMGR windows build 93)` | `2026-06-23T16:02:45Z` |
 | `comgr_utils` | `rdts-2026-06-11 (commit c99b131128d50bca3d76f0a4cde7993cfc947741)` | `2026-06-23T16:02:45Z` |
-| `curl` | `8.21.0` | `2026-06-30T16:04:00Z` |
+| `curl` | `8.21.0` | `2026-07-14T16:03:35Z` |
 | `cxxopts` | `3.3.1` | `2026-06-23T16:02:45Z` |
 | `dev_driver` | `AMD GPUOpen DevDriver (rgdevents.h from RGD v1.6.3)` | `2026-06-23T16:02:45Z` |
 | `googletest` | `1.17.0` | `2026-06-23T16:02:45Z` |
-| `imgui` | `1.92.8` | `2026-06-20T15:40:47Z` |
+| `imgui` | `1.92.8` | `2026-07-14T16:03:35Z` |
 | `isa_spec_manager` | `1.2.0` | `2026-06-23T16:02:45Z` |
-| `libmicrohttpd` | `1.0.5` | `2026-06-20T18:35:29Z` |
-| `miniz` | `3.1.2 (MZ_VERSION macro 11.3.2)` | `2026-07-07T16:03:26Z` |
-| `nlohmann_json` | `3.12.0` | `2026-06-20T15:40:47Z` |
-| `oneTBB` | `2023.0.0 (TBB 12)` | `2026-06-15` |
+| `libmicrohttpd` | `1.0.5` | `2026-07-14T16:03:35Z` |
+| `miniz` | `3.1.2 (MZ_VERSION macro 11.3.2)` | `2026-07-14T16:03:35Z` |
+| `nlohmann_json` | `3.12.0` | `2026-07-14T16:03:35Z` |
+| `oneTBB` | `2023.0.0 (TBB 12)` | `2026-07-14T16:03:35Z` |
 | `pevents` | `1.22.11` | `2026-06-23T16:02:45Z` |
 | `pix_events` | `commit 3a7e70dd (PIX3BLOB v2)` | `2026-06-20` |
-| `radeon_gpu_detective` | `1.6.3.0` | `2026-06-23T16:02:45Z` |
+| `radeon_gpu_detective` | `1.6.3.0` | `2026-07-14T16:03:35Z` |
 | `rapidjson` | `1.1.0 (bundled system_info_utils snapshot)` | `2026-06-20T15:40:47Z` |
 | `rdf` | `1.4.2 (RDF_INTERFACE_VERSION 1.4)` | `2026-06-20T15:40:47Z` |
 | `rmv` | `1.15` | `2026-06-23T16:02:45Z` |
 | `system_info_utils` | `2.3` | `2026-06-23T16:02:45Z` |
 | `tinyxml2` | `11.0.0` | `2026-06-23T16:02:45Z` |
-| `tsl` | `robin-map 1.4.1` | `2026-06-20T15:40:47Z` |
-| `ufbx` | `0.23.0` | `2026-06-30T16:04:00Z` |
-| `volk` | `header v350 (Vulkan 1.4.350)` | `2026-06-20T15:40:47Z` |
+| `tsl` | `robin-map 1.4.1` | `2026-07-14T16:03:35Z` |
+| `ufbx` | `0.23.0` | `2026-07-14T16:03:35Z` |
+| `volk` | `header v350 (Vulkan 1.4.350)` | `2026-07-14T16:03:35Z` |
 | `wmi` | `1.0` | `2026-06-23T16:02:45Z` |
 | `zlib` | `1.3.2.1-motley (commit e3dc0a85b7032e98380dec011bc8f2c2ee0d8fca)` | `2026-06-20T15:40:47Z` |
 | `zstd` | `1.5.7` | `2026-06-23T16:02:45Z` |
 
-The latest main-branch vendor refresh moved `miniz` to `3.1.2`. Upstream 3.1.x is integrated as `miniz.c` plus the split `miniz_tdef`, `miniz_tinfl`, and `miniz_zip` sources/headers, with a local CMake template generating the static-build `miniz_export.h` into the binary tree. The earlier `curl` and `ufbx` refresh remains in place: `curl` is a public-headers-plus-`lib/` import from the official release tarball, with generated autoconf `Makefile.in` files pruned and NWB-owned CMake integration kept local.
+The latest main-branch vendor refresh moved `miniz` to `3.1.2`. Upstream 3.1.x is integrated as `miniz.c` plus the split `miniz_tdef`, `miniz_tinfl`, and `miniz_zip` sources/headers, with a local CMake template generating the static-build `miniz_export.h` into the binary tree. The earlier `curl` and `ufbx` refresh remains in place: `curl` is a public-headers-plus-`lib/` import from the official release tarball, with generated autoconf `Makefile.in` files pruned and NWB-owned CMake integration kept local. The current integration update also records runtime-policy coverage for the engine-facing static vendors above; their refreshed metadata timestamps mark that local integration change.
 
 ## Related Build Invariants
 
 - The third-party tree is vendored and offline. Build steps should not fetch code from the network.
 - Vendor targets should be quiet under the engine warning policy.
+- Static C/C++ vendor targets linked into engine binaries must match the engine runtime and debug-macro configuration through `nwb_match_engine_runtime`.
 - Shared dependencies such as `tinyxml2`, `zstd`, and `nlohmann_json` should be used from one top-level copy.
 - Engine and smoke-test behavior should depend on explicit targets and metadata, not on hidden bundled copies.
