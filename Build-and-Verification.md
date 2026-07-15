@@ -44,6 +44,16 @@ Main build presets:
 
 Engine-only and Testbed-only variants also exist for each platform/configuration.
 
+## Linux Host Requirements
+
+A Linux configure requires CMake 3.25 or later, Ninja, and the Clang/LLVM tools `clang`, `clang++`, `llvm-ar`, and `llvm-ranlib`. It also requires Vulkan development files (or `VULKAN_SDK` pointing to a discoverable `volk` header and library) and X11 development libraries. The Linux dependency setup calls `find_package(X11 REQUIRED)`, so X11 is required even when a Wayland session is used.
+
+`NWB_BUILD_RESOURCE_COOKER` is enabled by default. When it is enabled, `slangc` must be available on `PATH`, under `VULKAN_SDK`, or through `NWB_SLANGC_EXECUTABLE`.
+
+Enabling `NWB_BUILD_TESTS` requires a Python 3 interpreter because the test suite registers script-backed checks.
+
+The native Wayland backend is attempted by default on Linux but is optional. It is enabled only when `wayland-client`, `xkbcommon`, `wayland-scanner`, and the `wayland-protocols` `xdg-shell.xml` file are available; otherwise configuration reports that it is disabled and continues with the X11 backend. Set `-DNWB_ENABLE_WAYLAND=OFF` to disable the attempt explicitly.
+
 ## Name Symbol Capture
 
 The optional `nwb_namesym` target captures readable `Name` sidecars for optimized/final diagnostics. It configures and builds a separate build-mode preset, runs the configured capture workloads, and copies generated `.namesym` files next to the normal configuration outputs:
@@ -60,10 +70,10 @@ Third-party packages are vendored under `3rd_parties/` and integrated by reposit
 
 ## Linux Verification Commands
 
-On Linux in this repository, use the bundled CMake/CTest tools:
+On Linux in this repository, use the bundled CMake/CTest tools. The normal full preset enables the Testbed but does **not** enable internal test targets: `NWB_BUILD_TESTS` defaults to `OFF`. Enable it at configure time before invoking CTest:
 
 ```sh
-__cmake/tool-venv/bin/cmake --preset linux-clang-x64
+__cmake/tool-venv/bin/cmake --preset linux-clang-x64 -DNWB_BUILD_TESTS=ON
 __cmake/tool-venv/bin/cmake --build --preset linux-clang-dbg
 __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg --output-on-failure
 ```
@@ -72,7 +82,7 @@ The full Linux verification path then separates normal debug test failures from 
 
 ```mermaid
 flowchart TD
-    Configure["Configure<br/>__cmake/tool-venv/bin/cmake --preset linux-clang-x64"]
+    Configure["Configure tests<br/>cmake --preset linux-clang-x64 -DNWB_BUILD_TESTS=ON"]
     Build["Build debug<br/>cmake --build --preset linux-clang-dbg"]
     Tests["Run debug CTest<br/>ctest --test-dir __cmake/build/linux-clang-x64 -C dbg"]
     CookOne["Isolated cook root A<br/>impl/assets + Testbed/assets"]
@@ -105,7 +115,21 @@ The Testbed build depends on cooked assets. When `nwb_resource_cooker` is availa
 
 The cooked output is written under the runtime `res` directory, and the cooker cache lives under `__build_obj/asset_cache/...`.
 
+## Launcher
+
+The repository-level launcher configures, builds, and runs common executable targets, and can list the runnable smoke profiles:
+
+```sh
+python launcher.py run testbed --config dbg
+python launcher.py run nwb_resource_cooker -- --help
+python launcher.py profiles
+```
+
+`python launcher.py smoke ...` forwards to `tests/smoke/launcher.py`. That launcher supplies `NWB_BUILD_TESTS=ON` when it configures a smoke profile, so it does not depend on a separately configured manual CTest build. Add `--with-profile` to a launcher run to build/start `nwb_logserver` and connect the application; add `--run-seconds <N>` for a bounded profiling capture.
+
 ## Test Areas
+
+The targets in this section are configured only when `NWB_BUILD_TESTS=ON` was set during configuration.
 
 Important test areas:
 
@@ -221,7 +245,7 @@ When `--asset-type` is empty, the cooker runs through the registered cooker set 
 Run it with:
 
 ```sh
-__cmake/tool-venv/bin/cmake --preset linux-clang-x64
+__cmake/tool-venv/bin/cmake --preset linux-clang-x64 -DNWB_BUILD_TESTS=ON
 __cmake/tool-venv/bin/cmake --build --preset linux-clang-fin --target nwb_skinning_culling_benchmark
 __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C fin -R nwb_skinning_culling_benchmark --output-on-failure
 ```

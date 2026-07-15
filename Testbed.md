@@ -122,6 +122,6 @@ The smoke runner starts the executable, waits for the `NWB Testbed` window, capt
 __cmake/build/linux-clang-x64/Testing/smoke/dbg/testbed_window_capture.bmp
 ```
 
-In headless Linux environments without a usable display server, the smoke test is expected to skip rather than fail.
+On Linux, the capture runner requires `DISPLAY` and defaults `NWB_LINUX_BACKEND` to `x11` unless the caller has already selected a backend. In headless environments, or when X11 cannot open the display, the smoke test skips with code `77` rather than failing.
 
 On X11, the window search accepts either an exact requested title or the requested title followed by a space and runtime suffix, while still checking the process id when the window publishes one. This lets smoke projects share the same capture runner even when they append live diagnostic state to the title bar.
