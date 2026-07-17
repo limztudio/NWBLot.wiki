@@ -94,6 +94,10 @@ Readable optimized/final GPU timing scope names depend on the log server having 
 
 For small shader-side A/B changes, compare the target scope against unrelated control scopes in the same run. The July 2026 software shadow traversal cleanup removed a redundant per-node slab re-test, but the measured shadow-visibility delta was in the same 1-2% drift band as unrelated passes, so it is treated as below the measurement floor rather than a proven performance win.
 
+### Manual GPU A/B Captures
+
+Reproducible renderer experiments live under `tests/ab/`, separate from the CTest suite. Keep the capture harness, timing text, and conclusion in the tree, but generate screenshots and image diffs on demand rather than committing them. Capture both arms from the same source revision, use a namesym-enabled log server when readable optimized timing scopes are needed, and compare the changed scope with unrelated controls. A fold-decimated zero sample is not a performance result; report it separately instead of treating a sparse whole-frame number as confirmation.
+
 ## Frame Graph
 
 `Core::Telemetry::FrameGraphRegistry` owns frame graph contributors. `RendererSystem` implements `IFrameGraphContributor`, and Testbed registers it with the context frame graph registry after creating the world.

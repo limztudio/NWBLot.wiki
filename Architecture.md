@@ -18,6 +18,8 @@ Major source roots:
 - `configuration/`: toolchain and build-configuration support.
 - `3rd_parties/`: flat, offline third-party packages used by the engine; see [Third-Party Packages](Third-Party-Packages) for vendoring metadata and CMake wiring rules.
 
+`global/` and `core/` are separate top-level architectural domains. Keep reusable engine services under `core/`; the retired `global/core/` layout must not be recreated by a move or revert.
+
 ## Layering
 
 `global` is the shared substrate. It provides math, containers, string/storage primitives, filesystem helpers, process helpers, synchronization, and compiler/platform macros.
@@ -130,7 +132,7 @@ The graphics layer is an explicit API abstraction with a Vulkan backend selected
 - GPU crash diagnostics hooks
 - feature queries
 
-Feature queries include meshlets, ray query, ray tracing acceleration structures, ray tracing pipelines, sampler feedback, variable rate shading, shader specializations, virtual resources, cooperative vector support, and advanced ray tracing extensions.
+Feature queries include meshlets, ray query, ray tracing acceleration structures, ray tracing pipelines, sampler feedback, variable rate shading, shader specializations, virtual resources, wave/subgroup lane counts, cooperative vector support, and advanced ray tracing extensions. The Vulkan backend reports the lane count from core Vulkan subgroup properties; `Graphics::queryWaveLaneCount()` returns that value or a conservative 64-lane fallback when a backend cannot report one.
 
 For loader details, see [Runtime Boot](Runtime-Boot). For project callbacks and world creation, see [Project API](Project-API).
 

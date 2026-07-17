@@ -166,6 +166,12 @@ Per-frame responsibility:
 5. update skinned meshlet bounds
 6. expose renderer-consumable runtime mesh handles
 
+### Meshlet Bounds Reduction Variants
+
+The bounds update uses one 128-thread workgroup per meshlet. Its portable default is a groupshared-tree reduction. `NWB_SKINNED_MESH_BOUNDS_USE_WAVE_REDUCE` exposes an alternate two-stage implementation: each subgroup produces a partial with wave operations, then a small groupshared fold combines the subgroup results. This avoids assuming that one wave spans the whole workgroup.
+
+The alternate was measured as a local improvement on the AMD/RADV capture machine, but it remains disabled by default. Vulkan 1.3 alone does not guarantee the required subgroup arithmetic, so a future production variant must capability-gate it before opting in. The reproducible device-specific capture and timing notes live in `tests/ab/meshlet_bounds_ab/`; they are investigation evidence rather than a portable regression target.
+
 ## Renderer Consumption
 
 The renderer consumes static and skinned mesh data through gathered draw items. Each renderer-visible object needs:

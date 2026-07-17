@@ -157,6 +157,10 @@ The surfel field lives in renderer ray tracing state:
 
 Per frame, the renderer runs age-free, hash-build, spawn, trace-buildargs, trace, half-resolution resolve, and full-resolution upsample passes. Spawn reads the G-buffer world position and normal and claims at most one surfel per empty hash bucket, which keeps cell walks deterministic and avoids the overstuffed-cell flicker that the grid replacement was designed to remove. Trace uses 64 hemisphere rays per live surfel workgroup, traces all surfels on the bootstrap frame, and then uses the update divisor for steady-state round-robin work. The build-args pass makes this an indirect dispatch keyed to the live bump counter instead of fixed pool capacity. Resolve gathers the hash into `surfelIrradianceHalf`, and the upsample pass reconstructs `surfelIrradiance` with surface-gated G-buffer guidance.
 
+### Subgroup Reduction Guardrail
+
+`NWB_SURFEL_USE_WAVE_REDUCE` preserves an A/B-only wave-intrinsic SH reduction beside the portable groupshared reduction. It is disabled on `main`: its 64-thread surfel group is safe only when it exactly matches a 64-lane subgroup, so it is not a valid portable selection for a 32-lane device. The AMD/RADV capture found the alternative performance-neutral for the surfel trace, and the source remains available for a future capability-gated implementation or hotspot investigation.
+
 The deferred lighting path samples the full-resolution resolved texture, not the writable surfel pool. Alpha zero means no surfel contribution and falls back to hemi-ambient, so a disabled or unprepared surfel path is a no-op. Hardware RayQuery and software BVH surfel tracing are parallel producers behind the same consumer contract.
 
 On the software side, surfel GI reuses the same float software scene/per-mesh BVH data as the shadow and caustic paths. The hardware RayQuery twin reads TLAS plus hardware-resident per-mesh position/index buffers, but both producers write the same surfel records and use the same indirect trace argument buffer.
