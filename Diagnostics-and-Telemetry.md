@@ -37,6 +37,10 @@ Crash packages can include:
 
 The crash path should always emit at least a minimal `gpu_crash.txt` when GPU crash capture is invoked, even if richer vendor diagnostics are unavailable.
 
+### Log Server Crash Retention
+
+After each crash upload, the log server applies independent retention to the extracted packages, raw uploaded archives, and invalid archives. The defaults retain 256 extracted packages, 256 raw archives, and 64 invalid archives. Operators can override those caps with `--crash-retain-packages`, `--crash-retain-raw`, and `--crash-retain-invalid`; setting an individual cap to `0` disables pruning for that category.
+
 ## GPU Crash Dumps
 
 Vendor dump package names:
@@ -79,6 +83,8 @@ Telemetry capture options can include:
 - all events
 
 Telemetry events include text logs, diagnostics, frame graph frames, perf frames, and memory frames depending on capture flags.
+
+The logger-side telemetry report emits a stable `events` map for the contiguous core event kinds through `memoryFrame`, including zero-count kinds. Unrecognized kinds are bucketed as `unknown`. When adding a telemetry event kind, update the report mapping and its final counted kind so uploaded JSON stays complete and forward-compatible.
 
 ## Perf And GPU Timing
 
