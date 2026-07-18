@@ -52,7 +52,7 @@ When acceleration structures and ray query support are active, the renderer can:
 
 - build per-mesh BLAS resources
 - build scene TLAS resources
-- upload per-instance shadow material records
+- build shared per-instance shadow material records for the software shadow, GI, and caustic paths
 - create the inline RayQuery shadow binding set
 - create the inline RayQuery opaque shadow compute pipeline
 - create the inline RayQuery soft opaque half-resolution trace pipeline
@@ -62,6 +62,25 @@ When acceleration structures and ray query support are active, the renderer can:
 Shadow selection uses acceleration structures plus ray query. Ray tracing pipeline support is still reported as a graphics capability, but this shadow path is an inline RayQuery compute path rather than an RT pipeline/shader-table path.
 
 The hardware RayQuery pass is intentionally opaque-only. It treats any opaque hit as fully shadowed and skips transparent hits. That keeps the hardware path binary and order-independent, avoiding colored-transmittance errors from hardware/software triangle-crossing differences at grazing transparent silhouettes.
+
+### Opaque fast path
+
+During TLAS construction, each non-transparent occluder is marked `FORCE_OPAQUE`. The hardware shadow query then uses `RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH`: fixed-function traversal commits the first opaque hit and stops, so the common opaque path does not invoke a per-candidate shader callback or load per-instance material data. A committed triangle therefore means fully blocked; no committed hit means lit.
+
+Transparent occluders remain non-opaque. The hardware query drains those candidates without committing them, so traversal can still find an opaque blocker behind glass. Their coloured transmittance continues to come from the existing software shadow traversal, preserving the hybrid opaque-mask × transparent-RGB contract below.
+
+Hardware shadow binding slot `7` is intentionally unused. It formerly held the per-instance occluder-material table, but the fast path no longer reads it; the explicit slot map keeps the mesh descriptor arrays at their existing slots. The shared instance-material buffer remains required by software shadows, GI, and caustics through their own binding sets.
+
+### Manual A/B harness
+
+The opaque fast path has two manual Linux/X11 A/B helpers under `tests/ab/shadow_opaque_fastpath/`. They expect the `full/opt` smoke binaries to have been built and are not CTest registrations:
+
+```sh
+python3 tests/ab/shadow_opaque_fastpath/capture_soft_shadow.py /tmp/opaque-fastpath.bmp
+python3 tests/ab/shadow_opaque_fastpath/stress_timing.py /tmp/opaque-timing.txt /tmp/opaque-log.txt 40
+```
+
+The capture script freezes the soft-shadow scene yaw and captures side-by-side opaque and glass casters under three coloured soft lights. The timing script records GPU pass timings plus the `FpsProbe` log from the stress scene. Use these to compare like-for-like builds; the repository does not publish a performance acceptance threshold for this path.
 
 When soft-shadow resources are ready, the hardware path runs `shadow_rayquery_soft_cs`: one half-resolution thread casts cone-jittered opaque RayQuery samples from the light's physical source and writes the averaged result into the same `shadowSoftHalfA` target used by the software soft trace. The shared geometry downsample, optional temporal reproject-merge, scalar a-trous denoise, and bilateral upsample chain then writes the full-resolution visibility target consumed by deferred lighting. A zero-radius light samples the axis exactly and collapses to the hard-shadow result through the same chain.
 
