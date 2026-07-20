@@ -101,6 +101,18 @@ After that, read the cooker:
 
 This order helps because runtime loading explains what cooked payloads must provide. The resource-cooker module owns process setup and registry initialization; its command-line files own option parsing and usage output.
 
+### Read The Volume Boundary Separately
+
+When changing cooked-volume storage or publication, read these files after the asset cooker:
+
+- `core/filesystem/volume_types.h`
+- `core/filesystem/volume_session.h`
+- `core/filesystem/volume_file_system.h`
+- `core/filesystem/volume_build.cpp`
+- `core/filesystem/volume_staging.cpp`
+
+Follow `VolumeSession` for loader and cooker call sites. Read `VolumeFileSystem` when the change concerns segment storage, metadata, direct virtual-file operations, or compaction; read the build and staging files when it concerns isolated publication, backup, or rollback. `core/filesystem/module.h` is the convenience aggregate include, not the implementation home.
+
 ## 5. Read ECS Mechanics
 
 Read the generic ECS code under `core/ecs`.

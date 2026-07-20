@@ -30,6 +30,18 @@ The resource cooker writes a volume through staged publication:
 
 This avoids leaving partially written runtime assets in the final `res` directory when a cook fails midway.
 
+## Filesystem Volume Domains
+
+`core/filesystem` keeps the volume layers separate so runtime loading, low-level storage, and publication do not share one oversized interface:
+
+- `volume_types.h` defines the shared mount and build descriptions.
+- `volume_session.h` is the asset-facing session API. `load` mounts a runtime read-only volume, while `create`, `pushData`, and `flush` support a cook-write session and validate the virtual-path boundary.
+- `volume_file_system.h` is the lower-level segment store. It owns the mounted segment list, metadata index, direct file operations, and compaction.
+- `volume_build.h` provides `BuildVolume` for the all-in-memory case: write a supplied file map into an isolated staged volume, flush it, then publish it.
+- `volume_staging.h` owns stage-directory cleanup plus staged-segment promotion, backup, and rollback behavior.
+
+The graphics asset cooker uses the session and staging layers directly because a pack manifest can stream both in-memory payloads and validated object-cache payloads without first materializing one generic file map. The loader only needs the `VolumeSession` read path.
+
 ## Pack Manifest And Object Cache
 
 The graphics volume cook separates payload preparation from volume writing with `AssetVolumePackManifest`.

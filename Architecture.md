@@ -92,9 +92,11 @@ Shared cook infrastructure also lives here: `core/assets/bunch` expands generic 
 
 ### `core/filesystem`
 
-The filesystem layer includes volume mounting, volume segment naming, staged volume building, publishing, and read/write operations over virtual paths. Runtime assets are stored in cooked volume segments, and the loader looks for the `graphics` volume in `res`.
+The filesystem layer separates volume responsibilities by lifetime. `volume_types.h` carries shared build and mount descriptions; `volume_file_system.h` owns mounted-segment storage, metadata, direct file operations, and compaction; and `volume_session.h` is the narrow runtime/cook entry point used to load, create, push, flush, and read asset data. `volume_build.h` handles whole-map batch builds, while `volume_staging.h` owns stage-directory cleanup and transactional segment promotion.
 
-Volume publishing is staged. The cooker builds a volume in a staging directory and promotes the finished segments into the output directory. Existing segments can be backed up and restored if promotion fails.
+Runtime assets are stored in cooked volume segments, and the loader looks for the `graphics` volume in `res` through a read-only `VolumeSession`.
+
+Volume publishing is staged. The cooker builds a volume in a staging directory and promotes the finished segments into the output directory. Existing segments can be backed up and restored if promotion fails. The graphics cooker uses the session and staging APIs directly so its pack manifest can feed cached object payloads as well as in-memory bytes.
 
 ### `core/metascript`
 
