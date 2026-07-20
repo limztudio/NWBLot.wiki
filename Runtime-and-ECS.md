@@ -52,6 +52,14 @@ Project code requests shutdown through `ProjectRuntimeContext::requestQuit`.
 
 The frame owns separate graphics and project scheduling resources. This lets renderer work and project work use different scheduling/arena domains while still being coordinated by a single frame loop.
 
+## Thread-Pool Work Coordination
+
+`Core::Alloc::ThreadPool` gives each worker two work sources: ordinary queued tasks and the currently published `parallelFor` descriptor. A sleeping worker wakes only when a queued task or an unclaimed parallel chunk is available; a stop request ends the wait.
+
+Workers claim work while holding the task mutex, then release it before executing user code. Queued-task completion decrements the pool's pending-task count, which is what `wait()` observes. A `parallelFor` has its own chunk-completion latch and waits for active helpers to leave before clearing the shared descriptor, keeping that descriptor valid for every participating worker.
+
+Nested `parallelFor` work on the same pool runs serially, so a worker already participating in a range does not recursively wait on its own pool. With zero workers, individual queued tasks and parallel ranges run synchronously; `enqueueBatch` intentionally requires a configured worker pool.
+
 ## ECS Infrastructure
 
 `core/ecs` owns generic ECS behavior:
