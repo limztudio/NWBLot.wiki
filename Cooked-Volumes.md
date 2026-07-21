@@ -42,6 +42,16 @@ This avoids leaving partially written runtime assets in the final `res` director
 
 The graphics asset cooker uses the session and staging layers directly because a pack manifest can stream both in-memory payloads and validated object-cache payloads without first materializing one generic file map. The loader only needs the `VolumeSession` read path.
 
+## Cook-Write Call Semantics
+
+`VolumeSession` distinguishes immediate metadata publication from deferred metadata publication without deferring ownership of the payload bytes:
+
+- `pushData` writes the payload and flushes the volume metadata for that write.
+- `pushDataDeferred` copies the payload into the staged volume during the call, but postpones the metadata flush. Caller-owned or scratch-backed payload buffers therefore only need to remain valid until the call returns.
+- `flush` compacts the staged file layout, writes the final metadata index, and trims unused trailing segments. A staged volume is not ready for promotion until this succeeds.
+
+This lets cook workers reuse temporary serialization buffers while still batching metadata work before the staged volume is promoted.
+
 ## Pack Manifest And Object Cache
 
 The graphics volume cook separates payload preparation from volume writing with `AssetVolumePackManifest`.
