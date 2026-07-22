@@ -204,6 +204,8 @@ After material, CSG, shadow, caustic, and surfel GI work, deferred lighting read
 
 The composite pass then writes to the presentation framebuffer. Transparent AVBOIT output is integrated before or during final composition depending on the target path.
 
+Once the frame's GPU work is recorded and submitted, the graphics module advances the global bindless descriptor heap's deferred-free clock next to the device garbage collection (`device->getDescriptorHeap().advanceFrame()`). This recycles heap slots freed during scene mutation after `s_MaxFramesInFlight` frames so they return to the free list instead of leaking; it is harmless when nothing was freed. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
+
 ## GPU Timing and Telemetry
 
 Renderer command recording includes GPU timing scopes such as frame, opaque regular, opaque CSG receiver surface, opaque CSG, shadow visibility, caustic photons, caustic resolve, surfel spawn, surfel age-free, surfel hash-build, surfel trace, surfel resolve, surfel upsample, deferred lighting, and AVBOIT passes. `RendererSystem` reserves query storage for the common scope set during resource validation so first-use timing does not depend on render-pass allocation. Shadow visibility timing covers the selected hardware/software shadow work, including the hybrid transparent software multiply pass when it runs. `RendererSystem` also implements `IFrameGraphContributor`, so frame graph capture can include renderer pass information when telemetry capture is enabled.

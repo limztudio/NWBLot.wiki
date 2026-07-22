@@ -136,6 +136,10 @@ AVBOIT is the renderer's transparency path for order-independent transparency. I
 
 Shadow transmittance is the RGB light that survives a shadow ray hit. Transparent occluders compute it through their material surface hook; opaque occluders block the ray.
 
+## Bindless Descriptor Heap
+
+A single Device-owned global descriptor heap addressed by an opaque `GpuDescriptorHandle`. Descriptor indexing is the guaranteed Vulkan floor; `VK_EXT_descriptor_heap` is an optional accelerator behind the same API. It is the shared per-mesh geometry source for the ray tracing, shadow, caustic, and surfel-GI passes. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
+
 ## Testbed
 
 Testbed is the current executable project in the repository. It is the practical place to see the engine boot, create a world, load cooked assets, render a scene, and expose runtime controls.

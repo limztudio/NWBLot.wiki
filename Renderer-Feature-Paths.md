@@ -2,6 +2,8 @@
 
 NWBLot renderer paths are selected from device features and material/shader capabilities. The same authored content should continue to render when optional hardware features are unavailable, as long as the engine has an implemented fallback path.
 
+The ray tracing, software-BVH shadow, caustic, and surfel-GI passes all share one per-mesh geometry source: the per-mesh buffers are registered in a single global descriptor heap and fetched through it rather than per-pass bounded arrays. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap) for the RHI primitive, the binding contract, and how the per-mesh arrays were migrated and their scene caps retired.
+
 ## Mesh Shader Path
 
 Materials expose mesh and pixel stages for the ECS renderer.
@@ -69,7 +71,9 @@ During TLAS construction, each non-transparent occluder is marked `FORCE_OPAQUE`
 
 Transparent occluders remain non-opaque. The hardware query drains those candidates without committing them, so traversal can still find an opaque blocker behind glass. Their coloured transmittance continues to come from the existing software shadow traversal, preserving the hybrid opaque-mask × transparent-RGB contract below.
 
-Hardware shadow binding slot `7` is intentionally unused. It formerly held the per-instance occluder-material table, but the fast path no longer reads it; the explicit slot map keeps the mesh descriptor arrays at their existing slots. The shared instance-material buffer remains required by software shadows, GI, and caustics through their own binding sets.
+Hardware shadow binding slot `7` is intentionally unused. It formerly held the per-instance occluder-material table, but the fast path no longer reads it; the explicit slot map keeps the mesh-array gaps at their existing numbers. The shared instance-material buffer remains required by software shadows, GI, and caustics through their own binding sets.
+
+The former per-mesh geometry descriptor arrays (index, attribute, position, and SW node buffers) were **removed** from the classic binding layouts and routed through the global [Bindless Descriptor Heap](Bindless-Descriptor-Heap). The shadow instance record (`NwbRtInstanceMaterialGpu`) now carries per-buffer heap slots, and every trace pass reads geometry through the pinned heap set via `NwbHeapRawBuffer` / `NwbHeapBvhNodes`. The removed `MESH_*` slot macros are left as gaps, not renumbered, so the surviving bindings keep their descriptor layout. This also retired the fixed 32-mesh (hardware) / 64-mesh (software) scene cap the inline-RayQuery compute descriptor budget had forced; the per-mesh backing arrays are now dynamic.
 
 ### Manual A/B harness
 
@@ -149,7 +153,7 @@ Both ray tracing backends have caustic photon producers:
 - hardware ray tracing dispatches a ray-generation shader over the scene TLAS
 - software fallback dispatches a compute shader over the software scene BVH and per-mesh BVHs
 
-Both producers use the same photon push-constant layout, target refractive instance bounds, trace iterative refraction through the material surface data, and splat RGB flux into the same integer screen-space accumulator. The shared resolve pass converts that accumulator into the caustic irradiance texture that deferred lighting samples.
+Both producers use the same photon push-constant layout, target refractive instance bounds, trace iterative refraction through the material surface data, and splat RGB flux into the same integer screen-space accumulator. The shared resolve pass converts that accumulator into the caustic irradiance texture that deferred lighting samples. The per-mesh geometry (node, position, index, attribute buffers) is registered in the global [Bindless Descriptor Heap](Bindless-Descriptor-Heap) at BVH-build and fetched by both producers through the pinned heap set, mirroring the shadow and GI paths.
 
 The photon producers emit a 2x temporal-reuse checkerboard. `gridSide` is the full square emission grid, `photonCount` is the per-frame half budget, and `frameIndex & 1` selects which `(column ^ row)` parity is emitted this frame. Dispatch dimensions are halved instead of launching discarded threads. The complementary phase covers the other half on the next frame; jitter is keyed to the full-grid cell so stratification stays stable, and doubled per-photon flux keeps the steady-state accumulator energy unchanged.
 
@@ -184,7 +188,7 @@ The deferred lighting path samples the full-resolution resolved texture, not the
 
 On the software side, surfel GI reuses the same float software scene/per-mesh BVH data as the shadow and caustic paths. The hardware RayQuery twin reads TLAS plus hardware-resident per-mesh position/index buffers, but both producers write the same surfel records and use the same indirect trace argument buffer.
 
-The software surfel trace keeps BVH geometry bindings in slots `0` through `11`; surfel-specific constants, pool, cell-head, counter, G-buffer inputs, free list, and snapshot buffers start at binding `12`. That split is required because the shared GI software trace include declares the BVH slots itself.
+The software surfel trace keeps BVH geometry bindings in slots `0` through `11`; surfel-specific constants, pool, cell-head, counter, G-buffer inputs, free list, and snapshot buffers start at binding `12`. That split is required because the shared GI software trace include declares the BVH slots itself. As with the shadow and caustic passes, the per-mesh geometry those BVH slots index is fetched from the global [Bindless Descriptor Heap](Bindless-Descriptor-Heap), not from a per-mesh array bound in this layout.
 
 ## Visibility And Caustic Target Rules
 

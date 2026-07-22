@@ -125,7 +125,7 @@ The graphics layer is an explicit API abstraction with a Vulkan backend selected
 - buffers, textures, heaps, and staging resources
 - shader modules and shader libraries
 - graphics, compute, meshlet, and ray tracing pipelines
-- binding layouts, binding sets, descriptor tables, and bindless layouts
+- binding layouts, binding sets, descriptor tables, and a live bindless descriptor heap
 - command lists
 - barriers and resource state tracking
 - framebuffers and render passes
@@ -137,6 +137,8 @@ The graphics layer is an explicit API abstraction with a Vulkan backend selected
 Feature queries include meshlets, ray query, ray tracing acceleration structures, ray tracing pipelines, sampler feedback, variable rate shading, shader specializations, virtual resources, wave/subgroup lane counts, cooperative vector support, and advanced ray tracing extensions. The Vulkan backend reports the lane count from core Vulkan subgroup properties; `Graphics::queryWaveLaneCount()` returns that value or a conservative 64-lane fallback when a backend cannot report one.
 
 For loader details, see [Runtime Boot](Runtime-Boot). For project callbacks and world creation, see [Project API](Project-API).
+
+The device owns a live global bindless descriptor heap addressed by an opaque `GpuDescriptorHandle`, with descriptor indexing as the guaranteed floor and `VK_EXT_descriptor_heap` as an optional accelerator. It is the shared per-mesh geometry source for the ray tracing, shadow, caustic, and surfel-GI passes, advanced once per frame for deferred-free slot recycling. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 
 ## Memory, Jobs, and Ownership
 

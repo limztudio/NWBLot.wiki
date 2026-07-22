@@ -34,6 +34,7 @@
 - [Renderer](Renderer)
 - [Renderer Frame Flow](Renderer-Frame-Flow)
 - [Renderer Feature Paths](Renderer-Feature-Paths)
+- [Bindless Descriptor Heap](Bindless-Descriptor-Heap)
 - [CSG and Transparency](CSG-and-Transparency)
 
 ## Diagnostics
