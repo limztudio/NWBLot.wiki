@@ -76,6 +76,7 @@ Two distinct concerns meet at `meshSlot`, and the migration comments name them b
 
 - **Arena `Vector` rebinding is a no-op.** `ArenaAllocator::operator=` is a no-op, so an arena `Vector` cannot be rebound after default construction — the arena must be threaded through the constructor. `RtShadowState(GlobalArena&)` binds all fourteen Vector members at construction, forwarded from `RendererRayTracingState(GlobalArena&)` and the `RendererSystem` ctor.
 - **Caps retired via dynamic arrays, not a deleted constant.** There is no single `MAX_MESHES` constant to delete; the cap went away because the backing arrays became dynamic. No distinct mesh is ever dropped.
+- **Reused heap-layout pipelines must bind the heap per dispatch.** A dispatch that reuses a pipeline whose layout pins the heap (sets 8/9) must call the heap bind right after `setComputeState` and before `dispatch` — the heap being present in the layout is not enough, the descriptor tables must actually be bound. The soft transparent shadow trace (`m_swShadowTransparentSoftPipeline`, built in Phase 2 step 4a) initially dispatched without that bind, leaving set 8 unbound and triggering `VUID-vkCmdDispatch-None-08600` / device-lost on every transparent/caustic smoke. `bindDescriptorHeap` binds only sets 8/9 (it never disturbs the classic set 0), so bind per pass so set 8 is fresh immediately ahead of the dispatch, gated on a live heap so non-bindless builds skip it.
 
 ## Shader / Host Binding Contract
 
