@@ -77,7 +77,9 @@ Shader assets are authored with `.nwb` metadata and Slang source. A shader asset
 - entry point
 - include roots
 
-The cook step compiles Slang to SPIR-V bytecode and writes deterministic runtime shader payloads. Runtime `Shader` assets load bytecode only.
+The cook step compiles Slang to SPIR-V bytecode and writes deterministic runtime shader payloads. Runtime `Shader` assets load bytecode only. The cooker captures compiler stdout/stderr per variant: a nonzero compiler result is a cook failure with the captured diagnostics, while diagnostics emitted alongside successful bytecode are surfaced as warnings. Known expected Slang warning classes are suppressed at invocation so new ABI or source warnings remain visible.
+
+Before accepting a compiler result, the cooker clears stale output, reads the new binary, and rejects malformed output such as a non-word-aligned payload or missing SPIR-V magic. This makes a successful process exit insufficient on its own to publish a shader asset.
 
 Shared CPU/GPU shader ABI constants live under `impl/assets/graphics` in macro-only headers usable by both C++ and Slang.
 

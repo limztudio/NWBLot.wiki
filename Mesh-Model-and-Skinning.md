@@ -25,6 +25,12 @@ Meshlet streams:
 
 The renderer uses these payloads for meshlet-style rendering. The same authored content can feed native mesh shader rendering or compute-emulated mesh processing depending on device support.
 
+## Raster Transport
+
+Native mesh shaders and compute emulation share one generated-vertex contract. The compute-emulation transport is a 64-byte vertex record: `float4` position at byte 0, `half4` normal at 16, `half4` tangent at 24, `float2` UV0 at 32, `half4` color at 40, and `float4` world position at 48. Its input layout reads normal, tangent, and color as `RGBA16_FLOAT`.
+
+The compute shader stores each half4 as two packed `uint` words rather than relying on native-half fields in a storage buffer. That retains the 64-byte FP16 transport while avoiding a requirement for `UniformAndStorageBuffer16BitAccess`; the mesh-shader path keeps the same values as native halves in registers and raster varyings. The shared byte offsets and stride are defined by `NWB_MESH_EMULATION_VERTEX_*` macros in `impl/assets/graphics/mesh/runtime_constants.h` and checked against the C++ record layout.
+
 ## Mesh Cook Steps
 
 Mesh cooking is split across focused helpers:

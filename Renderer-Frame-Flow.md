@@ -53,14 +53,19 @@ Main steps:
 6. build CSG frame state when CSG candidates exist
 7. prepare opaque material pass resources
 8. prepare AVBOIT resources if transparent renderers exist
-9. verify the render command list was validated
-10. verify the shadow preparation command list was validated
-11. prepare shadow visibility and caustic resources
-12. execute the shadow preparation command list
+9. refresh opaque material pass resources after transparent preparation when transparent renderers exist
+10. verify the render command list was validated
+11. verify the shadow preparation command list was validated
+12. prepare shadow visibility and caustic resources
+13. execute the shadow preparation command list
 
 Shadow and caustic trace resources are prepared before the main render command list so BLAS/TLAS or software BVH work is ready for the render phase.
 
 Material preparation also creates or reuses material pipelines, binding layouts, binding sets, typed material storage, and mesh binding resources before draw recording starts. The render phase expects those resources to be prepared already, then uploads per-frame data and records draws against the prepared bindings.
+
+### Prepared binding lifetime
+
+AVBOIT preparation can grow the shared instance and typed-material buffers used by both transparency classes. That growth invalidates mesh binding sets that reference the old buffers. Therefore, a frame with transparent renderers prepares the opaque pass once, prepares AVBOIT, then refreshes the opaque pass resources before any `PreparedOnly` opaque draw gathering occurs. New preparation work that can grow either shared buffer must preserve this ordering or explicitly refresh every affected binding set before recording draws.
 
 ## Render Command List
 

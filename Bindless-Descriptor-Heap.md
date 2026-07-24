@@ -31,10 +31,10 @@ So if the device is running the engine at all, the full descriptor-indexing bind
 
 ## Phase 1 — The RHI Primitive
 
-Phase 1 stood up the primitive and proved it round-trips, without touching any renderer shader, removing the classic binding-set path, or migrating any draw/dispatch.
+Phase 1 stood up the primitive and initially proved it round-trips, without touching any renderer shader, removing the classic binding-set path, or migrating any draw/dispatch.
 
 - **The deliverable is the handle contract.** `GpuDescriptorHeap` is constructed on the `Device` and exposes `allocate(class)`, `write(handle, BindingSetItem)`, `free(handle)`, and `advanceFrame()`.
-- **Self-test.** `impl/ecs_render/raytrace/gpu_descriptor_heap_selftest.cpp` runs a `bindless_roundtrip_cs` compute kernel that bootstraps from a params raw-buffer at a fixed global slot, then reads a storage buffer / CBV / typed buffer at host-chosen runtime slots and writes their sum to the output slot. A free-half/realloc pass rewrites params with different slots, so the runtime-slot path (the whole point of a handle) is what gets re-proven. The test is dispatched during the `gi_test_smoke` run and logs `GpuDescriptorHeap round-trip self-test PASSED (Backend A, expected sum 286335539)`.
+- **Historical validation.** The Phase 1 rollout originally used a renderer-internal `gpu_descriptor_heap_selftest.cpp` host and `bindless_roundtrip_cs` kernel to exercise allocation, write, deferred free, and reallocation. That test infrastructure was retired from `main`; it is no longer a current smoke hook or source file. The live heap is instead exercised by the production RT/GI/shadow/caustic consumers described below.
 
 Phase 1 was intentionally scope-narrow: no production consumer yet.
 
@@ -50,7 +50,7 @@ A full inventory showed the target was homogeneous and bounded: exactly 20 array
 
 Four small items landed with the first Phase-2 commit:
 
-- **P1 — Heap went live.** `m_gpuDescriptorHeap.initialize(heapDesc)` is now called in the production device path (`core/graphics/vulkan/device.cpp`). Default `resourceCapacity` is ample (the domain needs ≤ ~350 resource slots). The self-test switched from its private `initialize/shutdown` to allocating/freeing handles from the *live* heap, so it also proves coexistence with the production consumer.
+- **P1 — Heap went live.** `m_gpuDescriptorHeap.initialize(heapDesc)` is now called in the production device path (`core/graphics/vulkan/device.cpp`). Default `resourceCapacity` is ample (the domain needs ≤ ~350 resource slots). During rollout, the now-retired round-trip test also allocated from that live heap; current production registration is the active consumer.
 - **P1 — Frame driver.** A live heap needs `advanceFrame()` once per frame so freed slots recycle through the deferred-free quarantine. `core/graphics/module.cpp` calls `device->getDescriptorHeap().advanceFrame()` next to the device garbage collection each frame.
 - **P2 — Pinned reserved fixed sets 8 / 9.** `BindlessLayoutDesc` gained an explicit descriptor-set index, and `createPipelineLayoutForBindingLayouts` places each descriptor set at its explicit index, gap-filling sets `0..7` with a cached empty `VkDescriptorSetLayout`. The resource table is set **8**, the sampler table set **9**. With `maxBoundDescriptorSets = 32` on the BC-250, sets 8/9 clear the 8 classic sets with room to spare. The sampler set (9) is unused this phase but declared/bound so the contract is frozen for later phases.
 - **P3 — Read-only raw + structured views over the StorageBuffer class.** Consumers read `ByteAddressBuffer` and `StructuredBuffer<NwbBvhNode>`, so Phase 2 added read-only aliases at the same `STORAGE_BUFFER` binding. All three views alias one descriptor array — legal because they are the identical Vulkan descriptor type; access (read-only vs RW) and element stride are per-view SPIR-V decorations.
@@ -64,6 +64,14 @@ The migration followed: **backing store → heap registration → per-instance s
 2. **Carry the slot on the instance record (M2).** The per-instance shadow record `NwbRtInstanceMaterialGpu` now carries `indexSlot`, `attributeSlot`, `positionSlot`, and `nodeSlot` (`GpuDescriptorHandle::slot()`), keyed by `meshSlot`. Default `s_Max` marks "unregistered"; `nodeSlot` is the SW BVH node buffer (stays `s_Max` on hardware-built records).
 3. **Rewrite the passes to fetch from the heap (M3).** Every pass reads geometry through the pinned heap via `NwbHeapRawBuffer(<x>Slot)` / `NwbHeapBvhNodes(<x>Slot)`, wrapping `NonUniformResourceIndex`, instead of a bespoke bound array.
 4. **Delete the bounded paths and retire the caps (M4).** The per-mesh `addItem({Raw,Structured}Buffer_SRV(..., MAX_MESHES))` layout items, descriptor fill loops, mesh-count guards, and per-mesh layout bindings were removed. The fixed-size backing arrays became dynamic `Vector<…, GlobalArena>` grown on demand, which is what let `NWB_*_MAX_MESHES` (SW 64 / HW 32) and their caustic/GI aliases retire. The surviving `m_*MeshCount` counters are kept because consumers still read them.
+
+### Current registration lifetime and cache
+
+The per-frame HW TLAS gather and SW scene-BVH gather each maintain their own cross-frame `Buffer*`-keyed handle cache. A cache entry owns a refcounted `BufferHandle`, so its raw-pointer key cannot be recycled while the entry exists. A hit only marks the entry as seen and reuses its valid heap handle; it does not allocate, write, or free a descriptor again.
+
+On a miss, the renderer allocates one full-range `STORAGE_BUFFER` descriptor and writes it before inserting the cache entry. Raw and structured reads are shader-side aliases of that same descriptor. If allocation or the descriptor write fails, the newly allocated handle is freed, no failed entry is cached, and the scene gather fails rather than publishing an invalid slot; a later gather can retry.
+
+At the start of each gather, entries are marked unseen. The end-of-gather sweep keeps touched entries, but frees and evicts buffers that disappeared from the visible occluder set. The heap's deferred-free quarantine still protects in-flight frames. The HW and SW caches are deliberately separate because their gathers have independent lifetimes, even when they encounter the same backing buffers. Within either gather, a scratch `HashMap` deduplicates distinct meshes while preserving first-seen order for the parallel buffer and handle tables.
 
 ### The host-index / shader-layout split
 
@@ -108,11 +116,9 @@ The shader-side heap accessors are in `impl/assets/graphics/bindless/`:
 - `core/graphics/module.cpp` — per-frame `advanceFrame()` driver.
 - `impl/assets/graphics/bindless/binding_slots.h` — the shader/host set/binding contract.
 - `impl/assets/graphics/bindless/*.slangi` — shader heap views and accessors.
-- `impl/assets/graphics/bindless/bindless_roundtrip_cs.*` — the self-test kernel.
-- `impl/ecs_render/raytrace/gpu_descriptor_heap_selftest.cpp` — host round-trip self-test.
-- `impl/ecs_render/raytrace/rt_swbvh.cpp` — per-mesh buffer registration at BVH-build.
+- `impl/ecs_render/raytrace/rt_swbvh.cpp` — per-mesh buffer registration, cross-frame handle caches, and gather sweeps.
+- `impl/ecs_render/shared/renderer_state.h` — cache ownership and the parallel HW/SW mesh-handle tables.
 - `impl/ecs_render/raytrace/rt_private.h` — `NwbRtInstanceMaterialGpu` heap-slot fields.
-- `impl/ecs_render/shared/renderer_state.h` — `RtShadowState` dynamic backing `Vector`s.
 
 ## Runtime Invariants
 
@@ -121,5 +127,7 @@ The shader-side heap accessors are in `impl/assets/graphics/bindless/`:
 - Migrated pipelines read geometry only through the pinned heap set; the classic bounded per-mesh descriptor arrays no longer exist.
 - Removed `MESH_*` slot macros are intentional gaps, not holes to be renumbered.
 - A registered mesh with `s_Max` slots is treated as unregistered; geometry fetches must never read an unregistered slot.
+- A live cache entry always owns a valid handle and a refcounted buffer pin. Failed allocation or descriptor writes are never inserted into either cache.
+- The retired Phase 1 round-trip harness is historical evidence, not a current runtime dependency or smoke-test contract.
 
 For how these paths are selected and ordered at runtime, see [Renderer Feature Paths](Renderer-Feature-Paths) and [Renderer Frame Flow](Renderer-Frame-Flow).
