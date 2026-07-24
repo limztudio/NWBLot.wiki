@@ -138,7 +138,7 @@ Feature queries include meshlets, ray query, ray tracing acceleration structures
 
 For loader details, see [Runtime Boot](Runtime-Boot). For project callbacks and world creation, see [Project API](Project-API).
 
-The device owns a live global bindless descriptor heap addressed by an opaque `GpuDescriptorHandle`, with descriptor indexing as the guaranteed floor and `VK_EXT_descriptor_heap` as an optional accelerator. It is the shared per-mesh geometry source for the ray tracing, shadow, caustic, and surfel-GI passes, advanced once per frame for deferred-free slot recycling. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
+The device owns a live global bindless descriptor heap addressed by an opaque `GpuDescriptorHandle`, with descriptor indexing as the guaranteed floor and `VK_EXT_descriptor_heap` as an optional accelerator. It is the shared per-mesh geometry source for the software/BVH ray tracing, shadow, caustic, and surfel-GI traversal paths, advanced once per frame for deferred-free slot recycling. Separate opt-in binding layouts may use optional `VK_EXT_descriptor_buffer`; that is not a `GpuDescriptorHeap` implementation and falls back to classic descriptor sets when unsupported or incompatible. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 
 ## Memory, Jobs, and Ownership
 

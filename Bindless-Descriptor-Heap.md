@@ -1,16 +1,16 @@
 # Bindless Descriptor Heap
 
-NWBLot routes resource access through a single **Device-owned global descriptor heap** addressed by an opaque 32-bit `GpuDescriptorHandle`. The heap is now *live* in the production frame loop and is the first production bindless consumer's backing store: the per-mesh geometry buffers shared by the ray tracing, shadow, caustic, and surfel-GI passes. This page covers the RHI primitive (Phase 1), the RT/GI/shadow/caustic migration that made it a real consumer (Phase 2), and the shader/host contract the migration froze.
+NWBLot routes resource access through a single **Device-owned global descriptor heap** addressed by an opaque 32-bit `GpuDescriptorHandle`. The heap is now *live* in the production frame loop and is the first production bindless consumer's backing store: the per-mesh geometry buffers shared by the software/BVH ray tracing, shadow, caustic, and surfel-GI passes. In parallel, selected conventional binding layouts can use the optional Vulkan descriptor-buffer path. It is a separate binding-set mechanism, not a replacement implementation of `GpuDescriptorHeap`.
 
-Design lives in the repository under `docs/design/bindless-phase1-rhi-heap.md` and `docs/design/bindless-phase2-per-mesh-buffers.md`; this page is the wiki-facing summary.
+Design lives in the repository under `docs/design/bindless-phase1-rhi-heap.md` and `docs/design/bindless-phase2-per-mesh-buffers.md`; this page is the wiki-facing summary of the live global heap, its per-mesh migration, and the current Phase 3 descriptor-buffer rollout.
 
 ## Goal
 
 Build **one Device-owned global descriptor heap** exposed through a single opaque 32-bit handle, `GpuDescriptorHandle`. Every "index a resource in a shader" path is intended to go through that handle. A caller — C++ or shader — that holds a `GpuDescriptorHandle` never knows or cares which Vulkan backend is live.
 
-## Two Vulkan Backends, One API
+## Global Heap Backends
 
-The heap has **two interchangeable Vulkan backends behind one identical API**:
+The global heap itself has **two interchangeable Vulkan backends behind one identical API**:
 
 - **Backend A — descriptor indexing** (`VK_EXT_descriptor_indexing`, core in Vulkan 1.2). This is the *primary, guaranteed* backend. It is assembled almost entirely from RHI code that already exists.
 - **Backend B — descriptor heap** (`VK_EXT_descriptor_heap`). This is an *optional accelerator* (D3D12-parity), selected only when the extension is present. The `DescriptorHeapManager` machinery exists but stays dormant when the extension is absent.
@@ -86,6 +86,38 @@ Two distinct concerns meet at `meshSlot`, and the migration comments name them b
 - **Caps retired via dynamic arrays, not a deleted constant.** There is no single `MAX_MESHES` constant to delete; the cap went away because the backing arrays became dynamic. No distinct mesh is ever dropped.
 - **Reused heap-layout pipelines must bind the heap per dispatch.** A dispatch that reuses a pipeline whose layout pins the heap (sets 8/9) must call the heap bind right after `setComputeState` and before `dispatch` — the heap being present in the layout is not enough, the descriptor tables must actually be bound. The soft transparent shadow trace (`m_swShadowTransparentSoftPipeline`, built in Phase 2 step 4a) initially dispatched without that bind, leaving set 8 unbound and triggering `VUID-vkCmdDispatch-None-08600` / device-lost on every transparent/caustic smoke. `bindDescriptorHeap` binds only sets 8/9 (it never disturbs the classic set 0), so bind per pass so set 8 is fresh immediately ahead of the dispatch, gated on a live heap so non-bindless builds skip it.
 
+## Phase 3 — Optional `VK_EXT_descriptor_buffer` Binding Path
+
+Backend C is a separate, optional binding-set path, not a third backend for the global `GpuDescriptorHeap`. When `VK_EXT_descriptor_buffer` and its device entry points are available, the Vulkan device queries descriptor-buffer properties and initializes a Device-owned `DescriptorBufferManager`. The manager owns HOST-mapped resource and sampler segments, sub-allocates aligned byte ranges, and writes descriptors with `vkGetDescriptorEXT` through `VkDescriptorGetInfoEXT`. That write route also supports acceleration-structure handles, enabling the first TLAS-carrying migration.
+
+### Selection, layout, and fallback
+
+`BindingLayoutDesc::setUseDescriptorBuffer(true)` is an opt-in. The backend creates a descriptor-buffer set layout, asks the driver for its total set size and each binding's byte offset, allocates one contiguous set block, and writes descriptors at those driver-defined offsets. Command recording binds the two global segments with `vkCmdBindDescriptorBuffersEXT` and selects each set block with `vkCmdSetDescriptorBufferOffsetsEXT`.
+
+A set is compatible only when all descriptor entries belong to one segment: resource-only or sampler-only. A mixed sampler/resource set, an unsupported resource type, or an unavailable manager makes that layout fall back to the classic descriptor-set path. A pipeline selects Backend C only when **every** one of its layouts is descriptor-buffer-compatible; Vulkan does not permit descriptor-buffer and classic descriptor sets to be mixed in one pipeline layout. Push constants remain in the normal pipeline layout and are valid alongside descriptor-buffer sets.
+
+This keeps `VK_EXT_descriptor_buffer` optional. Devices without it, devices where initialization fails, and non-compatible layouts continue through the portable classic binding-set path without a renderer capability gate.
+
+### Current partial rollout
+
+The rollout is deliberately partial, not a renderer-wide conversion. Current `main` opts in the following 15 pure-resource layouts:
+
+| Family | Opted-in layouts | Notes |
+|---|---|---|
+| Caustics | resolve; geometry downsample; accumulator decay | post/auxiliary compute layouts |
+| Surfel GI | spawn; age-free; hash-build; trace build-args; resolve; upsample | the heap-coupled software/hardware trace layouts remain outside this group |
+| Software BVH | bitonic sort; LBVH build | resource-only build leaves |
+| Soft shadows | geometry downsample; SVGF resolve; temporal reproject/merge | shared scalar/RGB resolve layouts where applicable |
+| Hardware RayQuery shadow | shared hard/soft opaque trace layout | first descriptor-buffer layout carrying a TLAS |
+
+The remaining heap-coupled traversal and photon-producing paths retain their existing global-heap/classic layout composition until they can be converted wholesale. In particular, the descriptor-buffer rollout does not move software traversal's per-mesh geometry out of the pinned global heap.
+
+### Verification scope
+
+`nwb_descriptor_buffer_tests` is a headless Vulkan GTest suite for this optional path. On a descriptor-buffer-capable device it currently has 23 cases covering manager segments, resource/sampler descriptor writes, free-list reuse, alignment, and the exact 15 migrated layout and binding-set shapes. It skips rather than fails when no usable `VK_EXT_descriptor_buffer` device is available.
+
+The suite validates descriptor bytes, layout compatibility, and binding-set creation. It does not submit a production draw or dispatch through the command-list binding path, so it is not render- or pixel-parity coverage.
+
 ## Shader / Host Binding Contract
 
 The numbers below are the contract between shader and host and must match exactly. They live in `impl/assets/graphics/bindless/binding_slots.h`:
@@ -111,14 +143,17 @@ The shader-side heap accessors are in `impl/assets/graphics/bindless/`:
 ## File Map
 
 - `core/graphics/rhi/gpu_descriptor_heap.h` — RHI heap interface and `GpuDescriptorHandle`.
+- `core/graphics/rhi/binding.h` — the `useDescriptorBuffer` binding-layout opt-in.
 - `core/graphics/vulkan/gpu_descriptor_heap.cpp` — Vulkan implementation (descriptor-indexing primary).
-- `core/graphics/vulkan/device.cpp` — production `initialize()` call.
+- `core/graphics/vulkan/device.cpp` — production global-heap initialization and optional descriptor-buffer manager setup.
+- `core/graphics/vulkan/resource_bindings.cpp` — descriptor-buffer layout compatibility, block allocation/writes, and command binding.
 - `core/graphics/module.cpp` — per-frame `advanceFrame()` driver.
 - `impl/assets/graphics/bindless/binding_slots.h` — the shader/host set/binding contract.
 - `impl/assets/graphics/bindless/*.slangi` — shader heap views and accessors.
 - `impl/ecs_render/raytrace/rt_swbvh.cpp` — per-mesh buffer registration, cross-frame handle caches, and gather sweeps.
 - `impl/ecs_render/shared/renderer_state.h` — cache ownership and the parallel HW/SW mesh-handle tables.
 - `impl/ecs_render/raytrace/rt_private.h` — `NwbRtInstanceMaterialGpu` heap-slot fields.
+- `tests/descriptor_buffer/descriptor_buffer_round_trip_tests.cpp` — optional Backend-C manager and layout-shape coverage.
 
 ## Runtime Invariants
 
@@ -129,5 +164,7 @@ The shader-side heap accessors are in `impl/assets/graphics/bindless/`:
 - A registered mesh with `s_Max` slots is treated as unregistered; geometry fetches must never read an unregistered slot.
 - A live cache entry always owns a valid handle and a refcounted buffer pin. Failed allocation or descriptor writes are never inserted into either cache.
 - The retired Phase 1 round-trip harness is historical evidence, not a current runtime dependency or smoke-test contract.
+- `VK_EXT_descriptor_buffer` is optional and independent of the global heap; a missing or incompatible descriptor-buffer layout stays on the classic binding-set path.
+- A descriptor-buffer pipeline is wholesale: every layout must be compatible, and a mixed sampler/resource set cannot join it. Push constants remain valid because they are carried by the pipeline layout.
 
 For how these paths are selected and ordered at runtime, see [Renderer Feature Paths](Renderer-Feature-Paths) and [Renderer Frame Flow](Renderer-Frame-Flow).

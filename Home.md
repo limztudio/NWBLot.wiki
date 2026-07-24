@@ -44,7 +44,7 @@ Start with the plain-language pages, then move into the implementation pages.
 - [Renderer](Renderer): renderer subsystem overview.
 - [Renderer Frame Flow](Renderer-Frame-Flow): detailed per-frame renderer sequence.
 - [Renderer Feature Paths](Renderer-Feature-Paths): mesh shader fallback, ray tracing, software BVH shadows, feature gates, and device policy.
-- [Bindless Descriptor Heap](Bindless-Descriptor-Heap): the global descriptor heap primitive, the RT/GI/shadow/caustic per-mesh migration, and the shader/host binding contract.
+- [Bindless Descriptor Heap](Bindless-Descriptor-Heap): the global descriptor heap primitive, the RT/GI/shadow/caustic per-mesh migration, and the optional descriptor-buffer binding rollout.
 - [CSG and Transparency](CSG-and-Transparency): receiver/cutter rendering, interval passes, cap rendering, and AVBOIT transparency.
 
 ### 6. Diagnostics

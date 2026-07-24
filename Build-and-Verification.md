@@ -106,6 +106,16 @@ Focused tests can be run with `-R`:
 __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R nwb_crash_tests --output-on-failure
 ```
 
+### Descriptor-buffer coverage
+
+The optional Backend-C Vulkan path has a focused headless suite. It skips rather than fails when the host has no usable `VK_EXT_descriptor_buffer` device. On a supported device, it covers descriptor-manager allocation/writes and the current migrated layout and binding-set shapes; it does not provide render or pixel-parity coverage.
+
+```sh
+__cmake/tool-venv/bin/cmake --preset linux-clang-x64 -DNWB_BUILD_TESTS=ON
+__cmake/tool-venv/bin/cmake --build --preset linux-clang-dbg --target nwb_descriptor_buffer_tests
+__cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R '^nwb_descriptor_buffer_tests$' --output-on-failure
+```
+
 ## Testbed Asset Build
 
 The Testbed build depends on cooked assets. When `nwb_resource_cooker` is available, the Testbed target automatically cooks assets from:
@@ -140,6 +150,7 @@ Important test areas:
 - `tests/mesh`: mesh processing and tangent/frame behavior.
 - `tests/metascript`: lexer/parser behavior.
 - `tests/assets_graphics`: graphics asset cooking and validation.
+- `tests/descriptor_buffer`: headless optional `VK_EXT_descriptor_buffer` manager and binding-layout coverage.
 - `tests/csg`: CSG component/render support.
 - `tests/ecs_graphics`: renderer-facing ECS behavior.
 - `tests/crash`: crash packaging and GPU crash report behavior.
@@ -158,6 +169,7 @@ Common CTest target names include:
 - `nwb_ecs_csg_tests`
 - `nwb_ecs_graphics_tests`
 - `nwb_assets_graphics_tests`
+- `nwb_descriptor_buffer_tests`
 - `nwb_crash_tests`
 - `nwb_telemetry_tests`
 - `nwb_logserver_crash_tests`

@@ -138,7 +138,11 @@ Shadow transmittance is the RGB light that survives a shadow ray hit. Transparen
 
 ## Bindless Descriptor Heap
 
-A single Device-owned global descriptor heap addressed by an opaque `GpuDescriptorHandle`. Descriptor indexing is the guaranteed Vulkan floor; `VK_EXT_descriptor_heap` is an optional accelerator behind the same API. It is the shared per-mesh geometry source for the ray tracing, shadow, caustic, and surfel-GI passes. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
+A single Device-owned global descriptor heap addressed by an opaque `GpuDescriptorHandle`. Descriptor indexing is the guaranteed Vulkan floor; `VK_EXT_descriptor_heap` is an optional accelerator behind the same API. It is the shared per-mesh geometry source for the software/BVH ray tracing, shadow, caustic, and surfel-GI traversal paths. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
+
+## Descriptor Buffer (Backend C)
+
+An optional `VK_EXT_descriptor_buffer` binding-layout path, distinct from `GpuDescriptorHeap`. Compatible resource-only or sampler-only layouts can store descriptor bytes in device-owned mapped segments; a pipeline uses it only when every layout is compatible. Unsupported or mixed layouts retain classic descriptor sets. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 
 ## Testbed
 
