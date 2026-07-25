@@ -138,11 +138,11 @@ Shadow transmittance is the RGB light that survives a shadow ray hit. Transparen
 
 ## Bindless Descriptor Heap
 
-A single Device-owned global descriptor heap addressed by an opaque `GpuDescriptorHandle`. Descriptor indexing is the guaranteed Vulkan floor; `VK_EXT_descriptor_heap` is an optional accelerator behind the same API. It is the shared per-mesh geometry source for the software/BVH ray tracing, shadow, caustic, and surfel-GI traversal paths. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
+A single Device-owned global descriptor heap addressed by an opaque `GpuDescriptorHandle`. Descriptor indexing is the guaranteed Vulkan floor; usable `VK_EXT_descriptor_buffer` devices select a descriptor-buffer implementation behind the same handle contract. The heap supplies traversal geometry plus raster mesh/frame data, renderer targets, scene/light inputs, and UI bindings. The former `VK_EXT_descriptor_heap` implementation was retired. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 
 ## Descriptor Buffer (Backend C)
 
-An optional `VK_EXT_descriptor_buffer` binding-layout path, distinct from `GpuDescriptorHeap`. Compatible resource-only or sampler-only layouts can store descriptor bytes in device-owned mapped segments; a pipeline uses it only when every layout is compatible. Unsupported or mixed layouts retain classic descriptor sets. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
+An optional `VK_EXT_descriptor_buffer` path used by compatible local layouts and, when available, by the global descriptor heap itself. Compatible resource-only or sampler-only layouts store descriptor bytes in device-owned mapped segments; a pipeline uses it only when every embedded layout is compatible. Unsupported or mixed layouts retain the descriptor-indexing/classic path. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 
 ## Testbed
 

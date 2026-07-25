@@ -2,9 +2,9 @@
 
 NWBLot renderer paths are selected from device features and material/shader capabilities. The same authored content should continue to render when optional hardware features are unavailable, as long as the engine has an implemented fallback path.
 
-The software/BVH ray tracing, shadow, caustic, and surfel-GI traversal paths share one per-mesh geometry source: the per-mesh buffers are registered in a single global descriptor heap and fetched through it rather than per-pass bounded arrays. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap) for the RHI primitive, the binding contract, and how the per-mesh arrays were migrated and their scene caps retired.
+The software/BVH ray tracing, shadow, caustic, and surfel-GI traversal paths share one per-mesh geometry source: the buffers are registered in the global descriptor heap and fetched through it rather than per-pass bounded arrays. The same contract now also carries raster mesh/frame data, shared scene/light buffers, deferred and AVBOIT inputs, CSG interval targets, and UI bindings. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap) for the ABI and migration details.
 
-Independently of that global heap, selected pure-resource compute layouts use the optional `VK_EXT_descriptor_buffer` path: BVH sort/build; caustic resolve, geometry downsample, and accumulator decay; surfel spawn, age-free, hash-build, trace-build-args, resolve, and upsample; soft-shadow geometry downsample, resolve, and temporal merge; and the hardware inline-RayQuery shadow trace. Unsupported devices retain classic descriptor sets. This is a partial conversion: software traversal still reads per-mesh geometry through the pinned global heap, while the inline-RayQuery layout is the notable TLAS-bearing descriptor-buffer case.
+Descriptor indexing is the guaranteed heap backend. On a usable `VK_EXT_descriptor_buffer` device, the heap itself and all compatible heap-coupled pipelines select descriptor-buffer layouts, including per-generation TLAS blocks for hardware paths. Compatible local layouts across AVBOIT, CSG, caustic, surfel, BVH, and shadow work use the same path. A device or layout without that support stays on the descriptor-indexing/classic path; the retired `VK_EXT_descriptor_heap` path is not a fallback.
 
 ## Mesh Shader Path
 
