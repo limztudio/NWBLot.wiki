@@ -52,7 +52,7 @@ Material pass work includes:
 - resolving renderer-visible components
 - loading material and shader assets
 - creating material pipelines
-- creating or reusing material and mesh binding resources
+- creating or reusing material and mesh heap-slot resources
 - gathering draw items
 - partitioning regular, CSG, and CSG receiver surface draws
 - building instance GPU data
@@ -96,7 +96,7 @@ Opaque and transparent CSG are both represented in frame state. The renderer can
 
 ## Transparency
 
-Transparent rendering uses AVBOIT-style passes. The renderer owns AVBOIT targets and binding layouts for:
+Transparent rendering uses AVBOIT-style passes. The renderer owns AVBOIT targets and heap-slot resource contexts for:
 
 - low-resolution raster/coverage
 - depth warp
@@ -192,7 +192,7 @@ In generated materials, the pixel shader is the stage that reads typed material 
 
 The current renderer path enforces material or shader interface-name matches with stable authored instance identifiers. Legacy binding `5` and string fallback material lookup behavior are not part of the current design.
 
-Binding layouts and binding sets are prepared before draw command recording. Draw code uses the prepared resources and asserts typed upload invariants instead of creating descriptor state inside the draw loop.
+Push-constant layouts and heap handles are prepared before draw command recording. Draw code uses the prepared heap-slot contexts and asserts typed upload invariants instead of creating descriptor state inside the draw loop.
 
 ## Renderer Inputs and Outputs
 

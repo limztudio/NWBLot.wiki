@@ -125,7 +125,7 @@ The graphics layer is an explicit API abstraction with a Vulkan backend selected
 - buffers, textures, heaps, and staging resources
 - shader modules and shader libraries
 - graphics, compute, meshlet, and ray tracing pipelines
-- binding layouts, binding sets, descriptor tables, and a live bindless descriptor heap
+- descriptor-buffer-compatible layouts, heap-backed resource tables, and a live global descriptor heap
 - command lists
 - barriers and resource state tracking
 - framebuffers and render passes
@@ -138,7 +138,7 @@ Feature queries include meshlets, ray query, ray tracing acceleration structures
 
 For loader details, see [Runtime Boot](Runtime-Boot). For project callbacks and world creation, see [Project API](Project-API).
 
-The device owns a live global bindless descriptor heap addressed by an opaque `GpuDescriptorHandle`. Descriptor indexing is the guaranteed floor; when `VK_EXT_descriptor_buffer` is usable, the heap itself selects its descriptor-buffer implementation, including generation-safe TLAS blocks. It now supplies traversal geometry as well as raster mesh/frame data, scene and light buffers, renderer targets, and UI bindings. Compatible local layouts can use the same optional descriptor-buffer manager, while unsupported devices or layouts retain the descriptor-indexing/classic path. The retired `VK_EXT_descriptor_heap` path is no longer part of the backend. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
+The device owns a live global descriptor heap addressed by an opaque `GpuDescriptorHandle`. `VK_EXT_descriptor_buffer` is required: its manager owns the mapped resource and sampler segments used by every renderer pipeline, including generation-safe TLAS blocks. Descriptor indexing remains the required shader feature floor for non-uniform heap indexing, but active code has no classic descriptor-set or alternate heap transport. Pipeline-local layouts carry push constants only; all resources are selected through heap slots. The heap supplies traversal geometry, raster mesh/frame data, scene and light buffers, renderer targets, and UI bindings. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 
 ## Memory, Jobs, and Ownership
 

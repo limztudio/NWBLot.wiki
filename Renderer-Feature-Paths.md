@@ -1,10 +1,10 @@
 # Renderer Feature Paths
 
-NWBLot renderer paths are selected from device features and material/shader capabilities. The same authored content should continue to render when optional hardware features are unavailable, as long as the engine has an implemented fallback path.
+NWBLot renderer paths are selected from device features and material/shader capabilities. Optional rendering features can select an implemented fallback path; descriptor transport is not optional.
 
 The software/BVH ray tracing, shadow, caustic, and surfel-GI traversal paths share one per-mesh geometry source: the buffers are registered in the global descriptor heap and fetched through it rather than per-pass bounded arrays. The same contract now also carries raster mesh/frame data, shared scene/light buffers, deferred and AVBOIT inputs, CSG interval targets, and UI bindings. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap) for the ABI and migration details.
 
-Descriptor indexing is the guaranteed heap backend. On a usable `VK_EXT_descriptor_buffer` device, the heap itself and all compatible heap-coupled pipelines select descriptor-buffer layouts, including per-generation TLAS blocks for hardware paths. Compatible local layouts across AVBOIT, CSG, caustic, surfel, BVH, and shadow work use the same path. A device or layout without that support stays on the descriptor-indexing/classic path; the retired `VK_EXT_descriptor_heap` path is not a fallback.
+`VK_EXT_descriptor_buffer` is required. The global heap and every pipeline layout use descriptor-buffer layouts, including per-generation TLAS blocks for hardware paths. Descriptor indexing remains required for non-uniform shader heap indexing, but there is no descriptor-indexing or classic descriptor-set transport to fall back to. AVBOIT, CSG, caustic, surfel, BVH, and shadow paths select their resources through the same heap contract.
 
 ## Mesh Shader Path
 
@@ -57,7 +57,7 @@ When acceleration structures and ray query support are active, the renderer can:
 - build per-mesh BLAS resources
 - build scene TLAS resources
 - build shared per-instance shadow material records for the software shadow, GI, and caustic paths
-- create the inline RayQuery shadow binding set
+- prepare the inline RayQuery shadow heap-slot context
 - create the inline RayQuery opaque shadow compute pipeline
 - create the inline RayQuery soft opaque half-resolution trace pipeline
 - trace opaque soft visibility into the shared soft-shadow resolve chain when those resources are ready
@@ -73,9 +73,9 @@ During TLAS construction, each non-transparent occluder is marked `FORCE_OPAQUE`
 
 Transparent occluders remain non-opaque. The hardware query drains those candidates without committing them, so traversal can still find an opaque blocker behind glass. Their coloured transmittance continues to come from the existing software shadow traversal, preserving the hybrid opaque-mask × transparent-RGB contract below.
 
-Hardware shadow binding slot `7` is intentionally unused. It formerly held the per-instance occluder-material table, but the fast path no longer reads it; the explicit slot map keeps the mesh-array gaps at their existing numbers. The shared instance-material buffer remains required by software shadows, GI, and caustics through their own binding sets.
+Hardware shadow slot `7` is intentionally unused. It formerly held the per-instance occluder-material table, but the fast path no longer reads it; the shared shader ABI keeps legacy slot values stable rather than renumbering them. The shared instance-material buffer remains required by software shadows, GI, and caustics through their own heap-slot contexts.
 
-The former per-mesh geometry descriptor arrays (index, attribute, position, and SW node buffers) were **removed** from the classic binding layouts and routed through the global [Bindless Descriptor Heap](Bindless-Descriptor-Heap). The shadow instance record (`NwbRtInstanceMaterialGpu`) now carries per-buffer heap slots, and every trace pass reads geometry through the pinned heap set via `NwbHeapRawBuffer` / `NwbHeapBvhNodes`. The removed `MESH_*` slot macros are left as gaps, not renumbered, so the surviving bindings keep their descriptor layout. This also retired the fixed 32-mesh (hardware) / 64-mesh (software) scene cap the inline-RayQuery compute descriptor budget had forced; the per-mesh backing arrays are now dynamic.
+The former per-mesh geometry descriptor arrays (index, attribute, position, and SW node buffers) were **removed** from local resource layouts and routed through the global [Bindless Descriptor Heap](Bindless-Descriptor-Heap). The shadow instance record (`NwbRtInstanceMaterialGpu`) carries per-buffer heap slots, while its former GPU `meshSlot` word is ABI-reserved; every trace pass reads geometry through `NwbHeapRawBuffer` / `NwbHeapBvhNodes`. The removed `MESH_*` values remain gaps in the shared shader ABI, never values to renumber. This also retired the fixed 32-mesh (hardware) / 64-mesh (software) scene cap the inline-RayQuery compute descriptor budget had forced; the per-mesh backing arrays are now dynamic.
 
 ### Manual A/B harness
 
@@ -112,7 +112,7 @@ Software path work includes:
 - per-mesh normal/UV attribute buffers for hit shading
 - per-instance shadow material records
 - software shadow compute pipelines
-- software shadow binding set
+- software shadow heap-slot context
 - soft-shadow geometry, resolve, and reproject resources when the shared soft path is available
 - GPU traversal into the same full-resolution shadow visibility target
 
@@ -190,7 +190,7 @@ The deferred lighting path samples the full-resolution resolved texture, not the
 
 On the software side, surfel GI reuses the same float software scene/per-mesh BVH data as the shadow and caustic paths. The hardware RayQuery twin reads TLAS plus hardware-resident per-mesh position/index buffers, but both producers write the same surfel records and use the same indirect trace argument buffer.
 
-The software surfel trace keeps BVH geometry bindings in slots `0` through `11`; surfel-specific constants, pool, cell-head, counter, G-buffer inputs, free list, and snapshot buffers start at binding `12`. That split is required because the shared GI software trace include declares the BVH slots itself. As with the shadow and caustic passes, the per-mesh geometry those BVH slots index is fetched from the global [Bindless Descriptor Heap](Bindless-Descriptor-Heap), not from a per-mesh array bound in this layout.
+Software and hardware surfel trace contexts are uniform heap entries that carry slots for BVH data, surfel state, G-buffer inputs, the free list, and snapshots. Shared GI trace includes resolve those slots through the global [Bindless Descriptor Heap](Bindless-Descriptor-Heap); there are no pass-local resource bindings or per-mesh descriptor arrays.
 
 ## Visibility And Caustic Target Rules
 

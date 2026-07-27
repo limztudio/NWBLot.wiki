@@ -108,7 +108,7 @@ __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R n
 
 ### Descriptor-buffer coverage
 
-The optional Backend-C Vulkan path has a focused headless suite. It skips rather than fails when the host has no usable `VK_EXT_descriptor_buffer` device. On a supported device, it covers descriptor-manager allocation/writes and the current migrated layout and binding-set shapes; it does not provide render or pixel-parity coverage.
+The required descriptor-buffer Vulkan path has a focused headless suite. It skips when the host has no usable descriptor-buffer Vulkan device; a device admitted by the renderer must enable `VK_EXT_descriptor_buffer`. The suite covers descriptor-manager allocation/writes plus the current heap and layout shapes, but it does not provide render or pixel-parity coverage.
 
 ```sh
 __cmake/tool-venv/bin/cmake --preset linux-clang-x64 -DNWB_BUILD_TESTS=ON
@@ -150,7 +150,7 @@ Important test areas:
 - `tests/mesh`: mesh processing and tangent/frame behavior.
 - `tests/metascript`: lexer/parser behavior.
 - `tests/assets_graphics`: graphics asset cooking and validation.
-- `tests/descriptor_buffer`: headless optional `VK_EXT_descriptor_buffer` manager and binding-layout coverage.
+- `tests/descriptor_buffer`: headless required `VK_EXT_descriptor_buffer` manager, heap, and layout coverage.
 - `tests/csg`: CSG component/render support.
 - `tests/ecs_graphics`: renderer-facing ECS behavior.
 - `tests/crash`: crash packaging and GPU crash report behavior.

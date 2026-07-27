@@ -61,11 +61,11 @@ Main steps:
 
 Shadow and caustic trace resources are prepared before the main render command list so BLAS/TLAS or software BVH work is ready for the render phase.
 
-Material preparation also creates or reuses material pipelines, binding layouts, binding sets, typed material storage, and mesh binding resources before draw recording starts. The render phase expects those resources to be prepared already, then uploads per-frame data and records draws against the prepared bindings.
+Material preparation also creates or reuses material pipelines, push-constant layouts, typed material storage, and mesh heap handles before draw recording starts. The render phase expects those resources to be prepared already, then uploads per-frame data and records draws against the prepared heap-slot contexts.
 
 ### Prepared binding lifetime
 
-AVBOIT preparation can grow the shared instance and typed-material buffers used by both transparency classes. That growth invalidates mesh binding sets that reference the old buffers. Therefore, a frame with transparent renderers prepares the opaque pass once, prepares AVBOIT, then refreshes the opaque pass resources before any `PreparedOnly` opaque draw gathering occurs. New preparation work that can grow either shared buffer must preserve this ordering or explicitly refresh every affected binding set before recording draws.
+AVBOIT preparation can grow the shared instance and typed-material buffers used by both transparency classes. A replacement buffer requires a fresh heap handle so an in-flight command list never observes a rewritten descriptor. Therefore, a frame with transparent renderers prepares the opaque pass once, prepares AVBOIT, then refreshes opaque heap-slot resources before any `PreparedOnly` opaque draw gathering occurs. New preparation work that can grow either shared buffer must preserve this ordering or refresh every affected heap-slot context before recording draws.
 
 ## Render Command List
 

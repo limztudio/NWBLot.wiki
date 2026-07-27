@@ -98,7 +98,7 @@ The point of ECS update is to make current scene state explicit before render wo
 
 ## Renderer Validation And Prepare
 
-Before per-frame preparation, render passes validate resources for the current framebuffer size and sample count. Validation creates or reuses command lists, targets, buffers, binding layouts, binding sets, and pipelines. Preparation then consumes the validated resources and builds frame-local state.
+Before per-frame preparation, render passes validate resources for the current framebuffer size and sample count. Validation creates or reuses command lists, targets, buffers, push-constant layouts, global-heap handles, and pipelines. Preparation then consumes the validated resources and builds frame-local state.
 
 Renderer preparation also gathers scene data:
 

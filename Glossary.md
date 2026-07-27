@@ -138,11 +138,11 @@ Shadow transmittance is the RGB light that survives a shadow ray hit. Transparen
 
 ## Bindless Descriptor Heap
 
-A single Device-owned global descriptor heap addressed by an opaque `GpuDescriptorHandle`. Descriptor indexing is the guaranteed Vulkan floor; usable `VK_EXT_descriptor_buffer` devices select a descriptor-buffer implementation behind the same handle contract. The heap supplies traversal geometry plus raster mesh/frame data, renderer targets, scene/light inputs, and UI bindings. The former `VK_EXT_descriptor_heap` implementation was retired. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
+A single Device-owned global descriptor heap addressed by an opaque `GpuDescriptorHandle`. It is the only active renderer resource transport and supplies traversal geometry, raster mesh/frame data, renderer targets, scene/light inputs, and UI bindings. `VK_EXT_descriptor_buffer` is required; descriptor indexing remains required only for shader heap indexing. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 
-## Descriptor Buffer (Backend C)
+## Descriptor Buffer
 
-An optional `VK_EXT_descriptor_buffer` path used by compatible local layouts and, when available, by the global descriptor heap itself. Compatible resource-only or sampler-only layouts store descriptor bytes in device-owned mapped segments; a pipeline uses it only when every embedded layout is compatible. Unsupported or mixed layouts retain the descriptor-indexing/classic path. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
+A required `VK_EXT_descriptor_buffer` transport. `DescriptorBufferManager` owns mapped resource and sampler segments; the global heap writes driver-sized descriptors into aligned blocks and command lists select those blocks by offset. Every pipeline layout is descriptor-buffer compatible, while pipeline-local layouts carry push constants only. There is no classic descriptor-set fallback. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 
 ## Testbed
 

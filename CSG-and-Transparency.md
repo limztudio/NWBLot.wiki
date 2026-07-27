@@ -52,7 +52,15 @@ Renderer prepare builds CSG frame state when CSG candidates exist in the world. 
 
 Receiver/cutter grouping is held separately in a `CsgFrameReceiverLookup` (a map from receiver group to cutter ranges), and the affected screen-space work region lives on the GPU-side `CsgFrameGpuData`, not on `CsgFrameState`.
 
+Preparation resolves each candidate cutter against the receiver's local/world bounds and its registered shape bounds. A finite cutter that does not intersect the receiver is skipped; an intersecting finite cutter clips the CSG work bounds, while an unbounded cutter uses the receiver bounds. This keeps peel, clear, and cap work limited to meaningful receiver/cutter overlap.
+
 If no CSG candidates exist, renderer work uses an empty CSG frame state and skips interval work.
+
+## CSG Heap Contract
+
+CSG passes use the global [Bindless Descriptor Heap](Bindless-Descriptor-Heap), not pass-local resource descriptors. One uniform `CsgClipContextSlots` heap entry selects the persistent receiver-range and cutter buffers, material/mesh inputs, deferred target-generation slots, and interval-sample state.
+
+Resource validation creates or recreates CSG targets and their heap handles before rendering begins. If a persistent CSG buffer grows, the renderer publishes a fresh heap handle and retires the old handle through the in-flight quarantine; draw and dispatch paths only consume validated slot contexts.
 
 ## Opaque CSG Flow
 
@@ -112,7 +120,7 @@ AVBOIT resources include:
 - extinction accumulation
 - integration/transmittance targets
 - transparent accumulation
-- target binding sets
+- target heap handles and slot records
 - final integration with deferred targets
 
 ## Transparent Frame Flow
