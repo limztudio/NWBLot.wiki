@@ -88,6 +88,8 @@ Deferred lighting always samples caustic irradiance. If no caustic producer writ
 
 Renderer pipeline caches must account for framebuffer/render-target compatibility, not just material or shader identity.
 
+Cross-command-list resource state may move only through a valid `CommandListResourceStateHandoff`. Its producer must execute before its consumer through ordered submission or explicit queue synchronization, and referenced resources must stay alive until the consumer opens. Export state only at producer close, after `keepInitialState` restore barriers; do not treat a handoff as a synchronization or resource-lifetime mechanism.
+
 Software shadow, caustic, and surfel-GI traversal share the float `NwbBvhNode` ABI. `NwbBvhNodeQ`, `NwbBvhRefBounds*`, and quantized/dequantized mirror bindings are retired for the current workload and should not be reintroduced as a performance path without new measurements.
 
 Software shadow traversal should keep front-to-back child ranking, near-child inline descent, far-child stack deferral, contiguous triangle-index `Load3` fetches, and root-only scene/mesh slab tests. Re-adding a loop-top slab re-test for every visited node is redundant with the parent child-ranking tests.

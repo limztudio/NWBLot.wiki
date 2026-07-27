@@ -16,7 +16,7 @@ Validation work includes:
 
 1. log ray tracing capability once
 2. ignore zero-size frames
-3. create or reuse the main render command list and shadow preparation command list
+3. create or reuse the G-buffer, post-G-buffer, and shadow preparation command lists
 4. create or reuse deferred frame targets
 5. create deferred composite pipeline for the current presentation framebuffer
 6. create AVBOIT pipelines
@@ -37,7 +37,7 @@ If any required resource cannot be created, validation fails and the frame shoul
 - AVBOIT state
 - ray tracing state
 
-It also clears the validated render command list, shadow preparation command list, prepared CSG frame state, and shadow visibility readiness flag.
+It also clears the validated G-buffer, post-G-buffer, and shadow preparation command lists; both resource-state handoffs; prepared CSG frame state; and shadow visibility readiness flag.
 
 ## Prepare Resources
 
@@ -54,12 +54,12 @@ Main steps:
 7. prepare opaque material pass resources
 8. prepare AVBOIT resources if transparent renderers exist
 9. refresh opaque material pass resources after transparent preparation when transparent renderers exist
-10. verify the render command list was validated
+10. verify the G-buffer and post-G-buffer command lists were validated
 11. verify the shadow preparation command list was validated
 12. prepare shadow visibility and caustic resources
-13. execute the shadow preparation command list
+13. close the shadow preparation list into a resource-state handoff and execute it
 
-Shadow and caustic trace resources are prepared before the main render command list so BLAS/TLAS or software BVH work is ready for the render phase.
+Shadow and caustic trace resources are prepared before the G-buffer list so BLAS/TLAS or software BVH work is ready for the render phase. The preparation list exports its final tracked states only after close-time `keepInitialState` restores have been recorded. Its successful Graphics submission precedes `render`, and the G-buffer list imports that handoff rather than treating preparation outputs as `Unknown`/`UNDEFINED`.
 
 Material preparation also creates or reuses material pipelines, push-constant layouts, typed material storage, and mesh heap handles before draw recording starts. The render phase expects those resources to be prepared already, then uploads per-frame data and records draws against the prepared heap-slot contexts.
 
@@ -67,15 +67,40 @@ Material preparation also creates or reuses material pipelines, push-constant la
 
 AVBOIT preparation can grow the shared instance and typed-material buffers used by both transparency classes. A replacement buffer requires a fresh heap handle so an in-flight command list never observes a rewritten descriptor. Therefore, a frame with transparent renderers prepares the opaque pass once, prepares AVBOIT, then refreshes opaque heap-slot resources before any `PreparedOnly` opaque draw gathering occurs. New preparation work that can grow either shared buffer must preserve this ordering or refresh every affected heap-slot context before recording draws.
 
-## Render Command List
+## Ordered Render Command Lists
 
-`render(framebuffer)` consumes prepared state and records scene work into the validated render command list.
+`render(framebuffer)` consumes prepared state through an ordered primary-command-list chain:
+
+1. the already-submitted shadow preparation list exports its final state to the G-buffer list
+2. the G-buffer list records opaque material and CSG work, then exports its final state to the post-G-buffer list
+3. the post-G-buffer list records shadows, caustics, surfel GI, lighting, AVBOIT, and composite work
+
+The G-buffer and post-G-buffer lists are submitted together on Graphics in that order. A `CommandListResourceStateHandoff` is a state-tracker seed, not synchronization: the producer must execute before the consumer, either by ordered queue submission or explicit queue synchronization, and every referenced texture or buffer must remain alive until the consumer has opened. It carries transient texture (per mip/slice) and buffer states plus permanent resource state. UAV-barrier policy remains local to each list.
+
+Closing a producer list captures the actual final state, including `keepInitialState` restore barriers. Opening a consumer with a valid handoff imports that snapshot before recording barriers. An invalid handoff is a recording error; renderer preparation abandons the frame if shadow preparation cannot produce and submit its handoff.
+
+The API stays optional for single-list work:
+
+```cpp
+CommandListResourceStateHandoff handoff(graphicsArena);
+producer.open();
+// Record producer work.
+producer.close(&handoff);
+if (!handoff.valid())
+    return false;
+
+consumer.open(&handoff);
+// Record consumer work.
+consumer.close();
+```
+
+`open()` and `close()` without a handoff retain their single-command-list behavior. `reset()` invalidates and clears a reusable handoff.
 
 The high-level command flow is:
 
 1. reject null framebuffer or invalid deferred targets
 2. reject missing prepared CSG frame state
-3. open the validated render command list
+3. open the G-buffer list from the successful shadow-preparation handoff
 4. start frame GPU timing scope
 5. update mesh view buffer
 6. update scene shading buffer
@@ -92,16 +117,18 @@ The high-level command flow is:
 17. render CSG draw items
 18. render CSG interval caps
 19. end the current render pass
-20. render or clear shadow visibility
-21. clear caustic irradiance and, when temporal caustics are disabled, clear the caustic accumulator
-22. render hardware or software caustic photons, optionally decay the temporal accumulator, downsample caustic geometry, and resolve/upsample when caustic work exists
-23. render surfel GI age-free, hash-build, spawn, trace-buildargs, selected trace backend, half-resolution resolve, and upsample work when enabled
-24. render deferred lighting
-25. clear AVBOIT targets when needed
-26. render AVBOIT passes when transparent renderers exist
-27. transition composite bindings
-28. render deferred composite into the presentation framebuffer
-29. close and execute the command list
+20. close the G-buffer list into a resource-state handoff
+21. open the post-G-buffer list from that handoff
+22. render or clear shadow visibility
+23. clear caustic irradiance and, when temporal caustics are disabled, clear the caustic accumulator
+24. render hardware or software caustic photons, optionally decay the temporal accumulator, downsample caustic geometry, and resolve/upsample when caustic work exists
+25. render surfel GI age-free, hash-build, spawn, trace-buildargs, selected trace backend, half-resolution resolve, and upsample work when enabled
+26. render deferred lighting
+27. clear AVBOIT targets when needed
+28. render AVBOIT passes when transparent renderers exist
+29. transition composite bindings
+30. render deferred composite into the presentation framebuffer
+31. close and execute the ordered G-buffer and post-G-buffer lists
 
 That command flow fits together like this:
 
@@ -110,7 +137,7 @@ flowchart TD
     Validate["validateResources"]
     Prepare["prepareResources"]
     ShadowPrep["Prepare shadow visibility resources"]
-    Render["render"]
+    Gbuffer["G-buffer list<br/>imports shadow-preparation state"]
     Scene["Upload scene and mesh buffers"]
     Gather["Gather material draw items"]
     Csg{"CSG frame work?"}
@@ -123,12 +150,14 @@ flowchart TD
     Transparent{"Transparent renderers?"}
     Avboit["AVBOIT passes"]
     Composite["Composite to presentation framebuffer"]
-    Execute["Execute command list"]
+    Handoff["Close G-buffer<br/>export final state"]
+    PostGbuffer["Post-G-buffer list<br/>imports G-buffer state"]
+    Execute["Execute ordered G-buffer<br/>and post-G-buffer lists"]
 
-    Validate --> Prepare --> ShadowPrep --> Render --> Scene --> Gather --> Csg
+    Validate --> Prepare --> ShadowPrep --> Gbuffer --> Scene --> Gather --> Csg
     Csg -->|no| Opaque
     Csg -->|yes| CsgWork --> Opaque
-    Opaque --> Shadows --> Caustics --> SurfelGi --> Lighting --> Transparent
+    Opaque --> Handoff --> PostGbuffer --> Shadows --> Caustics --> SurfelGi --> Lighting --> Transparent
     Transparent -->|yes| Avboit --> Composite
     Transparent -->|no| Composite
     Composite --> Execute
@@ -213,4 +242,6 @@ Once the frame's GPU work is recorded and submitted, the graphics module advance
 
 ## GPU Timing and Telemetry
 
-Renderer command recording includes GPU timing scopes such as frame, opaque regular, opaque CSG receiver surface, opaque CSG, shadow visibility, caustic photons, caustic resolve, surfel spawn, surfel age-free, surfel hash-build, surfel trace, surfel resolve, surfel upsample, deferred lighting, and AVBOIT passes. `RendererSystem` reserves query storage for the common scope set during resource validation so first-use timing does not depend on render-pass allocation. Shadow visibility timing covers the selected hardware/software shadow work, including the hybrid transparent software multiply pass when it runs. `RendererSystem` also implements `IFrameGraphContributor`, so frame graph capture can include renderer pass information when telemetry capture is enabled.
+Renderer command recording includes GPU timing scopes such as frame, opaque regular, opaque CSG receiver surface, opaque CSG, shadow visibility, caustic photons, caustic resolve, surfel spawn, surfel age-free, surfel hash-build, surfel trace, surfel resolve, surfel upsample, deferred lighting, and AVBOIT passes. `RendererSystem` reserves query storage for the common scope set during resource validation so first-use timing does not depend on render-pass allocation. Shadow visibility timing covers the selected hardware/software shadow work, including the hybrid transparent software multiply pass when it runs.
+
+The frame scope starts on the G-buffer list and ends on the ordered post-G-buffer list, so its timestamps retain the complete frame interval. Its debug marker is closed before the G-buffer list closes because a Vulkan debug marker cannot cross command buffers. If the G-buffer producer cannot be finalized, the in-progress timing scope is discarded rather than emitting an unmatched end timestamp. `RendererSystem` also implements `IFrameGraphContributor`, so frame graph capture can include renderer pass information when telemetry capture is enabled.

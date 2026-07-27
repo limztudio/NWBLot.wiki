@@ -114,7 +114,7 @@ This phase bridges ECS state and GPU execution.
 
 ## Graphics Submit And Present
 
-After preparation, the renderer records command lists for the active rendering path.
+After preparation, the renderer records ordered command lists for the active rendering path. Shadow preparation exports its final tracked state to the G-buffer list, and the G-buffer list exports its final tracked state to the post-G-buffer list before shadows, lighting, and composite work are recorded. The ordered submissions make automatic barriers start from the actual producer state rather than `Unknown`/`UNDEFINED`.
 
 The graphics backend handles Vulkan objects such as command buffers, barriers, pipelines, buffers, textures, acceleration structures, shader tables, swapchain images, and GPU timing queries.
 

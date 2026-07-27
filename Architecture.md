@@ -126,7 +126,7 @@ The graphics layer is an explicit API abstraction with a Vulkan backend selected
 - shader modules and shader libraries
 - graphics, compute, meshlet, and ray tracing pipelines
 - descriptor-buffer-compatible layouts, heap-backed resource tables, and a live global descriptor heap
-- command lists
+- command lists and ordered resource-state handoffs
 - barriers and resource state tracking
 - framebuffers and render passes
 - acceleration structures and shader binding tables
@@ -139,6 +139,8 @@ Feature queries include meshlets, ray query, ray tracing acceleration structures
 For loader details, see [Runtime Boot](Runtime-Boot). For project callbacks and world creation, see [Project API](Project-API).
 
 The device owns a live global descriptor heap addressed by an opaque `GpuDescriptorHandle`. `VK_EXT_descriptor_buffer` is required: its manager owns the mapped resource and sampler segments used by every renderer pipeline, including generation-safe TLAS blocks. Descriptor indexing remains the required shader feature floor for non-uniform heap indexing, but active code has no classic descriptor-set or alternate heap transport. Pipeline-local layouts carry push constants only; all resources are selected through heap slots. The heap supplies traversal geometry, raster mesh/frame data, scene and light buffers, renderer targets, and UI bindings. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
+
+When work moves between ordered primary command lists, `CommandListResourceStateHandoff` carries the producer's final tracked resource state into the consumer before its first barrier. The scheduler, rather than the handoff itself, is responsible for preserving producer-before-consumer execution order; the caller retains resource lifetime. The current renderer uses that contract between shadow preparation, G-buffer, and post-G-buffer work; see [Renderer Frame Flow](Renderer-Frame-Flow).
 
 ## Memory, Jobs, and Ownership
 

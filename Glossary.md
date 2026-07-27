@@ -144,6 +144,10 @@ A single Device-owned global descriptor heap addressed by an opaque `GpuDescript
 
 A required `VK_EXT_descriptor_buffer` transport. `DescriptorBufferManager` owns mapped resource and sampler segments; the global heap writes driver-sized descriptors into aligned blocks and command lists select those blocks by offset. Every pipeline layout is descriptor-buffer compatible, while pipeline-local layouts carry push constants only. There is no classic descriptor-set fallback. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 
+## Command-List Resource-State Handoff
+
+`CommandListResourceStateHandoff` carries the final tracked texture and buffer states from one primary command list to a later one. It lets the later list record barriers from the producer's real final state, including close-time `keepInitialState` restores. It does not synchronize queues or keep resources alive: the scheduler must guarantee producer-before-consumer execution, and the caller keeps referenced resources alive until the consumer opens.
+
 ## Testbed
 
 Testbed is the current executable project in the repository. It is the practical place to see the engine boot, create a world, load cooked assets, render a scene, and expose runtime controls.

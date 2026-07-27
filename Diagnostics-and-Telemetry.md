@@ -92,6 +92,8 @@ Perf capture can be enabled independently from telemetry upload. `ProjectRuntime
 
 Renderer command recording publishes per-pass GPU scopes such as shadow visibility, caustic photons, caustic resolve, surfel GI spawn/age-free/hash-build/trace/resolve/upsample, deferred lighting, material draws, CSG work, and AVBOIT passes. GPU timing is asynchronous: the visible timing window reflects previously collected query results rather than the work submitted later in the same project update.
 
+The renderer frame scope currently spans ordered G-buffer and post-G-buffer primary command lists. It closes the producer-list debug marker before that list is closed, then emits the ending timestamp in the consumer list; ordered Graphics submission preserves one complete frame interval without leaving a debug marker open across command buffers. A failed producer discards its unfinished timing scope.
+
 `RendererSystem` prewarms query reservations for its common GPU timing scopes during resource validation. Failure to prepare a reservation is non-fatal and is reported as a warning, but that scope may skip samples until query storage is available.
 
 Smoke projects use `GpuPassTimingProbe` to fold per-pass GPU timing over short intervals and log average/min/max milliseconds per scope. When `NWB_GPU_TIMING_FILE` is set, the probe reads it through the shared smoke environment helper and appends the same interval report to that file so GUI smoke runs can be profiled by an automated harness without scraping the log-server window. Transparent multi, skinned caustic, GI, and stress smoke projects opt into this path so caustic photon, caustic resolve, surfel GI, shadow, and skinning costs are visible in runtime logs or the optional timing file.

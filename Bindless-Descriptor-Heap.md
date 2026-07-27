@@ -70,9 +70,9 @@ When a backing resource is replaced for growth or target recreation, the rendere
 
 ### Verification scope
 
-`nwb_descriptor_buffer_tests` is a headless Vulkan GTest suite. On a usable descriptor-buffer device, it covers manager segments, descriptor bytes, resource/sampler writes, free-list reuse, alignment, migrated layout shapes, the global heap's persistent blocks, immutable TLAS blocks, ImGui bindings, and the heap-wide compatibility gate. It skips when the host cannot provide such a device; it does not validate an alternative descriptor path.
+`nwb_descriptor_buffer_tests` is a headless Vulkan GTest suite. On a usable descriptor-buffer device, it covers manager segments, descriptor bytes, resource/sampler writes, free-list reuse, alignment, migrated layout shapes, the global heap's persistent blocks, immutable TLAS blocks, ImGui bindings, the heap-wide compatibility gate, and final-state handoff from an ordered producer primary command list to its consumer. It skips when the host cannot provide such a device; it does not validate an alternative descriptor path.
 
-The suite validates descriptor and layout contracts, not render or pixel parity. Production smoke paths remain the end-to-end confirmation that command recording and shader execution agree with those contracts; a production-style bind/dispatch/readback regression remains the integration-validation follow-up.
+The suite validates descriptor, layout, and command-list state-handoff contracts, not render or pixel parity. Production smoke paths remain the end-to-end confirmation that command recording and shader execution agree with those contracts; a production-style bind/dispatch/readback regression remains the integration-validation follow-up.
 
 ## Shader / Host Binding Contract
 
