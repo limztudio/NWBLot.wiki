@@ -126,7 +126,7 @@ The graphics layer is an explicit API abstraction with a Vulkan backend selected
 - shader modules and shader libraries
 - graphics, compute, meshlet, and ray tracing pipelines
 - descriptor-buffer-compatible layouts, heap-backed resource tables, and a live global descriptor heap
-- command lists and ordered resource-state handoffs
+- logical Graphics/AsyncCompute lanes, accepted submission dependencies, command lists, and owner-aware resource-state handoffs
 - barriers and resource state tracking
 - framebuffers and render passes
 - acceleration structures and shader binding tables
@@ -138,9 +138,9 @@ Feature queries include meshlets, ray query, ray tracing acceleration structures
 
 For loader details, see [Runtime Boot](Runtime-Boot). For project callbacks and world creation, see [Project API](Project-API).
 
-The device owns a live global descriptor heap addressed by an opaque `GpuDescriptorHandle`. `VK_EXT_descriptor_buffer` is required: its manager owns the mapped resource and sampler segments used by every renderer pipeline, including generation-safe TLAS blocks. Descriptor indexing remains the required shader feature floor for non-uniform heap indexing, but active code has no classic descriptor-set or alternate heap transport. Pipeline-local layouts carry push constants only; all resources are selected through heap slots. The heap supplies traversal geometry, raster mesh/frame data, scene and light buffers, renderer targets, and UI bindings. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
+The device owns a live global descriptor heap addressed by an opaque `GpuDescriptorHandle`. `VK_EXT_descriptor_buffer` is required: its manager owns the mapped resource and sampler segments used by every renderer pipeline, including generation-safe TLAS blocks. Descriptor indexing remains the required shader feature floor for non-uniform heap indexing, but active code has no classic descriptor-set or alternate heap transport. Pipeline-local layouts carry push constants only; all resources are selected through heap slots. The heap supplies traversal geometry, raster mesh/frame data, scene and light buffers, renderer targets, and UI bindings. Its descriptor segments declare Graphics/AsyncCompute sharing and become Vulkan-concurrent only when those effective lanes use distinct queue families. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 
-When work moves between ordered primary command lists, `CommandListResourceStateHandoff` carries the producer's final tracked resource state into the consumer before its first barrier. The scheduler, rather than the handoff itself, is responsible for preserving producer-before-consumer execution order; the caller retains resource lifetime. The current renderer uses that contract between shadow preparation, G-buffer, and post-G-buffer work; see [Renderer Frame Flow](Renderer-Frame-Flow).
+When work moves between primary command lists, `CommandListResourceStateHandoff` carries final state together with queue-sharing and exclusive-owner metadata into the consumer before its first barrier. The scheduler, rather than the handoff itself, establishes execution with accepted submission tokens: same-queue dependencies collapse to queue order, while distinct lanes wait on the producer timeline. Concurrent resources never transfer ownership; exclusive cross-family resources use paired release/acquire barriers. The renderer uses fan-in snapshots for setup and post-G-buffer sibling packets, and its experimental async-shadow route returns the exclusive visibility image Compute → Graphics → Compute. The caller still retains resource lifetime; see [Renderer Frame Flow](Renderer-Frame-Flow).
 
 ## Memory, Jobs, and Ownership
 

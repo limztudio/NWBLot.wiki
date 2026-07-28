@@ -30,9 +30,9 @@ State groups owned by `RendererSystem` include:
 - AVBOIT state
 - ray tracing state, including scene BVH, hardware shadow, software shadow, caustic, and surfel GI concerns
 - prepared CSG frame state
-- validated G-buffer and post-G-buffer command lists
-- validated shadow preparation command list
-- shadow-preparation and G-buffer resource-state handoffs
+- validated frame command lists for setup, G-buffer, normalization, shadow visibility, caustics, surfel GI, AVBOIT, deferred lighting, and composite
+- validated shadow-preparation and async-shadow ownership-recovery command lists
+- shadow-preparation, setup, G-buffer, post-G-buffer fan-in, async-shadow, and ownership-recovery resource-state handoffs
 - prepared shadow visibility state
 
 `RendererSystem` declares read access to active camera, transforms, cameras, renderer components, material instances, CSG receivers, and CSG cutters.
@@ -145,6 +145,12 @@ The adaptive software economizer is transparent-only in the current renderer. It
 The deferred lighting pass samples the same visibility image either way. When no shadow backend writes it for a frame, the image is cleared to an all-lit white state so lighting does not read stale data.
 
 In debug builds, the ray tracing subsystem can run BVH self-tests: a sort self-test, a build self-test (which also validates refit as a second phase), and a scene BVH self-test.
+
+### Experimental async shadow scheduling
+
+Shadow algorithm selection is unchanged, but shadow visibility can be scheduled on the experimental logical AsyncCompute lane when it was requested before device creation and Vulkan exposes a dedicated compute-only family. Without that family, AsyncCompute resolves to Graphics; the renderer keeps one ordered Graphics submission and does not create an alias queue.
+
+With a dedicated lane, only shadow visibility moves: Graphics submits setup/G-buffer normalization, Compute shadows wait for that prefix, and Graphics caustics, surfel GI, and AVBOIT can run concurrently before a Graphics-final lighting/composite packet waits for both. The exclusive visibility image is released Compute → Graphics for lighting and returned Graphics → Compute for next-frame reuse; caustics, GI, AVBOIT, lighting, and composite remain Graphics work. See [Renderer Frame Flow](Renderer-Frame-Flow) for the packet and recovery contracts. The path remains opt-in while dedicated-family target-driver validation, pixel parity, and performance evidence are collected.
 
 ## Refractive Caustics
 

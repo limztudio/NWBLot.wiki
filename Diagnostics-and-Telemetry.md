@@ -92,7 +92,9 @@ Perf capture can be enabled independently from telemetry upload. `ProjectRuntime
 
 Renderer command recording publishes per-pass GPU scopes such as shadow visibility, caustic photons, caustic resolve, surfel GI spawn/age-free/hash-build/trace/resolve/upsample, deferred lighting, material draws, CSG work, and AVBOIT passes. GPU timing is asynchronous: the visible timing window reflects previously collected query results rather than the work submitted later in the same project update.
 
-The renderer frame scope currently spans ordered G-buffer and post-G-buffer primary command lists. It closes the producer-list debug marker before that list is closed, then emits the ending timestamp in the consumer list; ordered Graphics submission preserves one complete frame interval without leaving a debug marker open across command buffers. A failed producer discards its unfinished timing scope.
+The normal Graphics path owns one submission ticket for the ordered frame command lists. The experimental dedicated AsyncCompute path instead owns one ticket per accepted prefix, shadow, effects, and final packet. Its `render.frame` transaction begins in the Graphics prefix and publishes only after the Graphics-final packet is accepted, so it is a critical-path measurement rather than a sum of concurrent queue durations. The dedicated path also reports `render.async_prefix`, `render.async_shadow`, `render.async_effects`, and `render.async_final`. Where both queue timestamp domains are supported, `render.async_shadow_effects_overlap` is the measured timestamp intersection, not a schedule estimate.
+
+If a later async packet is rejected after a frame begin was accepted, a recovery endpoint retires the begun timestamp without publishing a partial `render.frame` sample. This makes timing match the accepted-submission boundary and prevents query leakage.
 
 `RendererSystem` prewarms query reservations for its common GPU timing scopes during resource validation. Failure to prepare a reservation is non-fatal and is reported as a warning, but that scope may skip samples until query storage is available.
 
@@ -105,6 +107,8 @@ For small shader-side A/B changes, compare the target scope against unrelated co
 ### Manual GPU A/B Captures
 
 Reproducible renderer experiments live under `tests/ab/`, separate from the CTest suite. Keep the capture harness, timing text, and conclusion in the tree, but generate screenshots and image diffs on demand rather than committing them. Capture both arms from the same source revision, use a namesym-enabled log server when readable optimized timing scopes are needed, and compare the changed scope with unrelated controls. A fold-decimated zero sample is not a performance result; report it separately instead of treating a sparse whole-frame number as confirmation.
+
+The async-shadow M4 harness pairs `nwb_async_shadow_m4_sync_benchmark` with `nwb_async_shadow_m4_async_benchmark` on a fixed-yaw stress scene. It refuses a Graphics fallback, requires a dedicated compute-only family, checks packet scopes and measured overlap, compares the `render.frame` median critical path, captures pixel parity, and rejects Vulkan/ownership diagnostics. It writes JSON and Markdown evidence; exit code 77 means the target lacks a dedicated compute family and is an environmental skip. See [Build and Verification](Build-and-Verification) for invocation and current rollout status.
 
 ## Frame Graph
 

@@ -19,7 +19,7 @@ Device selection requires `VK_EXT_descriptor_buffer`, its feature and command en
 - `shaderSampledImageArrayNonUniformIndexing`
 - `shaderStorageBufferArrayNonUniformIndexing`
 
-`DescriptorBufferManager` owns coherent, persistently mapped resource and sampler segments. It obtains driver-sized descriptor bytes through `vkGetDescriptorEXT`, suballocates aligned blocks, and command recording binds those segments and their selected offsets with `vkCmdBindDescriptorBuffersEXT` and `vkCmdSetDescriptorBufferOffsetsEXT`.
+`DescriptorBufferManager` owns coherent, persistently mapped resource and sampler segments. It obtains driver-sized descriptor bytes through `vkGetDescriptorEXT`, suballocates aligned blocks, and command recording binds those segments and their selected offsets with `vkCmdBindDescriptorBuffersEXT` and `vkCmdSetDescriptorBufferOffsetsEXT`. The segments carry Graphics/AsyncCompute sharing intent and become Vulkan-concurrent only when those effective lanes use distinct queue families; otherwise they retain the normal exclusive contract.
 
 There is no descriptor-indexing implementation, classic descriptor-set path, `VK_EXT_descriptor_heap` backend, descriptor pool, update-after-bind path, or variable-count descriptor fallback in active renderer code. `robustBufferAccess` is deliberately not enabled, so descriptor sizes reported by the driver are authoritative.
 
@@ -48,7 +48,7 @@ The shader reads raw and structured views from the same `STORAGE_BUFFER` descrip
 
 ### Heap implementation and TLAS binding
 
-The heap always creates descriptor-buffer layouts and carves one persistent resource block plus one persistent sampler block from the device-owned manager. Heap writes use `vkGetDescriptorEXT`; command recording binds the two segments and selects their blocks after the pipeline state is set and before dispatch or draw.
+The heap always creates descriptor-buffer layouts and carves one persistent resource block plus one persistent sampler block from the device-owned manager. Heap writes use `vkGetDescriptorEXT`; command recording binds the two segments and selects their blocks after the pipeline state is set and before dispatch or draw. The backing segments are available to the dedicated async-shadow lane through the same queue-sharing contract as other common renderer inputs.
 
 The heap remains at high fixed sets: resource descriptors at set **8** and samplers at set **9**. A fixed, one-descriptor acceleration-structure layout lives at set **10**. Each TLAS generation receives an immutable descriptor-buffer block, so replacing a TLAS never overwrites a descriptor still visible to in-flight command buffers.
 
@@ -70,7 +70,7 @@ When a backing resource is replaced for growth or target recreation, the rendere
 
 ### Verification scope
 
-`nwb_descriptor_buffer_tests` is a headless Vulkan GTest suite. On a usable descriptor-buffer device, it covers manager segments, descriptor bytes, resource/sampler writes, free-list reuse, alignment, migrated layout shapes, the global heap's persistent blocks, immutable TLAS blocks, ImGui bindings, the heap-wide compatibility gate, and final-state handoff from an ordered producer primary command list to its consumer. It skips when the host cannot provide such a device; it does not validate an alternative descriptor path.
+`nwb_descriptor_buffer_tests` is a headless Vulkan GTest suite. On a usable descriptor-buffer device, it covers manager segments, descriptor bytes, resource/sampler writes, free-list reuse, alignment, migrated layout shapes, the global heap's persistent blocks, immutable TLAS blocks, ImGui bindings, the heap-wide compatibility gate, ordinary final-state handoff, AsyncCompute fallback, and a dedicated-family Compute → Graphics → Compute ownership round trip with concurrent shared input. The dedicated-family cases skip when that family is unavailable; the suite does not validate an alternative descriptor path.
 
 The suite validates descriptor, layout, and command-list state-handoff contracts, not render or pixel parity. Production smoke paths remain the end-to-end confirmation that command recording and shader execution agree with those contracts; a production-style bind/dispatch/readback regression remains the integration-validation follow-up.
 

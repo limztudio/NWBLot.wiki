@@ -108,12 +108,41 @@ __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R n
 
 ### Descriptor-buffer coverage
 
-The required descriptor-buffer Vulkan path has a focused headless suite. It skips when the host has no usable descriptor-buffer Vulkan device; a device admitted by the renderer must enable `VK_EXT_descriptor_buffer`. The suite covers descriptor-manager allocation/writes, current heap and layout shapes, and final-state handoff across ordered primary command lists. The handoff case verifies that a consumer observes the producer's actual `CopyDest` state while a `keepInitialState` resource is restored to `Common`; it does not provide render or pixel-parity coverage.
+The required descriptor-buffer Vulkan path has a focused headless suite. It skips when the host has no usable descriptor-buffer Vulkan device; a device admitted by the renderer must enable `VK_EXT_descriptor_buffer`. The suite covers descriptor-manager allocation/writes, current heap and layout shapes, ordinary final-state handoff, logical AsyncCompute fallback, and a dedicated-family Compute → Graphics → Compute probe. The dedicated probe exercises an exclusive output, concurrent input, accepted timeline waits, frame-slot reuse, and failure-injection recovery; it skips cleanly when no compute-only family is available. It does not provide render or pixel-parity coverage.
 
 ```sh
 __cmake/tool-venv/bin/cmake --preset linux-clang-x64 -DNWB_BUILD_TESTS=ON
 __cmake/tool-venv/bin/cmake --build --preset linux-clang-dbg --target nwb_descriptor_buffer_tests
 __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R '^nwb_descriptor_buffer_tests$' --output-on-failure
+```
+
+### Async-shadow M4 target-hardware validation
+
+The M4 A/B harness is an explicit target-hardware validation step, not a normal headless test. It needs a Vulkan adapter with a dedicated compute-only family and a visible X11/Xwayland session. Build the paired fixed-yaw stress binaries:
+
+```sh
+__cmake/tool-venv/bin/cmake --preset linux-clang-x64 -DNWB_BUILD_TESTS=ON
+__cmake/tool-venv/bin/cmake --build --preset linux-clang-dbg --target \
+  nwb_async_shadow_m4_sync_benchmark \
+  nwb_async_shadow_m4_async_benchmark
+```
+
+Then run `tests/ab/async_shadow_m4/run.py` with the two generated executables, their runtime directory, and an artifact directory. The runner can enable Vulkan validation and emits JSON/Markdown reports. It rejects a Graphics fallback, requires measured `render.async_shadow_effects_overlap`, compares the `render.frame` critical path rather than summing queues, checks fixed-scene pixels, and scans validation/ownership logs. Exit code 77 is an environmental skip when the target does not expose a dedicated compute family. The implemented path remains opt-in until target-driver validation, pixel parity, and performance evidence are accepted.
+
+```sh
+python tests/ab/async_shadow_m4/run.py \
+  --sync-executable <exec-dir>/async_shadow_m4_sync_benchmark \
+  --async-executable <exec-dir>/async_shadow_m4_async_benchmark \
+  --runtime-dir <build-dir>/Testing/skinning_culling_benchmark_runtime/dbg \
+  --logserver-executable <exec-dir>/logserver \
+  --output-dir <artifact-dir> \
+  --gpu-validation
+```
+
+The runner's parser/statistics self-test is available without target hardware:
+
+```sh
+__cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R '^nwb_async_shadow_m4_harness_unit$' --output-on-failure
 ```
 
 ## Testbed Asset Build
@@ -150,7 +179,7 @@ Important test areas:
 - `tests/mesh`: mesh processing and tangent/frame behavior.
 - `tests/metascript`: lexer/parser behavior.
 - `tests/assets_graphics`: graphics asset cooking and validation.
-- `tests/descriptor_buffer`: headless required `VK_EXT_descriptor_buffer` manager, heap, and layout coverage.
+- `tests/descriptor_buffer`: headless required `VK_EXT_descriptor_buffer` manager, heap, layout, async-lane fallback, and dedicated-family ownership/timeline coverage.
 - `tests/csg`: CSG component/render support.
 - `tests/ecs_graphics`: renderer-facing ECS behavior.
 - `tests/crash`: crash packaging and GPU crash report behavior.
@@ -170,6 +199,7 @@ Common CTest target names include:
 - `nwb_ecs_graphics_tests`
 - `nwb_assets_graphics_tests`
 - `nwb_descriptor_buffer_tests`
+- `nwb_async_shadow_m4_harness_unit`
 - `nwb_crash_tests`
 - `nwb_telemetry_tests`
 - `nwb_logserver_crash_tests`

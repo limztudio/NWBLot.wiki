@@ -16,7 +16,7 @@ Validation work includes:
 
 1. log ray tracing capability once
 2. ignore zero-size frames
-3. create or reuse the G-buffer, post-G-buffer, and shadow preparation command lists
+3. create or reuse frame-setup, G-buffer, normalization, ray-effect, deferred-lighting, deferred-composite, shadow-preparation, and async-shadow recovery command lists; create async timing lists when a dedicated compute lane is effective
 4. create or reuse deferred frame targets
 5. create deferred composite pipeline for the current presentation framebuffer
 6. create AVBOIT pipelines
@@ -37,7 +37,7 @@ If any required resource cannot be created, validation fails and the frame shoul
 - AVBOIT state
 - ray tracing state
 
-It also clears the validated G-buffer, post-G-buffer, and shadow preparation command lists; both resource-state handoffs; prepared CSG frame state; and shadow visibility readiness flag.
+It also clears the validated frame and shadow-preparation command lists; all resource-state handoffs, including the selective async-shadow and ownership-recovery snapshots; prepared CSG frame state; and shadow visibility readiness flag.
 
 ## Prepare Resources
 
@@ -54,7 +54,7 @@ Main steps:
 7. prepare opaque material pass resources
 8. prepare AVBOIT resources if transparent renderers exist
 9. refresh opaque material pass resources after transparent preparation when transparent renderers exist
-10. verify the G-buffer and post-G-buffer command lists were validated
+10. verify the frame command lists were validated
 11. verify the shadow preparation command list was validated
 12. prepare shadow visibility and caustic resources
 13. close the shadow preparation list into a resource-state handoff and execute it
@@ -67,101 +67,58 @@ Material preparation also creates or reuses material pipelines, push-constant la
 
 AVBOIT preparation can grow the shared instance and typed-material buffers used by both transparency classes. A replacement buffer requires a fresh heap handle so an in-flight command list never observes a rewritten descriptor. Therefore, a frame with transparent renderers prepares the opaque pass once, prepares AVBOIT, then refreshes opaque heap-slot resources before any `PreparedOnly` opaque draw gathering occurs. New preparation work that can grow either shared buffer must preserve this ordering or refresh every affected heap-slot context before recording draws.
 
-## Ordered Render Command Lists
+## Frame Command Lists and Render Lanes
 
-`render(framebuffer)` consumes prepared state through an ordered primary-command-list chain:
+`render(framebuffer)` records the frame into distinct primary command lists. This keeps recording work independent while retaining an explicit, deterministic resource-state contract. The shadow-preparation list remains a prior Graphics submission; it exports final state after close-time `keepInitialState` restores so frame setup can import it instead of treating prepared trace resources as `Unknown`/undefined.
 
-1. the already-submitted shadow preparation list exports its final state to the G-buffer list
-2. the G-buffer list records opaque material and CSG work, then exports its final state to the post-G-buffer list
-3. the post-G-buffer list records shadows, caustics, surfel GI, lighting, AVBOIT, and composite work
+The recorded frame is partitioned into:
 
-The G-buffer and post-G-buffer lists are submitted together on Graphics in that order. A `CommandListResourceStateHandoff` is a state-tracker seed, not synchronization: the producer must execute before the consumer, either by ordered queue submission or explicit queue synchronization, and every referenced texture or buffer must remain alive until the consumer has opened. It carries transient texture (per mip/slice) and buffer states plus permanent resource state. UAV-barrier policy remains local to each list.
+1. **Graphics prefix:** mesh-view setup, scene-shading setup, deferred/CSG clears, opaque material and CSG G-buffer work, then one normalization pass for the G-buffer and trace inputs.
+2. **Shadow visibility:** hardware RayQuery or software-BVH visibility work.
+3. **Graphics effects:** caustics, surfel GI, and AVBOIT.
+4. **Graphics final:** deferred lighting and deferred composite.
 
-Closing a producer list captures the actual final state, including `keepInitialState` restore barriers. Opening a consumer with a valid handoff imports that snapshot before recording barriers. An invalid handoff is a recording error; renderer preparation abandons the frame if shadow preparation cannot produce and submit its handoff.
+The G-buffer packet includes draw gathering, material/CSG uploads, interval peel and combine work, regular and CSG draws, and interval caps. After normalization, the shadow and effects packets begin from the same known state. Their independent final states are reconciled with an explicit fan-in before deferred lighting records. A conflicting state, sharing contract, or exclusive owner is a recording error.
 
-The API stays optional for single-list work:
+A `CommandListResourceStateHandoff` is a state-tracker seed, not synchronization or a resource-lifetime guarantee. It captures final texture/buffer state together with queue-sharing and exclusive-owner metadata. A separate accepted `QueueSubmissionToken` establishes execution completion: ordered submission is sufficient on one queue, while distinct queues wait on the producer timeline. `open()` and `close()` without a handoff retain their single-command-list behavior; `reset()` invalidates and clears a reusable handoff.
 
-```cpp
-CommandListResourceStateHandoff handoff(graphicsArena);
-producer.open();
-// Record producer work.
-producer.close(&handoff);
-if (!handoff.valid())
-    return false;
+### Graphics fallback
 
-consumer.open(&handoff);
-// Record consumer work.
-consumer.close();
-```
+When the experimental async-compute lane is disabled or no dedicated compute-only family is available, the renderer retains a single ordered Graphics submission. It contains all eleven frame command lists — setup, G-buffer, normalization, shadow, caustics, surfel GI, AVBOIT, lighting, and composite — in dependency order. No alias queue, cross-queue wait, or ownership transfer is introduced by this fallback.
 
-`open()` and `close()` without a handoff retain their single-command-list behavior. `reset()` invalidates and clears a reusable handoff.
+### Experimental dedicated async compute
 
-The high-level command flow is:
+When AsyncCompute was requested before device creation and resolves to a dedicated Compute family, only shadow visibility leaves Graphics. The renderer submits four accepted packets:
 
-1. reject null framebuffer or invalid deferred targets
-2. reject missing prepared CSG frame state
-3. open the G-buffer list from the successful shadow-preparation handoff
-4. start frame GPU timing scope
-5. update mesh view buffer
-6. update scene shading buffer
-7. gather opaque material pass draw items
-8. clear deferred targets and CSG interval targets as needed
-9. upload material pass draw buffers
-10. upload CSG frame buffers when needed
-11. upload CSG interval sample state when needed
-12. dispatch CSG interval peels
-13. render regular opaque draw items
-14. render CSG receiver surface draw items
-15. dispatch CSG receiver span build
-16. dispatch CSG interval combine
-17. render CSG draw items
-18. render CSG interval caps
-19. end the current render pass
-20. close the G-buffer list into a resource-state handoff
-21. open the post-G-buffer list from that handoff
-22. render or clear shadow visibility
-23. clear caustic irradiance and, when temporal caustics are disabled, clear the caustic accumulator
-24. render hardware or software caustic photons, optionally decay the temporal accumulator, downsample caustic geometry, and resolve/upsample when caustic work exists
-25. render surfel GI age-free, hash-build, spawn, trace-buildargs, selected trace backend, half-resolution resolve, and upsample work when enabled
-26. render deferred lighting
-27. clear AVBOIT targets when needed
-28. render AVBOIT passes when transparent renderers exist
-29. transition composite bindings
-30. render deferred composite into the presentation framebuffer
-31. close and execute the ordered G-buffer and post-G-buffer lists
+1. **Graphics prefix** records setup, G-buffer, and normalization.
+2. **Compute shadow** waits for the prefix token, writes `shadowVisibility`, and releases that exclusive output to Graphics.
+3. **Graphics effects** is ordered after the prefix but does not wait for Compute, so caustics, surfel GI, and AVBOIT can overlap shadow execution.
+4. **Graphics final** waits for both shadow and effects, acquires `shadowVisibility` for deferred lighting/composite, then releases it back to Compute for the next frame-slot reuse.
 
-That command flow fits together like this:
+The shared G-buffer, scene, tracing, descriptor-buffer, and geometry inputs use Graphics/AsyncCompute concurrent sharing only when the two effective families differ. `shadowVisibility` and Compute scratch/history remain exclusive; the visibility image follows the full Compute → Graphics → Compute ownership round trip. If a later packet is rejected after Compute released the image, a small Graphics recovery packet acquires it and returns it to Compute. If that recovery cannot be accepted, rendering is suspended until resources are recreated rather than guessing ownership.
 
-```mermaid
+That scheduling contract is:
+
+~~~mermaid
 flowchart TD
     Validate["validateResources"]
     Prepare["prepareResources"]
-    ShadowPrep["Prepare shadow visibility resources"]
-    Gbuffer["G-buffer list<br/>imports shadow-preparation state"]
-    Scene["Upload scene and mesh buffers"]
-    Gather["Gather material draw items"]
-    Csg{"CSG frame work?"}
-    Opaque["Render opaque material draws"]
-    CsgWork["Receiver surfaces<br/>intervals<br/>CSG draws and caps"]
-    Shadows["Render or clear shadow visibility<br/>HW RayQuery or SW BVH<br/>hard/soft plus transparent fold"]
-    Caustics["Clear caustic irradiance<br/>produce photons, optional accumulator decay<br/>downsample geometry, resolve/upsample when active"]
-    SurfelGi["Surfel GI<br/>age-free, hash-build, spawn<br/>build indirect args, trace<br/>half-res resolve, upsample"]
-    Lighting["Deferred lighting"]
-    Transparent{"Transparent renderers?"}
-    Avboit["AVBOIT passes"]
-    Composite["Composite to presentation framebuffer"]
-    Handoff["Close G-buffer<br/>export final state"]
-    PostGbuffer["Post-G-buffer list<br/>imports G-buffer state"]
-    Execute["Execute ordered G-buffer<br/>and post-G-buffer lists"]
+    ShadowPrep["Shadow preparation<br/>Graphics submission"]
+    Dedicated{"Dedicated AsyncCompute<br/>effective?"}
+    Fallback["One ordered Graphics submission<br/>prefix + all remaining frame lists"]
+    Prefix["Graphics prefix submission<br/>setup, G-buffer, normalize"]
+    Shadow["Compute shadow<br/>wait prefix, release visibility"]
+    Effects["Graphics effects<br/>caustics, surfel GI, AVBOIT"]
+    Final["Graphics final<br/>wait shadow + effects<br/>lighting, composite, return visibility"]
 
-    Validate --> Prepare --> ShadowPrep --> Gbuffer --> Scene --> Gather --> Csg
-    Csg -->|no| Opaque
-    Csg -->|yes| CsgWork --> Opaque
-    Opaque --> Handoff --> PostGbuffer --> Shadows --> Caustics --> SurfelGi --> Lighting --> Transparent
-    Transparent -->|yes| Avboit --> Composite
-    Transparent -->|no| Composite
-    Composite --> Execute
-```
+    Validate --> Prepare --> ShadowPrep --> Dedicated
+    Dedicated -->|no| Fallback
+    Dedicated -->|yes| Prefix
+    Prefix --> Shadow
+    Prefix --> Effects
+    Shadow --> Final
+    Effects --> Final
+~~~
 
 ## Draw Item Partitions
 
@@ -191,6 +148,8 @@ Camera data comes from `ActiveCameraComponent`, `CameraComponent`, and `Transfor
 ## Shadow Visibility
 
 The renderer has a full-resolution shadow visibility target consumed by deferred lighting.
+
+On the Graphics fallback, shadow work remains in the ordered Graphics submission. With an effective dedicated AsyncCompute lane, the shadow packet writes the same target on Compute. Common inputs are concurrently shared, but `shadowVisibility` is exclusive: Compute releases it after the final write, Graphics final acquires it before deferred lighting, then releases it back to Compute after composite so the next frame-slot reuse has an explicit owner.
 
 During render:
 
@@ -236,7 +195,7 @@ The writable surfel pool is compute-only. Deferred lighting samples the resolved
 
 After material, CSG, shadow, caustic, and surfel GI work, deferred lighting reads scene buffers, G-buffer/deferred targets, shadow visibility, caustic irradiance, and surfel indirect irradiance.
 
-The composite pass then writes to the presentation framebuffer. Transparent AVBOIT output is integrated before or during final composition depending on the target path.
+The composite pass then writes to the presentation framebuffer. Transparent AVBOIT output is integrated before or during final composition depending on the target path. On the dedicated async schedule, both passes are the Graphics-final packet and wait for the shadow and Graphics-effects submissions first.
 
 Once the frame's GPU work is recorded and submitted, the graphics module advances the global bindless descriptor heap's deferred-free clock next to the device garbage collection (`device->getDescriptorHeap().advanceFrame()`). This recycles heap slots freed during scene mutation after `s_MaxFramesInFlight` frames so they return to the free list instead of leaking; it is harmless when nothing was freed. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 
@@ -244,4 +203,6 @@ Once the frame's GPU work is recorded and submitted, the graphics module advance
 
 Renderer command recording includes GPU timing scopes such as frame, opaque regular, opaque CSG receiver surface, opaque CSG, shadow visibility, caustic photons, caustic resolve, surfel spawn, surfel age-free, surfel hash-build, surfel trace, surfel resolve, surfel upsample, deferred lighting, and AVBOIT passes. `RendererSystem` reserves query storage for the common scope set during resource validation so first-use timing does not depend on render-pass allocation. Shadow visibility timing covers the selected hardware/software shadow work, including the hybrid transparent software multiply pass when it runs.
 
-The frame scope starts on the G-buffer list and ends on the ordered post-G-buffer list, so its timestamps retain the complete frame interval. Its debug marker is closed before the G-buffer list closes because a Vulkan debug marker cannot cross command buffers. If the G-buffer producer cannot be finalized, the in-progress timing scope is discarded rather than emitting an unmatched end timestamp. `RendererSystem` also implements `IFrameGraphContributor`, so frame graph capture can include renderer pass information when telemetry capture is enabled.
+The Graphics fallback retains one submission ticket for the complete frame. A dedicated async frame instead has one ticket per accepted prefix, shadow, effects, and final packet. Its `render.frame` transaction begins in the prefix and is published only when the final Graphics packet is accepted, so it measures the Graphics critical path rather than summing concurrent queue durations. The packet envelopes are exposed as `render.async_prefix`, `render.async_shadow`, `render.async_effects`, and `render.async_final`; when both queue timestamp domains are supported, `render.async_shadow_effects_overlap` reports their measured intersection.
+
+If a later async packet is rejected after the prefix was accepted, a non-publishing recovery endpoint retires the begun frame query instead of leaking it or publishing a partial frame. `RendererSystem` also implements `IFrameGraphContributor`, so frame graph capture can include renderer pass information when telemetry capture is enabled.

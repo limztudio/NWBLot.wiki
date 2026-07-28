@@ -88,7 +88,9 @@ Deferred lighting always samples caustic irradiance. If no caustic producer writ
 
 Renderer pipeline caches must account for framebuffer/render-target compatibility, not just material or shader identity.
 
-Cross-command-list resource state may move only through a valid `CommandListResourceStateHandoff`. Its producer must execute before its consumer through ordered submission or explicit queue synchronization, and referenced resources must stay alive until the consumer opens. Export state only at producer close, after `keepInitialState` restore barriers; do not treat a handoff as a synchronization or resource-lifetime mechanism.
+Cross-command-list resource state may move only through a valid `CommandListResourceStateHandoff`. Export state only at producer close, after `keepInitialState` restore barriers. The handoff carries final state plus sharing and exclusive-owner metadata, but it is not synchronization or a resource-lifetime mechanism: an accepted `QueueSubmissionToken` or ordered same-queue submission must establish producer-before-consumer execution, and referenced resources must remain alive until the consumer opens.
+
+Concurrent Graphics/AsyncCompute resources must never receive ownership transfers. An exclusive cross-family resource requires paired release/acquire barriers and the matching accepted token; fan-in must reject incompatible final state, sharing contract, or owner instead of inferring ownership from queue order. If accepted Compute shadow work releases `shadowVisibility` but the intended Graphics consumer is rejected, recovery must return ownership to Compute before reuse. Failure to accept that recovery suspends rendering until resource or device recreation rather than assuming an owner.
 
 Software shadow, caustic, and surfel-GI traversal share the float `NwbBvhNode` ABI. `NwbBvhNodeQ`, `NwbBvhRefBounds*`, and quantized/dequantized mirror bindings are retired for the current workload and should not be reintroduced as a performance path without new measurements.
 

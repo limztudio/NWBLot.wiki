@@ -146,7 +146,19 @@ A required `VK_EXT_descriptor_buffer` transport. `DescriptorBufferManager` owns 
 
 ## Command-List Resource-State Handoff
 
-`CommandListResourceStateHandoff` carries the final tracked texture and buffer states from one primary command list to a later one. It lets the later list record barriers from the producer's real final state, including close-time `keepInitialState` restores. It does not synchronize queues or keep resources alive: the scheduler must guarantee producer-before-consumer execution, and the caller keeps referenced resources alive until the consumer opens.
+`CommandListResourceStateHandoff` carries final tracked texture and buffer state, queue-sharing contract, and (for exclusive resources) queue owner from one primary command list to a later one. It lets the consumer record barriers from the producer's real final state, including close-time `keepInitialState` restores. A handoff does not synchronize queues or keep resources alive: the scheduler must establish execution separately, and the caller keeps referenced resources alive until the consumer opens.
+
+## Queue Submission Token
+
+A `QueueSubmissionToken` represents an accepted lane submission and its completion timeline value. A consumer uses it as an explicit dependency: a same-queue dependency is satisfied by queue order, while a distinct queue waits for that timeline value. Rejected submissions do not produce usable tokens.
+
+## Render Lane
+
+A render lane is a renderer-facing scheduling choice. Graphics is always available. AsyncCompute resolves to a dedicated compute-only Vulkan family only when the experimental lane was requested before device creation and suitable hardware exists; otherwise it resolves to Graphics without creating an alias queue.
+
+## Resource Queue Sharing
+
+Common cross-lane inputs can be created for concurrent Graphics/AsyncCompute sharing when effective queue families differ. An exclusive cross-lane result instead uses paired release/acquire ownership transfers and an accepted submission dependency; the async shadow visibility image is the current example.
 
 ## Testbed
 

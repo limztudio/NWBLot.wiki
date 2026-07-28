@@ -6,6 +6,12 @@ The software/BVH ray tracing, shadow, caustic, and surfel-GI traversal paths sha
 
 `VK_EXT_descriptor_buffer` is required. The global heap and every pipeline layout use descriptor-buffer layouts, including per-generation TLAS blocks for hardware paths. Descriptor indexing remains required for non-uniform shader heap indexing, but there is no descriptor-indexing or classic descriptor-set transport to fall back to. AVBOIT, CSG, caustic, surfel, BVH, and shadow paths select their resources through the same heap contract.
 
+## Experimental Async Shadow Lane
+
+AsyncCompute is a logical renderer lane, requested before device creation. It becomes a dedicated Compute queue only when Vulkan exposes a separate compute-only family; otherwise it resolves to Graphics and keeps the normal one-submission Graphics path without creating an alias queue.
+
+When the dedicated lane is effective, only shadow visibility moves to Compute. Graphics prefix work produces common concurrent inputs, Compute releases the exclusive visibility result to Graphics, independent Graphics effects can overlap shadow execution, and Graphics final waits before lighting/composite and returns visibility ownership for reuse. The feature remains opt-in while the target-hardware M4 pixel-parity and critical-path validation decision is pending. See [Renderer Frame Flow](Renderer-Frame-Flow) and [Build and Verification](Build-and-Verification).
+
 ## Mesh Shader Path
 
 Materials expose mesh and pixel stages for the ECS renderer.
