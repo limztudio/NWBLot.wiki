@@ -16,7 +16,7 @@ Validation work includes:
 
 1. log ray tracing capability once
 2. ignore zero-size frames
-3. create or reuse frame-setup, G-buffer, normalization, ray-effect, deferred-lighting, deferred-composite, shadow-preparation, and async-shadow recovery command lists; create async timing lists when a dedicated compute lane is effective
+3. create or reuse frame-setup, G-buffer, normalization, ray-effect, deferred-lighting, deferred-composite, shadow-preparation, and async recovery command lists; create async timing lists when a dedicated compute lane is effective
 4. create or reuse deferred frame targets
 5. create deferred composite pipeline for the current presentation framebuffer
 6. create AVBOIT pipelines
@@ -37,7 +37,7 @@ If any required resource cannot be created, validation fails and the frame shoul
 - AVBOIT state
 - ray tracing state
 
-It also clears the validated frame and shadow-preparation command lists; all resource-state handoffs, including the selective async-shadow and ownership-recovery snapshots; prepared CSG frame state; and shadow visibility readiness flag.
+It also clears the validated frame and shadow-preparation command lists; all resource-state handoffs, including the selective async-compute and ownership-recovery snapshots; prepared CSG frame state; and shadow visibility readiness flag.
 
 ## Prepare Resources
 
@@ -74,11 +74,11 @@ AVBOIT preparation can grow the shared instance and typed-material buffers used 
 The recorded frame is partitioned into:
 
 1. **Graphics prefix:** mesh-view setup, scene-shading setup, deferred/CSG clears, opaque material and CSG G-buffer work, then one normalization pass for the G-buffer and trace inputs.
-2. **Shadow visibility:** hardware RayQuery or software-BVH visibility work.
-3. **Graphics effects:** caustics, surfel GI, and AVBOIT.
+2. **Compute packet:** hardware RayQuery or software-BVH shadow visibility; surfel GI on either trace backend; and software caustics when hardware ray tracing is unavailable.
+3. **Graphics effects:** hardware `dispatchRays` caustics when selected, plus AVBOIT.
 4. **Graphics final:** deferred lighting and deferred composite.
 
-The G-buffer packet includes draw gathering, material/CSG uploads, interval peel and combine work, regular and CSG draws, and interval caps. After normalization, the shadow and effects packets begin from the same known state. Their independent final states are reconciled with an explicit fan-in before deferred lighting records. A conflicting state, sharing contract, or exclusive owner is a recording error.
+The G-buffer packet includes draw gathering, material/CSG uploads, interval peel and combine work, regular and CSG draws, and interval caps. After normalization, the Compute and Graphics-effects packets begin from the same known state. Their independent final states are reconciled with an explicit fan-in before deferred lighting records. A conflicting state, sharing contract, or exclusive owner is a recording error.
 
 A `CommandListResourceStateHandoff` is a state-tracker seed, not synchronization or a resource-lifetime guarantee. It captures final texture/buffer state together with queue-sharing and exclusive-owner metadata. A separate accepted `QueueSubmissionToken` establishes execution completion: ordered submission is sufficient on one queue, while distinct queues wait on the producer timeline. `open()` and `close()` without a handoff retain their single-command-list behavior; `reset()` invalidates and clears a reusable handoff.
 
@@ -88,14 +88,14 @@ When the experimental async-compute lane is disabled or no dedicated compute-onl
 
 ### Experimental dedicated async compute
 
-When AsyncCompute was requested before device creation and resolves to a dedicated Compute family, only shadow visibility leaves Graphics. The renderer submits four accepted packets:
+When AsyncCompute was requested before device creation and resolves to a dedicated Compute family, the renderer submits four accepted packets:
 
 1. **Graphics prefix** records setup, G-buffer, and normalization.
-2. **Compute shadow** waits for the prefix token, writes `shadowVisibility`, and releases that exclusive output to Graphics.
-3. **Graphics effects** is ordered after the prefix but does not wait for Compute, so caustics, surfel GI, and AVBOIT can overlap shadow execution.
-4. **Graphics final** waits for both shadow and effects, acquires `shadowVisibility` for deferred lighting/composite, then releases it back to Compute for the next frame-slot reuse.
+2. **Compute packet** waits for the prefix token, writes `shadowVisibility` and `surfelIrradiance`, appends software caustics when hardware ray tracing is unavailable, and releases its resolved outputs to Graphics.
+3. **Graphics effects** is ordered after the prefix but does not wait for Compute, so hardware `dispatchRays` caustics when selected and AVBOIT can overlap the packet.
+4. **Graphics final** waits for both Compute and effects, acquires every released Compute output for deferred lighting/composite, then releases it back to Compute for the next frame-slot reuse.
 
-The shared G-buffer, scene, tracing, descriptor-buffer, and geometry inputs use Graphics/AsyncCompute concurrent sharing only when the two effective families differ. `shadowVisibility` and Compute scratch/history remain exclusive; the visibility image follows the full Compute → Graphics → Compute ownership round trip. If a later packet is rejected after Compute released the image, a small Graphics recovery packet acquires it and returns it to Compute. If that recovery cannot be accepted, rendering is suspended until resources are recreated rather than guessing ownership.
+The shared G-buffer, scene, tracing, descriptor-buffer, and geometry inputs use Graphics/AsyncCompute concurrent sharing only when the two effective families differ. `shadowVisibility`, selected software `causticIrradiance`, `surfelIrradiance`, and Compute scratch/history remain exclusive; each released lighting result follows the full Compute → Graphics → Compute ownership round trip. If a later packet is rejected after Compute released outputs, a small Graphics recovery packet acquires every released output and returns it to Compute. If that recovery cannot be accepted, rendering is suspended until resources are recreated rather than guessing ownership.
 
 That scheduling contract is:
 
@@ -107,16 +107,16 @@ flowchart TD
     Dedicated{"Dedicated AsyncCompute<br/>effective?"}
     Fallback["One ordered Graphics submission<br/>prefix + all remaining frame lists"]
     Prefix["Graphics prefix submission<br/>setup, G-buffer, normalize"]
-    Shadow["Compute shadow<br/>wait prefix, release visibility"]
-    Effects["Graphics effects<br/>caustics, surfel GI, AVBOIT"]
-    Final["Graphics final<br/>wait shadow + effects<br/>lighting, composite, return visibility"]
+    Compute["Compute packet<br/>shadow, surfel GI, selected software caustics<br/>release resolved outputs"]
+    Effects["Graphics effects<br/>hardware caustics, AVBOIT"]
+    Final["Graphics final<br/>wait Compute + effects<br/>lighting, composite, return outputs"]
 
     Validate --> Prepare --> ShadowPrep --> Dedicated
     Dedicated -->|no| Fallback
     Dedicated -->|yes| Prefix
-    Prefix --> Shadow
+    Prefix --> Compute
     Prefix --> Effects
-    Shadow --> Final
+    Compute --> Final
     Effects --> Final
 ~~~
 
@@ -149,7 +149,7 @@ Camera data comes from `ActiveCameraComponent`, `CameraComponent`, and `Transfor
 
 The renderer has a full-resolution shadow visibility target consumed by deferred lighting.
 
-On the Graphics fallback, shadow work remains in the ordered Graphics submission. With an effective dedicated AsyncCompute lane, the shadow packet writes the same target on Compute. Common inputs are concurrently shared, but `shadowVisibility` is exclusive: Compute releases it after the final write, Graphics final acquires it before deferred lighting, then releases it back to Compute after composite so the next frame-slot reuse has an explicit owner.
+On the Graphics fallback, shadow work remains in the ordered Graphics submission. With an effective dedicated AsyncCompute lane, the Compute packet writes the same target. Common inputs are concurrently shared, but `shadowVisibility` is exclusive: Compute releases it after the final write, Graphics final acquires it before deferred lighting, then releases it back to Compute after composite so the next frame-slot reuse has an explicit owner.
 
 During render:
 
@@ -166,6 +166,8 @@ Deferred lighting always samples the visibility image, so it must never contain 
 
 The renderer has one caustic irradiance target consumed by deferred lighting as additive, scene-referred light.
 
+On the Graphics fallback, both caustic producers remain in the normal ordered submission. With a dedicated AsyncCompute lane, the ordinary-compute software-BVH producer and resolve join the Compute packet only when hardware ray tracing is unavailable. Its accumulator, half-resolution resolve/history, and geometry cache remain Compute-private; only the resolved full-resolution `causticIrradiance` is released to Graphics final and then returned to Compute. Hardware caustics remain in Graphics effects because a compute-only family is not assumed to support `dispatchRays`.
+
 During render:
 
 - hardware ray tracing writes caustic photons when acceleration structure support is active and caustic resources are ready
@@ -177,7 +179,7 @@ Both producers write a shared RGB integer accumulator. With `NWB_CAUSTIC_TEMPORA
 
 ## Surfel GI
 
-Surfel GI runs after caustic production and before deferred lighting so lighting sees this frame's resolved indirect irradiance.
+On the Graphics fallback, surfel GI runs after caustic production and before deferred lighting. With a dedicated AsyncCompute lane, the whole surfel chain joins the Compute packet on both trace backends: its hardware path is an inline RayQuery compute shader, not `dispatchRays`. Graphics final still waits for the resolved indirect irradiance before lighting.
 
 During render:
 
@@ -189,7 +191,7 @@ During render:
 - the resolve pass gathers the surfel hash into a half-resolution irradiance target
 - the upsample pass reconstructs full-resolution `surfelIrradiance` with G-buffer normal and world-position guidance
 
-The writable surfel pool is compute-only. Deferred lighting samples the resolved texture; alpha zero falls back to hemi-ambient, so disabled or unprepared surfel GI does not inject stale light.
+The persistent surfel field, snapshots, indirect arguments, first-use clear, and count-readback staging are Compute-private on the dedicated lane. Only full-resolution `surfelIrradiance` is released to Graphics final, then returned to Compute after composite. Deferred lighting samples that resolved texture; alpha zero falls back to hemi-ambient, so disabled or unprepared surfel GI does not inject stale light.
 
 ## Deferred Lighting and Composite
 
@@ -203,6 +205,6 @@ Once the frame's GPU work is recorded and submitted, the graphics module advance
 
 Renderer command recording includes GPU timing scopes such as frame, opaque regular, opaque CSG receiver surface, opaque CSG, shadow visibility, caustic photons, caustic resolve, surfel spawn, surfel age-free, surfel hash-build, surfel trace, surfel resolve, surfel upsample, deferred lighting, and AVBOIT passes. `RendererSystem` reserves query storage for the common scope set during resource validation so first-use timing does not depend on render-pass allocation. Shadow visibility timing covers the selected hardware/software shadow work, including the hybrid transparent software multiply pass when it runs.
 
-The Graphics fallback retains one submission ticket for the complete frame. A dedicated async frame instead has one ticket per accepted prefix, shadow, effects, and final packet. Its `render.frame` transaction begins in the prefix and is published only when the final Graphics packet is accepted, so it measures the Graphics critical path rather than summing concurrent queue durations. The packet envelopes are exposed as `render.async_prefix`, `render.async_shadow`, `render.async_effects`, and `render.async_final`; when both queue timestamp domains are supported, `render.async_shadow_effects_overlap` reports their measured intersection.
+The Graphics fallback retains one submission ticket for the complete frame. A dedicated async frame instead has one ticket per accepted prefix, Compute, effects, and final packet. Its `render.frame` transaction begins in the prefix and is published only when the final Graphics packet is accepted, so it measures the Graphics critical path rather than summing concurrent queue durations. The Compute packet keeps the existing `render.async_shadow` envelope and contains selected software-caustic and surfel scopes as applicable; the other packet envelopes are `render.async_prefix`, `render.async_effects`, and `render.async_final`. When both queue timestamp domains are supported, `render.async_shadow_effects_overlap` reports the Compute/effects intersection.
 
 If a later async packet is rejected after the prefix was accepted, a non-publishing recovery endpoint retires the begun frame query instead of leaking it or publishing a partial frame. `RendererSystem` also implements `IFrameGraphContributor`, so frame graph capture can include renderer pass information when telemetry capture is enabled.

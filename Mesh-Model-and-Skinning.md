@@ -25,6 +25,8 @@ Meshlet streams:
 
 The renderer uses these payloads for meshlet-style rendering. The same authored content can feed native mesh shader rendering or compute-emulated mesh processing depending on device support.
 
+The position-reference delta, attribute-reference delta, and primitive-index streams are logical raw-byte streams. Their GPU backing buffers are zero-padded through the final 32-bit word because `ByteAddressBuffer::Load` reads an aligned word even for a terminal byte. The logical byte/triangle-corner count remains separate from the padded allocation size; renderer code must not infer meshlet primitive count from the physical buffer length.
+
 ## Raster Transport
 
 Native mesh shaders and compute emulation share one generated-vertex contract. The compute-emulation transport is a 64-byte vertex record: `float4` position at byte 0, `half4` normal at 16, `half4` tangent at 24, `float2` UV0 at 32, `half4` color at 40, and `float4` world position at 48. Its input layout reads normal, tangent, and color as `RGBA16_FLOAT`.

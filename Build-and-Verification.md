@@ -108,7 +108,7 @@ __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R n
 
 ### Descriptor-buffer coverage
 
-The required descriptor-buffer Vulkan path has a focused headless suite. It skips when the host has no usable descriptor-buffer Vulkan device; a device admitted by the renderer must enable `VK_EXT_descriptor_buffer`. The suite covers descriptor-manager allocation/writes, current heap and layout shapes, ordinary final-state handoff, logical AsyncCompute fallback, and a dedicated-family Compute → Graphics → Compute probe. The dedicated probe exercises an exclusive output, concurrent input, accepted timeline waits, frame-slot reuse, and failure-injection recovery; it skips cleanly when no compute-only family is available. It does not provide render or pixel-parity coverage.
+The required descriptor-buffer Vulkan path has a focused headless suite. It skips when the host has no usable descriptor-buffer Vulkan device; a device admitted by the renderer must enable `VK_EXT_descriptor_buffer`. The suite covers descriptor-manager allocation/writes, current heap and layout shapes, ordinary final-state handoff, logical AsyncCompute fallback, and a dedicated-family Compute → Graphics → Compute probe. The dedicated probe exercises concurrent input, accepted timeline waits, frame-slot reuse, three-output shadow/software-caustic/surfel ownership fan-in and recovery, and failure injection; it skips cleanly when no compute-only family is available. It does not provide render or pixel-parity coverage.
 
 ```sh
 __cmake/tool-venv/bin/cmake --preset linux-clang-x64 -DNWB_BUILD_TESTS=ON
@@ -127,7 +127,7 @@ __cmake/tool-venv/bin/cmake --build --preset linux-clang-dbg --target \
   nwb_async_shadow_m4_async_benchmark
 ```
 
-Then run `tests/ab/async_shadow_m4/run.py` with the two generated executables, their runtime directory, and an artifact directory. The runner can enable Vulkan validation and emits JSON/Markdown reports. It rejects a Graphics fallback, requires measured `render.async_shadow_effects_overlap`, compares the `render.frame` critical path rather than summing queues, checks fixed-scene pixels, and scans validation/ownership logs. Exit code 77 is an environmental skip when the target does not expose a dedicated compute family. The implemented path remains opt-in until target-driver validation, pixel parity, and performance evidence are accepted.
+Then run `tests/ab/async_shadow_m4/run.py` with the two generated executables, their runtime directory, and an artifact directory. The runner can enable Vulkan validation and emits JSON/Markdown reports. It rejects a Graphics fallback, requires measured `render.async_shadow_effects_overlap`, compares the `render.frame` critical path rather than summing queues, checks fixed-scene pixels, and scans validation/ownership logs. Exit code 77 is an environmental skip when the target does not expose a dedicated compute family. The implemented path remains opt-in until target-driver validation, pixel parity, and performance evidence are accepted. The same experimental Compute packet now also contains selected software-caustic and surfel-GI work; their distinct-family validation is separate from the shadow-focused M4 decision.
 
 ```sh
 python tests/ab/async_shadow_m4/run.py \

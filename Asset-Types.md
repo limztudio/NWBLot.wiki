@@ -63,6 +63,7 @@ Runtime payload:
 - typed layout blocks
 - typed layout fields
 - packed typed block bytes
+- static material resource-reference records
 - stage shader references
 - optional AVBOIT occupancy, extinction, and accumulate pixel shader references
 - transparent flag
@@ -95,6 +96,8 @@ Material block classes:
 - `material_mutable`
 
 Typed material fields support scalar/vector families for bool, signed/unsigned integer sizes, half, and float. Half values are represented as 16-bit payload data and typed layout blocks are padded to the material word size.
+
+The current static-resource slice adds `texture2d` and `sampler` fields only to `material_constant` blocks. A field must carry a supported `[fixture(...)]` identity: `builtin/material_fixture/checker_rgba8` for a sampled 2D texture or `builtin/material_fixture/linear_clamp` for a sampler. The payload stores the resource kind, field identity, fixture name, and four-byte constant-word offset, never a device descriptor handle. At runtime the renderer resolves the fixture into the global heap and patches the typed-byte working copy. Resource fields are not numeric material parameters and cannot be overridden per instance.
 
 ## Mesh
 

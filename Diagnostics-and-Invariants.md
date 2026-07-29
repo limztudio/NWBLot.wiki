@@ -72,6 +72,8 @@ Authored `.bind` files do not need a `material_bind asset;` declaration.
 
 Half typed-layout support is append-only. Half fields are packed as 16-bit values, and typed blocks are padded to 4 bytes.
 
+The fixture-backed material resource slice permits `texture2d` and `sampler` only in `material_constant` blocks. Cooked resource references carry kind, fixture identity, field identity, and a constant-word offset; they must never serialize a device-lifetime descriptor handle. The renderer resolves those fixtures into the global heap and patches a working copy of the constant bytes. Resource fields are not material `parameters` or `MaterialInstanceComponent` overrides.
+
 ## Renderer Invariants
 
 Renderer shading remains material-driven. AVBOIT transparency stays consistent with opaque helper logic, including close-up aliasing mitigation, per-material occupancy/extinction/accumulate shading for surface-authored transparent materials, and transparent multi-object smoke regression coverage.
@@ -90,7 +92,7 @@ Renderer pipeline caches must account for framebuffer/render-target compatibilit
 
 Cross-command-list resource state may move only through a valid `CommandListResourceStateHandoff`. Export state only at producer close, after `keepInitialState` restore barriers. The handoff carries final state plus sharing and exclusive-owner metadata, but it is not synchronization or a resource-lifetime mechanism: an accepted `QueueSubmissionToken` or ordered same-queue submission must establish producer-before-consumer execution, and referenced resources must remain alive until the consumer opens.
 
-Concurrent Graphics/AsyncCompute resources must never receive ownership transfers. An exclusive cross-family resource requires paired release/acquire barriers and the matching accepted token; fan-in must reject incompatible final state, sharing contract, or owner instead of inferring ownership from queue order. If accepted Compute shadow work releases `shadowVisibility` but the intended Graphics consumer is rejected, recovery must return ownership to Compute before reuse. Failure to accept that recovery suspends rendering until resource or device recreation rather than assuming an owner.
+Concurrent Graphics/AsyncCompute resources must never receive ownership transfers. An exclusive cross-family resource requires paired release/acquire barriers and the matching accepted token; fan-in must reject incompatible final state, sharing contract, or owner instead of inferring ownership from queue order. If accepted Compute work releases `shadowVisibility`, selected software `causticIrradiance`, or `surfelIrradiance` but the intended Graphics consumer is rejected, recovery must return every released output to Compute before reuse. Failure to accept that recovery suspends rendering until resource or device recreation rather than assuming an owner.
 
 Software shadow, caustic, and surfel-GI traversal share the float `NwbBvhNode` ABI. `NwbBvhNodeQ`, `NwbBvhRefBounds*`, and quantized/dequantized mirror bindings are retired for the current workload and should not be reintroduced as a performance path without new measurements.
 

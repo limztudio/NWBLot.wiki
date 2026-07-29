@@ -59,6 +59,7 @@ Validation examples:
 - material `surface` and `bxdf` paths must resolve through asset roots
 - material and shader interface names must match
 - authored material parameter values must match their typed layout fields
+- material `texture2d` and `sampler` fields must use supported static fixtures in `material_constant` storage
 - shader dependencies must resolve through stable asset roots
 
 For material binding, the current path is typed-only at binding `6`. Generated typed `.bind` helpers are part of the contract. Shaders that include a generated material bind receive `NWB_MATERIAL_TYPED_BINDING == 1`; in the generated material path this is the pixel shader, while the shared mesh shader stays interface-free.
@@ -79,6 +80,7 @@ Material cooking packs:
 - material refractive-caster classification
 - typed block layout
 - packed parameter bytes
+- static texture/sampler fixture references and constant-word offsets
 - stable instance identifiers
 
 When a material declares `surface` instead of explicit `shaders`, the cook generates a G-buffer pixel shader from the engine pixel-shader authoring header, the material `.bind`, and the `.surface` hook. It then assigns that generated pixel shader plus the shared engine mesh shader as the material's stage shaders.
