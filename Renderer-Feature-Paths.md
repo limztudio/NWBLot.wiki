@@ -12,6 +12,12 @@ AsyncCompute is a logical renderer lane requested by default through `DeviceCrea
 
 When the dedicated lane is effective, the Async producer packet contains shadow visibility, surfel GI on either trace backend, and both caustic producers. The selected family supports `VK_QUEUE_COMPUTE_BIT`, so the hardware `dispatchRays` producer is valid there as well as the software-BVH producer. AVBOIT keeps its required Graphics raster phases but moves depth warp and integration to the Compute lane in a strict Graphics → Compute → Graphics → Compute → Graphics chain. Deferred lighting and composite then run on Compute; Graphics presents only the concurrent `compositeColor` result. The ray-effect results (`shadowVisibility`, `causticIrradiance`, and `surfelIrradiance`) remain Compute-local through lighting rather than crossing to Graphics. Target-hardware M4 validation still measures parity and critical-path behavior, but it no longer controls the default request. See [Renderer Frame Flow](Renderer-Frame-Flow) and [Build and Verification](Build-and-Verification).
 
+### Frame-lagged async lighting
+
+`RendererSystem::setFrameLaggedAsyncLightingEnabled` enables an opt-in mode that is off by default. It requires the dedicated lane plus validated history targets and trades one frame of ray-effect latency for Graphics/AsyncCompute overlap. The renderer first uses the established current-frame schedule and captures an accepted Async history snapshot of shadow visibility, caustic irradiance, and surfel irradiance. Only that accepted snapshot token enables the active mode.
+
+In an active frame, Graphics deferred lighting and composite consume the prior snapshot while AsyncCompute produces the current ray effects. Graphics presentation waits for both the Graphics composite and the current producer before an Async stash captures the next snapshot. The active mode keeps AVBOIT on Graphics rather than selecting the split async AVBOIT chain. A toggle, target recreation, missing history, or rejected history capture returns the next frame to the current-frame bootstrap path. See [Renderer Frame Flow](Renderer-Frame-Flow) and [Frame-lagged async-lighting target-hardware smoke](Build-and-Verification#frame-lagged-async-lighting-target-hardware-smoke).
+
 ## Mesh Shader Path
 
 Materials expose mesh and pixel stages for the ECS renderer.

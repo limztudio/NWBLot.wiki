@@ -37,6 +37,8 @@ State groups owned by `RendererSystem` include:
 
 `RendererSystem` declares read access to active camera, transforms, cameras, renderer components, material instances, CSG receivers, and CSG cutters.
 
+Each frame also resolves a bounded `FrameExecutionPlan`. The plan is the single source for packet lanes, dependencies, work-to-packet routing, submission batches, external history waits, and timing boundaries. `RendererSystem` retains recording, resource-state handoffs, temporal history commits, and recovery, so the renderer has a deterministic packet graph without duplicating topology conditionals across those concerns. See [Renderer Frame Flow](Renderer-Frame-Flow).
+
 ## Mesh and Material Pass
 
 The material pass consumes ECS draw state from mesh/model/skinning components and material assets. Materials expose only the mesh and pixel stages for the ECS renderer. In the normal generated path, the material pixel stage comes from the authored `.surface` hook, and the mesh stage is the shared engine mesh shader.
@@ -150,7 +152,7 @@ In debug builds, the ray tracing subsystem can run BVH self-tests: a sort self-t
 
 Shadow algorithm selection is unchanged, but AsyncCompute is requested by default before device creation and becomes dedicated only when Vulkan exposes a compute-only family. Without that family, it resolves to Graphics; the renderer keeps one ordered Graphics submission and does not create an alias queue.
 
-With a dedicated lane, Graphics submits setup/G-buffer normalization, then an Async producer packet waits for that prefix and records shadow visibility, both caustic producers, and surfel GI. Hardware `dispatchRays` caustics are valid on the selected `VK_QUEUE_COMPUTE_BIT` family. AVBOIT keeps its raster phases on Graphics while depth warp and integration dispatch on Compute; deferred lighting and composite follow on Compute, and the final Graphics pass presents concurrent `compositeColor`. The ray-effect outputs remain Compute-local through lighting. See [Renderer Frame Flow](Renderer-Frame-Flow) for the full packet, optional lagged-lighting, and recovery contracts.
+With a dedicated lane, Graphics submits setup/G-buffer normalization, then an Async producer packet waits for that prefix and records shadow visibility, both caustic producers, and surfel GI. Hardware `dispatchRays` caustics are valid on the selected `VK_QUEUE_COMPUTE_BIT` family. In the normal dedicated plan, AVBOIT keeps its raster phases on Graphics while depth warp and integration dispatch on Compute; deferred lighting and composite follow on Compute, and the final Graphics pass presents concurrent `compositeColor`. The opt-in frame-lagged plan instead lights on Graphics from an accepted prior ray-effect snapshot while Compute produces the next snapshot. See [Renderer Frame Flow](Renderer-Frame-Flow) for the full packet, history, and recovery contracts.
 
 ## Refractive Caustics
 

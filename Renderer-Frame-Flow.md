@@ -71,12 +71,26 @@ AVBOIT preparation can grow the shared instance and typed-material buffers used 
 
 `render(framebuffer)` records the frame into distinct primary command lists. This keeps recording work independent while retaining an explicit, deterministic resource-state contract. The shadow-preparation list remains a prior Graphics submission; it exports final state after close-time `keepInitialState` restores so frame setup can import it instead of treating prepared trace resources as `Unknown`/undefined.
 
-The recorded frame is partitioned into:
+### Declarative frame execution plan
+
+`FrameExecutionPlan` is the single, bounded declaration of the renderer's frame packet graph. It is not a general-purpose frame graph: it resolves the renderer's constrained Graphics-fallback and dedicated-AsyncCompute schedules from the effective Compute lane, transparent-renderer presence, and the optional lagged-lighting history state.
+
+For each resolved frame, the plan owns:
+
+- packet lane selection and packet-to-packet predecessor edges
+- external accepted-token dependencies, including prior lagged-lighting history
+- work-to-packet and command-list routing
+- ordered submission batches
+- packet timing participation
+
+`RendererSystem` still records the work and owns resource-state handoffs, temporal commits, history lifetime, and recovery. This split keeps packet topology, command-list routing, submission ordering, and timing boundaries from becoming parallel sets of renderer conditionals.
+
+The normal dedicated schedule records these logical stages:
 
 1. **Graphics prefix:** mesh-view setup, scene-shading setup, deferred/CSG clears, opaque material and CSG G-buffer work, then one normalization pass for the G-buffer and trace inputs.
 2. **Async producer packet:** hardware RayQuery or software-BVH shadow visibility, hardware or software caustics, and surfel GI on either trace backend.
-3. **Hybrid AVBOIT chain:** Graphics pre-raster, AsyncCompute depth warp, Graphics extinction raster, AsyncCompute integration, and Graphics accumulation raster.
-4. **Async finish:** deferred lighting followed by deferred composite. These dispatches consume the current ray-effect results and AVBOIT result, write `opaqueColor`, then write concurrent `compositeColor`.
+3. **Graphics effects:** either one Graphics packet, or—when normal dedicated scheduling has transparent renderers—the hybrid AVBOIT chain: Graphics pre-raster, AsyncCompute depth warp, Graphics extinction raster, AsyncCompute integration, and Graphics accumulation raster.
+4. **Deferred finish:** deferred lighting followed by deferred composite. Normal dedicated scheduling runs these on AsyncCompute; active lagged-lighting scheduling runs them on Graphics.
 5. **Graphics present:** samples `compositeColor` into the presentation framebuffer.
 
 The G-buffer packet includes draw gathering, material/CSG uploads, interval peel and combine work, regular and CSG draws, and interval caps. After normalization, the producer packet and AVBOIT pre-raster work start from known compatible state. The AVBOIT cross-lane edges are intentionally serialized at each raster/dispatch boundary, while the initial Graphics pre-raster packet can overlap the ray-effect producer. Every fan-in rejects a conflicting resource state, sharing contract, or exclusive owner instead of inferring one.
@@ -85,9 +99,9 @@ A `CommandListResourceStateHandoff` is a state-tracker seed, not synchronization
 
 ### Graphics fallback
 
-When the async-compute lane is explicitly disabled or no dedicated compute-only family is available, the renderer retains a single ordered Graphics submission. It contains all twelve frame command lists — mesh-view setup, scene-shading setup, deferred clear, G-buffer, normalization, shadow, caustics, surfel GI, AVBOIT, lighting, composite, and present — in dependency order. No alias queue, cross-queue wait, or ownership transfer is introduced by this fallback.
+When the async-compute lane is explicitly disabled or no dedicated compute-only family is available, the plan emits one `GraphicsFallback` packet. It contains all twelve frame command lists—mesh-view setup, scene-shading setup, deferred clear, G-buffer, normalization, shadow, caustics, surfel GI, AVBOIT, lighting, composite, and present—in dependency order. No alias queue, cross-queue wait, or ownership transfer is introduced by this fallback.
 
-### Dedicated async compute
+### Normal dedicated async compute
 
 `DeviceCreationParameters::enableAsyncComputeLane` requests AsyncCompute by default. When that request resolves to a dedicated Compute family, the renderer submits an accepted Graphics/Compute topology:
 
@@ -107,10 +121,10 @@ flowchart TD
     Prepare["prepareResources"]
     ShadowPrep["Shadow preparation<br/>Graphics submission"]
     Dedicated{"Dedicated AsyncCompute<br/>effective?"}
-    Fallback["One ordered Graphics submission<br/>prefix + all remaining frame lists"]
+    Fallback["GraphicsFallback packet<br/>one ordered Graphics submission"]
     Prefix["Graphics prefix submission<br/>setup, G-buffer, normalize"]
     Compute["Async producer<br/>shadow, either caustic producer, surfel GI"]
-    Avboit["Hybrid AVBOIT<br/>Gfx pre → Compute warp → Gfx extinction<br/>→ Compute integration → Gfx accumulation"]
+    Effects["Graphics effects<br/>one packet, or hybrid AVBOIT:<br/>Gfx pre → Compute warp → Gfx extinction<br/>→ Compute integration → Gfx accumulation"]
     Finish["Async lighting + composite<br/>writes compositeColor"]
     Present["Graphics present<br/>samples compositeColor"]
 
@@ -118,10 +132,45 @@ flowchart TD
     Dedicated -->|no| Fallback
     Dedicated -->|yes| Prefix
     Prefix --> Compute
-    Prefix --> Avboit
+    Prefix --> Effects
     Compute --> Finish
-    Avboit --> Finish
+    Effects --> Finish
     Finish --> Present
+~~~
+
+### Frame-lagged async lighting
+
+`RendererSystem::setFrameLaggedAsyncLightingEnabled(true)` is opt-in and off by default. It requires a dedicated Compute lane and valid lagged-history targets. The mode intentionally trades one frame of shadow, caustic, and surfel-GI latency for overlap: Graphics lights the current G-buffer from an accepted prior snapshot while AsyncCompute produces this frame's replacement snapshot.
+
+After each enable or target recreation, the renderer bootstraps through the normal dedicated schedule. After the final Graphics presentation packet accepts, an execution-only AsyncCompute stash packet copies the three ray-effect outputs into history. Only an accepted stash token can activate lagged lighting on a later frame.
+
+On an active-history frame:
+
+1. Graphics prefix and the Async ray-effect producer start from the current frame's normalized inputs.
+2. Graphics effects remain on Graphics; the split Async AVBOIT chain is deliberately not selected in this mode.
+3. Graphics deferred lighting waits for the Graphics effects packet and the accepted **prior** history token, rather than the current producer. Graphics composite follows it.
+4. Graphics presentation waits for both the composite and the current Async producer, preserving the cross-frame resource lifetime boundary.
+5. The Async stash runs after accepted presentation and becomes the next frame's external history dependency.
+
+If no dedicated lane exists, the renderer retains the single Graphics fallback. If the history is absent, invalidated, or its capture is rejected, the plan remains on the established current-frame path until a new bootstrap stash is accepted. A dependent active-history lighting packet never substitutes a missing external token.
+
+~~~mermaid
+flowchart TD
+    Prefix["Graphics prefix"]
+    Producer["Async ray effects<br/>current shadow, caustics, surfel GI"]
+    Effects["Graphics effects<br/>including AVBOIT when needed"]
+    History["Accepted prior history<br/>shadow, caustic, surfel"]
+    Lighting["Graphics deferred lighting"]
+    Composite["Graphics deferred composite"]
+    Present["Graphics present"]
+    Stash["Async history stash<br/>for next frame"]
+
+    Prefix --> Producer
+    Prefix --> Effects
+    Effects --> Lighting
+    History --> Lighting
+    Lighting --> Composite --> Present --> Stash
+    Producer --> Present
 ~~~
 
 ## Draw Item Partitions
@@ -201,9 +250,7 @@ The persistent surfel field, snapshots, indirect arguments, first-use clear, cou
 
 After material, CSG, shadow, caustic, and surfel GI work, deferred lighting reads scene buffers, G-buffer/deferred targets, shadow visibility, caustic irradiance, and surfel indirect irradiance.
 
-The composite pass combines opaque and AVBOIT output into linear `compositeColor`. On the dedicated async schedule, deferred lighting and composite are Compute dispatches; the final Graphics pass samples `compositeColor` into the presentation framebuffer so presentation format and sRGB conversion stay on the raster path. The normal dedicated schedule has lighting wait for AVBOIT while Compute queue order already follows the ray-effect producer.
-
-An optional frame-lagged async-lighting mode can use an accepted prior snapshot of shadow, caustic, and surfel outputs to light the current G-buffer on Graphics while Compute produces the next snapshot. It bootstraps through the normal current-frame path after a toggle or target recreation and falls back to that path if history capture is not accepted.
+The composite pass combines opaque and AVBOIT output into linear `compositeColor`. On the normal dedicated schedule, deferred lighting and composite are Compute dispatches; the final Graphics pass samples `compositeColor` into the presentation framebuffer so presentation format and sRGB conversion stay on the raster path. The normal dedicated schedule has lighting wait for AVBOIT while Compute queue order already follows the ray-effect producer. The active lagged-lighting schedule instead runs lighting and composite on Graphics against the prior accepted ray-effect history; see [Frame-lagged async lighting](#frame-lagged-async-lighting).
 
 Once the frame's GPU work is recorded and submitted, the graphics module advances the global bindless descriptor heap's deferred-free clock next to the device garbage collection (`device->getDescriptorHeap().advanceFrame()`). This recycles heap slots freed during scene mutation after `s_MaxFramesInFlight` frames so they return to the free list instead of leaking; it is harmless when nothing was freed. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 
@@ -211,6 +258,6 @@ Once the frame's GPU work is recorded and submitted, the graphics module advance
 
 Renderer command recording includes GPU timing scopes such as frame, opaque regular, opaque CSG receiver surface, opaque CSG, shadow visibility, caustic photons, caustic resolve, surfel spawn, surfel age-free, surfel hash-build, surfel trace, surfel resolve, surfel upsample, deferred lighting, and AVBOIT passes. `RendererSystem` reserves query storage for the common scope set during resource validation so first-use timing does not depend on render-pass allocation. Shadow visibility timing covers the selected hardware/software shadow work, including the hybrid transparent software multiply pass when it runs.
 
-The Graphics fallback retains one submission ticket for the complete frame. A dedicated async frame instead has one ticket per accepted prefix, ray-effect producer, AVBOIT slice, lighting/composite, and present packet. Its `render.frame` transaction begins in the prefix and is published only when the final Graphics present packet is accepted, so it measures the Graphics critical path rather than summing concurrent queue durations. When both queue timestamp domains are supported, `render.async_shadow_effects_overlap` reports the measured ray-effect/initial-AVBOIT intersection.
+The Graphics fallback retains one submission ticket for the complete frame. A dedicated async frame instead has one ticket per timed prefix, ray-effect producer, AVBOIT slice, lighting, composite, and present packet. Packet identity is the timing key, so a normal plan change cannot leave a second timing-routing table behind; the optional history stash is execution-only and has no timing ticket. The `render.frame` transaction begins in the prefix and is published only when the final Graphics present packet is accepted, so it measures the Graphics critical path rather than summing concurrent queue durations. When both queue timestamp domains are supported, `render.async_shadow_effects_overlap` reports the measured ray-effect/initial-AVBOIT intersection.
 
 If a later async packet is rejected after the prefix was accepted, a non-publishing recovery endpoint retires the begun frame query instead of leaking it or publishing a partial frame. `RendererSystem` also implements `IFrameGraphContributor`, so frame graph capture can include renderer pass information when telemetry capture is enabled.

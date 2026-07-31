@@ -152,6 +152,10 @@ A required `VK_EXT_descriptor_buffer` transport. `DescriptorBufferManager` owns 
 
 A `QueueSubmissionToken` represents an accepted lane submission and its completion timeline value. A consumer uses it as an explicit dependency: a same-queue dependency is satisfied by queue order, while a distinct queue waits for that timeline value. Rejected submissions do not produce usable tokens.
 
+## Frame Execution Plan
+
+`FrameExecutionPlan` is the renderer's bounded declarative packet graph. It selects packet lanes, predecessor and external-token waits, work-to-packet command-list routing, submission-batch order, and timing participation from the effective AsyncCompute lane, transparency, and lagged-lighting history state. It is not a general-purpose frame graph: `RendererSystem` still records work and owns resource-state handoffs, temporal history, and recovery.
+
 ## Render Lane
 
 A render lane is a renderer-facing scheduling choice. Graphics is always available. AsyncCompute is requested by default and resolves to a dedicated compute-only Vulkan family only when suitable hardware exists; otherwise it resolves to Graphics without creating an alias queue. Callers can explicitly disable the request.

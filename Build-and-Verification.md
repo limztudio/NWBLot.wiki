@@ -145,6 +145,29 @@ The runner's parser/statistics self-test is available without target hardware:
 __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R '^nwb_async_shadow_m4_harness_unit$' --output-on-failure
 ```
 
+### Frame-lagged async-lighting target-hardware smoke
+
+`nwb_frame_lagged_async_lighting_smoke` is an opt-in, visible-window Vulkan check for the frame-lagged async-lighting lifecycle. It needs a dedicated compute-only queue family and a usable native display; a Graphics fallback exits with code `77` (skip), rather than claiming asynchronous coverage. The target uses the transparent-multi scene and starts with lagged lighting enabled.
+
+Build the executable and its cooked assets, then run the lifecycle harness:
+
+```sh
+__cmake/tool-venv/bin/cmake --preset linux-clang-x64 -DNWB_BUILD_TESTS=ON
+__cmake/tool-venv/bin/cmake --build --preset linux-clang-dbg --target nwb_frame_lagged_async_lighting_smoke
+
+python tests/ab/frame_lagged_async_lighting/run.py \
+  --executable <exec-dir>/frame_lagged_async_lighting_smoke \
+  --runtime-dir <build-dir>/Testing/smoke_runtime/dbg \
+  --logserver-executable <exec-dir>/logserver \
+  --gpu-validation
+```
+
+The runner requires this accepted lifecycle: bootstrap → active history → F1 current-frame fallback → F1 re-bootstrap → active history. It rejects Vulkan validation errors, unresolved async recovery, and failed/rejected history capture. Its parser/state-machine self-test does not require Vulkan:
+
+```sh
+__cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R '^nwb_frame_lagged_async_lighting_harness_unit$' --output-on-failure
+```
+
 ## Testbed Asset Build
 
 The Testbed build depends on cooked assets. When `nwb_resource_cooker` is available, the Testbed target automatically cooks assets from:
@@ -200,6 +223,7 @@ Common CTest target names include:
 - `nwb_assets_graphics_tests`
 - `nwb_descriptor_buffer_tests`
 - `nwb_async_shadow_m4_harness_unit`
+- `nwb_frame_lagged_async_lighting_harness_unit`
 - `nwb_crash_tests`
 - `nwb_telemetry_tests`
 - `nwb_logserver_crash_tests`
