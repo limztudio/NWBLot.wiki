@@ -154,11 +154,11 @@ A `QueueSubmissionToken` represents an accepted lane submission and its completi
 
 ## Render Lane
 
-A render lane is a renderer-facing scheduling choice. Graphics is always available. AsyncCompute resolves to a dedicated compute-only Vulkan family only when the experimental lane was requested before device creation and suitable hardware exists; otherwise it resolves to Graphics without creating an alias queue.
+A render lane is a renderer-facing scheduling choice. Graphics is always available. AsyncCompute is requested by default and resolves to a dedicated compute-only Vulkan family only when suitable hardware exists; otherwise it resolves to Graphics without creating an alias queue. Callers can explicitly disable the request.
 
 ## Resource Queue Sharing
 
-Common cross-lane inputs can be created for concurrent Graphics/AsyncCompute sharing when effective queue families differ. An exclusive cross-lane result instead uses paired release/acquire ownership transfers and an accepted submission dependency; the async shadow visibility image is the current example.
+Common cross-lane inputs can be created for concurrent Graphics/AsyncCompute sharing when effective queue families differ. The dedicated renderer route keeps its shadow, caustic, and surfel outputs exclusive to Compute through deferred lighting, while concurrent `compositeColor` crosses from Compute to the Graphics presentation pass. Other exclusive cross-lane results use paired release/acquire ownership transfers and accepted submission dependencies.
 
 ## Testbed
 

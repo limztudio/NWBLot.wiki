@@ -111,7 +111,7 @@ Cap rendering fills surfaces exposed by CSG operations. Cap behavior must stay a
 
 Transparent materials use the AVBOIT path. Material assets still drive transparent rendering; transparent rendering is not a separate untyped shader path.
 
-For surface-authored transparent materials, the cook generates transparent occupancy, extinction, and accumulate pixel shaders from the same `.bind` and `.surface` pair. The accumulate shader evaluates the material `.surface` hook, builds a BXDF surface, and dispatches the material's `.bxdf` before applying AVBOIT accumulation. Explicit-shader transparent materials fall back to the engine fixed transparent shaders.
+For surface-authored transparent materials, the cook generates transparent occupancy, extinction, and accumulate pixel shaders from the same `.bind` and `.surface` pair. The accumulate shader evaluates the material `.surface` hook, builds a BXDF surface, and dispatches the material's `.bxdf` before applying AVBOIT accumulation. Explicit-shader transparent materials receive the engine fixed transparent shader set. A cooked transparent material must carry all three AVBOIT shader references, while an opaque material carries none; build, serialization, and load validation reject a partial set.
 
 AVBOIT resources include:
 

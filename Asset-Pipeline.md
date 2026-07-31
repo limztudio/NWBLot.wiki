@@ -77,13 +77,15 @@ Shader assets are authored with `.nwb` metadata and Slang source. A shader asset
 - entry point
 - include roots
 
-The cook step compiles Slang to SPIR-V bytecode and writes deterministic runtime shader payloads. Runtime `Shader` assets load bytecode only. The cooker captures compiler stdout/stderr per variant: a nonzero compiler result is a cook failure with the captured diagnostics, while diagnostics emitted alongside successful bytecode are surfaced as warnings. Known expected Slang warning classes are suppressed at invocation so new ABI or source warnings remain visible.
+The cook step compiles Slang to SPIR-V bytecode and writes deterministic, versioned runtime shader payloads. Each payload preserves the authored entry-point spelling beside the bytecode; runtime `Shader` assets retain that entry point and bytecode, but never source strings, include roots, define combinations, or compiler state. The currently accepted target profiles are `spirv_1_5` and `spirv_1_5+spvrayquerykhr`; the latter is lowered to the base profile plus the explicit RayQuery capability.
+
+The cooker captures compiler stdout/stderr per variant. A nonzero compiler result is a cook failure with its captured diagnostics, and warnings are enabled as errors, so emitted diagnostics also prevent publication. It asks Slang to preserve the exact entry-point name in SPIR-V; runtime pipeline creation uses the recorded name rather than assuming a normalized `main` entry point.
 
 Before accepting a compiler result, the cooker clears stale output, reads the new binary, and rejects malformed output such as a non-word-aligned payload or missing SPIR-V magic. This makes a successful process exit insufficient on its own to publish a shader asset.
 
 Shared CPU/GPU shader ABI constants live under `impl/assets/graphics` in macro-only headers usable by both C++ and Slang.
 
-Shader bytecode validation is split by responsibility. The runtime `Shader` asset rejects invalid payload shape such as non-word-aligned bytecode or a missing SPIR-V magic word, then stores bytecode only. The graphics backend validates the full SPIR-V word stream before creating a shader module by scanning bounded instructions and resolving the requested entry point for the requested shader stage.
+Shader bytecode validation is split by responsibility. The runtime `Shader` asset rejects an invalid payload header or version, an empty entry point, non-word-aligned bytecode, or a missing SPIR-V magic word before storing the decoded entry point and bytecode. The graphics backend validates the full SPIR-V word stream before creating a shader module by scanning bounded instructions and resolving that recorded entry point for the requested shader stage.
 
 The material cook can also synthesize shader entries. Materials that declare `surface` get a generated G-buffer pixel shader in the cook cache; surface-authored transparent materials also get generated AVBOIT occupancy, extinction, and accumulate pixel shaders. Generated sources are prepared and compiled like other shader entries.
 
@@ -114,6 +116,8 @@ Each unique `.surface` source also receives a deterministic shadow-transmittance
 
 A material declares either `surface` or explicit `shaders`, not both. The normal generated path uses `surface`: the cook wraps the `.surface` hook with the engine pixel-shader authoring header and the material `.bind`, then points the material mesh stage at the shared engine mesh shader. If the material is transparent, the cook also wraps the same `.surface` hook with the AVBOIT occupancy, extinction, and accumulate authoring headers. Explicit `shaders` remains the direct stage-to-shader map.
 
+The transparent AVBOIT shader set is an atomic material contract: a transparent material must carry all three occupancy, extinction, and accumulate pixel-shader references, while an opaque material must carry none. The material builder, serializer, and runtime loader all enforce that rule, so malformed cooked data cannot activate a partial transparent pass.
+
 `refractive` classifies a material as a refractive caster for shadow and caustic work. It does not store refraction values in metadata; those values are produced by the `.surface` hook.
 
 Material-authored policy paths are project-rooted: `interface`, `surface`, `bxdf`, and explicit stage `shaders` use the `project/` virtual root and are resolved against the supplied asset roots during graphics volume preparation. Generated engine shader pieces are assigned by the cook rather than authored through material metadata.
@@ -134,7 +138,7 @@ Material runtime payloads contain:
 - typed block bytes
 - static material resource-reference records
 - per-stage shader references
-- optional AVBOIT occupancy, extinction, and accumulate pixel shader references
+- AVBOIT occupancy, extinction, and accumulate pixel shader references when and only when `transparent` is set
 - transparent flag
 - two-sided flag
 - refractive flag

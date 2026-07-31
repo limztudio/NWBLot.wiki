@@ -30,7 +30,7 @@ State groups owned by `RendererSystem` include:
 - AVBOIT state
 - ray tracing state, including scene BVH, hardware shadow, software shadow, caustic, and surfel GI concerns
 - prepared CSG frame state
-- validated frame command lists for setup, G-buffer, normalization, shadow visibility, caustics, surfel GI, AVBOIT, deferred lighting, and composite
+- validated frame command lists for setup, G-buffer, normalization, shadow visibility, caustics, surfel GI, AVBOIT, deferred lighting, composite, and presentation
 - validated shadow-preparation and AsyncCompute ownership-recovery command lists
 - shadow-preparation, setup, G-buffer, post-G-buffer fan-in, AsyncCompute, and ownership-recovery resource-state handoffs
 - prepared shadow visibility state
@@ -146,11 +146,11 @@ The deferred lighting pass samples the same visibility image either way. When no
 
 In debug builds, the ray tracing subsystem can run BVH self-tests: a sort self-test, a build self-test (which also validates refit as a second phase), and a scene BVH self-test.
 
-### Experimental async-compute scheduling
+### Async-compute scheduling
 
-Shadow algorithm selection is unchanged, but shadow visibility can be scheduled on the experimental logical AsyncCompute lane when it was requested before device creation and Vulkan exposes a dedicated compute-only family. Without that family, AsyncCompute resolves to Graphics; the renderer keeps one ordered Graphics submission and does not create an alias queue.
+Shadow algorithm selection is unchanged, but AsyncCompute is requested by default before device creation and becomes dedicated only when Vulkan exposes a compute-only family. Without that family, it resolves to Graphics; the renderer keeps one ordered Graphics submission and does not create an alias queue.
 
-With a dedicated lane, Graphics submits setup/G-buffer normalization, then a Compute packet waits for that prefix and records shadow visibility plus surfel GI on either trace backend. When hardware ray tracing is unavailable, its ordinary-compute caustic producer joins the same packet; hardware `dispatchRays` caustics remain in the concurrent Graphics-effects packet with AVBOIT. Compute releases `shadowVisibility`, selected software `causticIrradiance`, and `surfelIrradiance` to Graphics final for lighting, which then returns each released output to Compute for next-frame reuse. See [Renderer Frame Flow](Renderer-Frame-Flow) for the packet and recovery contracts. The path remains opt-in while dedicated-family target-driver validation, pixel parity, and performance evidence are collected.
+With a dedicated lane, Graphics submits setup/G-buffer normalization, then an Async producer packet waits for that prefix and records shadow visibility, both caustic producers, and surfel GI. Hardware `dispatchRays` caustics are valid on the selected `VK_QUEUE_COMPUTE_BIT` family. AVBOIT keeps its raster phases on Graphics while depth warp and integration dispatch on Compute; deferred lighting and composite follow on Compute, and the final Graphics pass presents concurrent `compositeColor`. The ray-effect outputs remain Compute-local through lighting. See [Renderer Frame Flow](Renderer-Frame-Flow) for the full packet, optional lagged-lighting, and recovery contracts.
 
 ## Refractive Caustics
 

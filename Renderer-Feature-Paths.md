@@ -6,11 +6,11 @@ The software/BVH ray tracing, shadow, caustic, and surfel-GI traversal paths sha
 
 `VK_EXT_descriptor_buffer` is required. The global heap and every pipeline layout use descriptor-buffer layouts, including per-generation TLAS blocks for hardware paths. Descriptor indexing remains required for non-uniform shader heap indexing, but there is no descriptor-indexing or classic descriptor-set transport to fall back to. AVBOIT, CSG, caustic, surfel, BVH, and shadow paths select their resources through the same heap contract.
 
-## Experimental Async Compute Lane
+## Async Compute Lane
 
-AsyncCompute is a logical renderer lane, requested before device creation. It becomes a dedicated Compute queue only when Vulkan exposes a separate compute-only family; otherwise it resolves to Graphics and keeps the normal one-submission Graphics path without creating an alias queue.
+AsyncCompute is a logical renderer lane requested by default through `DeviceCreationParameters::enableAsyncComputeLane`. It becomes a dedicated Compute queue only when Vulkan exposes a separate compute-only family; otherwise it resolves to Graphics and retains the normal one-submission Graphics path without creating an alias queue. Callers can explicitly disable the request.
 
-When the dedicated lane is effective, the Compute packet contains shadow visibility, surfel GI on either trace backend, and software caustics when hardware ray tracing is unavailable. Hardware caustics remain on Graphics because their producer uses `dispatchRays`, which a compute-only family is not assumed to support. Graphics prefix work produces common concurrent inputs; Compute releases its resolved `shadowVisibility`, selected software `causticIrradiance`, and `surfelIrradiance` outputs to Graphics; independent Graphics effects can overlap the packet; and Graphics final waits before lighting/composite and returns every released output for reuse. The feature remains opt-in while the target-hardware M4 pixel-parity and critical-path validation decision is pending. See [Renderer Frame Flow](Renderer-Frame-Flow) and [Build and Verification](Build-and-Verification).
+When the dedicated lane is effective, the Async producer packet contains shadow visibility, surfel GI on either trace backend, and both caustic producers. The selected family supports `VK_QUEUE_COMPUTE_BIT`, so the hardware `dispatchRays` producer is valid there as well as the software-BVH producer. AVBOIT keeps its required Graphics raster phases but moves depth warp and integration to the Compute lane in a strict Graphics → Compute → Graphics → Compute → Graphics chain. Deferred lighting and composite then run on Compute; Graphics presents only the concurrent `compositeColor` result. The ray-effect results (`shadowVisibility`, `causticIrradiance`, and `surfelIrradiance`) remain Compute-local through lighting rather than crossing to Graphics. Target-hardware M4 validation still measures parity and critical-path behavior, but it no longer controls the default request. See [Renderer Frame Flow](Renderer-Frame-Flow) and [Build and Verification](Build-and-Verification).
 
 ## Mesh Shader Path
 
@@ -258,7 +258,7 @@ GPU fault injection is opt-in via `NWB_ENABLE_GPU_FAULT_INJECTION`. The runtime 
 - unset or `0`: disabled
 - any nonzero unsigned value: injected fault address
 
-Device-lost handling captures the crash before debug-trapping error logs. AMD `VK_EXT_device_fault` vendor bytes are packaged as `gpu_crash.rgd`, NVIDIA Aftermath dumps as `gpu_crash.nv-gpudmp`, and the crash path should always emit at least a minimal `gpu_crash.txt`.
+Device-lost handling captures the crash before debug-trapping error logs. AMD `VK_EXT_device_fault` vendor bytes are packaged as `gpu_crash.rgd`, NVIDIA Aftermath dumps as `gpu_crash.nv-gpudmp`, and the crash path should always emit at least a minimal `gpu_crash.txt`. A loss observed during submit, queue/timeline wait, acquire, present, or device-idle becomes a sticky renderer-facing state: the renderer stops issuing dependent recovery work and requests device recreation instead of trying to reuse indeterminate resources.
 
 ## Testbed Observed Path
 

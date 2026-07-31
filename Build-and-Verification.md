@@ -48,7 +48,7 @@ Engine-only and Testbed-only variants also exist for each platform/configuration
 
 A Linux configure requires CMake 3.25 or later, Ninja, and the Clang/LLVM tools `clang`, `clang++`, `llvm-ar`, and `llvm-ranlib`. It also requires Vulkan development files (or `VULKAN_SDK` pointing to a discoverable `volk` header and library) and X11 development libraries. The Linux dependency setup calls `find_package(X11 REQUIRED)`, so X11 is required even when a Wayland session is used.
 
-`NWB_BUILD_RESOURCE_COOKER` is enabled by default. When it is enabled, `slangc` must be available on `PATH`, under `VULKAN_SDK`, or through `NWB_SLANGC_EXECUTABLE`.
+`NWB_BUILD_RESOURCE_COOKER` is enabled by default. When it is enabled, `slangc` must be available on `PATH`, in the repository-local `__cmake/slang` tool directory, under `VULKAN_SDK`, or through `NWB_SLANGC_EXECUTABLE`.
 
 Enabling `NWB_BUILD_TESTS` requires a Python 3 interpreter because the test suite registers script-backed checks.
 
@@ -108,7 +108,7 @@ __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R n
 
 ### Descriptor-buffer coverage
 
-The required descriptor-buffer Vulkan path has a focused headless suite. It skips when the host has no usable descriptor-buffer Vulkan device; a device admitted by the renderer must enable `VK_EXT_descriptor_buffer`. The suite covers descriptor-manager allocation/writes, current heap and layout shapes, ordinary final-state handoff, logical AsyncCompute fallback, and a dedicated-family Compute → Graphics → Compute probe. The dedicated probe exercises concurrent input, accepted timeline waits, frame-slot reuse, three-output shadow/software-caustic/surfel ownership fan-in and recovery, and failure injection; it skips cleanly when no compute-only family is available. It does not provide render or pixel-parity coverage.
+The required descriptor-buffer Vulkan path has a focused headless suite. It skips when the host has no usable descriptor-buffer Vulkan device; a device admitted by the renderer must enable `VK_EXT_descriptor_buffer`. The suite covers descriptor-manager allocation/writes, current heap and layout shapes, ordinary final-state handoff, logical AsyncCompute fallback, and a dedicated-family Compute → Graphics → Compute ownership probe. The dedicated cases exercise concurrent input, accepted timeline waits, frame-slot reuse, failure injection, Compute-local ray-effect results through deferred work, and the concurrent Compute-to-Graphics composite/presentation boundary; they skip cleanly when no compute-only family is available. They do not provide render or pixel-parity coverage.
 
 ```sh
 __cmake/tool-venv/bin/cmake --preset linux-clang-x64 -DNWB_BUILD_TESTS=ON
@@ -127,7 +127,7 @@ __cmake/tool-venv/bin/cmake --build --preset linux-clang-dbg --target \
   nwb_async_shadow_m4_async_benchmark
 ```
 
-Then run `tests/ab/async_shadow_m4/run.py` with the two generated executables, their runtime directory, and an artifact directory. The runner can enable Vulkan validation and emits JSON/Markdown reports. It rejects a Graphics fallback, requires measured `render.async_shadow_effects_overlap`, compares the `render.frame` critical path rather than summing queues, checks fixed-scene pixels, and scans validation/ownership logs. Exit code 77 is an environmental skip when the target does not expose a dedicated compute family. The implemented path remains opt-in until target-driver validation, pixel parity, and performance evidence are accepted. The same experimental Compute packet now also contains selected software-caustic and surfel-GI work; their distinct-family validation is separate from the shadow-focused M4 decision.
+Then run `tests/ab/async_shadow_m4/run.py` with the two generated executables, their runtime directory, and an artifact directory. The runner can enable Vulkan validation and emits JSON/Markdown reports. It rejects a Graphics fallback, requires measured `render.async_shadow_effects_overlap`, compares the `render.frame` critical path rather than summing queues, checks fixed-scene pixels, and scans validation/ownership logs. Exit code 77 is an environmental skip when the target does not expose a dedicated compute family. The runtime requests the lane by default; M4 remains the target-driver parity and performance validation step. The same Compute producer packet now includes both caustic producers and surfel GI, while AVBOIT, deferred lighting, and composite have their own dedicated-family validation slices beyond the shadow-focused M4 decision.
 
 ```sh
 python tests/ab/async_shadow_m4/run.py \

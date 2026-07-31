@@ -1,6 +1,6 @@
 # Shader and Material System
 
-NWBLot shader and material handling is cook-driven. Slang source, include metadata, shader variants, and material interface bindings are resolved during cooking. Runtime graphics consumes cooked SPIR-V bytecode and typed material payloads.
+NWBLot shader and material handling is cook-driven. Slang source, include metadata, shader variants, and material interface bindings are resolved during cooking. Runtime graphics consumes cooked, versioned shader payloads (exact entry point plus SPIR-V) and typed material payloads.
 
 ## Shader Source Layout
 
@@ -44,6 +44,8 @@ Shader metadata records:
 
 The cooker expands define combinations into shader variants and computes dependency/source checksums for cache and determinism. Dependency checks use stable alias roots for the repository, generated cook cache, generated material bind includes, and generated CSG modules.
 
+The accepted `target_profile` values are `spirv_1_5` and `spirv_1_5+spvrayquerykhr`. The cooker maps the latter to `spirv_1_5` plus its explicit RayQuery capability instead of passing an unrecognized profile through to Slang.
+
 ## Shader Compilation
 
 Shader compilation happens in cook targets under `NWB_COOK`. The shader cooker creates compiler requests containing:
@@ -58,7 +60,9 @@ Shader compilation happens in cook targets under `NWB_COOK`. The shader cooker c
 - source path
 - output path
 
-The runtime `Shader` asset stores SPIR-V bytecode only. It does not own source strings, include roots, define combinations, or compiler state.
+The compiler is invoked with warnings enabled as errors and with the option that preserves the authored entry-point identifier in SPIR-V. A nonzero compiler exit or any emitted diagnostic prevents that variant from being cooked. The runtime `Shader` asset stores a versioned payload containing that entry-point identifier and validated SPIR-V bytecode; it does not own source strings, include roots, define combinations, or compiler state.
+
+Shared CPU/GPU ABI and SPIR-V protocol constants are centralized in macro-only headers under `impl/assets/graphics`. Those headers are included by both C++ and Slang, so descriptor, AVBOIT, and renderer protocol values have one source of truth rather than parallel language-specific declarations.
 
 ## Shader Archive
 
@@ -101,7 +105,7 @@ For transparent materials authored with `surface`, the cook also generates per-m
 - the material's generated `.bind` interface include
 - the material's `.surface` hook
 
-The transparent draw binds these generated shaders so transparent alpha, extinction, and color come from the same surface and BXDF logic as the opaque path. Transparent materials authored with explicit `shaders` fall back to the engine fixed transparent shaders.
+The transparent draw binds these generated shaders so transparent alpha, extinction, and color come from the same surface and BXDF logic as the opaque path. Transparent materials authored with explicit `shaders` receive the engine transparent shader set instead. In both cases the cooked material must contain all three AVBOIT pass references; opaque materials must contain none. The cook, material serializer, and runtime loader reject a partial set.
 
 ## Material Metadata
 

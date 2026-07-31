@@ -37,17 +37,21 @@ This keeps references type-aware without embedding asset objects directly inside
 
 Runtime payload:
 
+- versioned shader header
+- authored entry-point string
 - SPIR-V bytecode bytes
 
-The runtime shader asset does not store Slang source. Cook-time code validates and compiles source; runtime code validates basic bytecode shape and consumes bytes through graphics shader module creation.
+The runtime shader asset does not store Slang source, include roots, or compiler state. Cook-time code validates and compiles source; runtime code validates the payload and consumes the stored bytecode through graphics shader module creation using the stored entry-point name.
 
 SPIR-V bytecode validation checks:
 
+- payload magic and supported payload version
+- non-empty entry-point name
 - byte size is at least one 32-bit word
 - byte size is word-aligned
 - first word matches SPIR-V magic
 
-Backend shader-module creation performs the deeper module check: the SPIR-V word stream must scan cleanly through bounded instructions, and the requested entry point must exist for the requested shader stage. A malformed instruction stream is reported as invalid SPIR-V rather than as a missing entry point.
+The cooker asks Slang to preserve the authored entry-point spelling in SPIR-V, and the backend uses that stored spelling. Backend shader-module creation performs the deeper module check: the SPIR-V word stream must scan cleanly through bounded instructions, and the stored entry point must exist for the requested shader stage. A malformed instruction stream is reported as invalid SPIR-V rather than as a missing entry point.
 
 ## Material
 
@@ -65,7 +69,7 @@ Runtime payload:
 - packed typed block bytes
 - static material resource-reference records
 - stage shader references
-- optional AVBOIT occupancy, extinction, and accumulate pixel shader references
+- AVBOIT occupancy, extinction, and accumulate pixel shader references when and only when `transparent` is set
 - transparent flag
 - two-sided flag
 - refractive flag
@@ -85,6 +89,8 @@ Supported metadata fields are:
 There is no `asset.alpha` material metadata field in the current schema.
 
 `bxdf` is required during cooking and selects the deferred lighting model for the material. A material declares exactly one of `surface` or explicit `shaders`: `surface` lets the cook generate the G-buffer pixel shader, assign the shared engine mesh shader, assign the shadow-transmittance model id, and generate transparent occupancy/extinction/accumulate shaders when `transparent` is set. `shaders` directly maps supported stages to authored shader assets.
+
+The AVBOIT references are all-or-none: transparent materials require all three pass shaders, and opaque materials require none. That invariant is checked while building, serializing, and loading a material asset.
 
 `refractive` is a caster classification for refractive shadow and caustic work. It is separate from `transparent`; the material `.surface` hook supplies refraction and transmission values.
 
