@@ -88,12 +88,12 @@ For each resolved frame, the plan owns:
 The normal dedicated schedule records these logical stages:
 
 1. **Graphics prefix:** mesh-view setup, scene-shading setup, deferred/CSG clears, opaque material and CSG G-buffer work, then one normalization pass for the G-buffer and trace inputs.
-2. **Async producer packet:** hardware RayQuery or software-BVH shadow visibility, hardware or software caustics, and surfel GI on either trace backend.
-3. **Graphics effects:** either one Graphics packet, or—when normal dedicated scheduling has transparent renderers—the hybrid AVBOIT chain: Graphics pre-raster, AsyncCompute depth warp, Graphics extinction raster, AsyncCompute integration, and Graphics accumulation raster.
+2. **Async producer packet:** hardware RayQuery or software-BVH shadow visibility, software-BVH caustics when hardware caustics are not selected, and surfel GI on either trace backend.
+3. **Graphics support/effects:** hardware `dispatchRays` caustics when selected, plus either one Graphics effects packet or—when normal dedicated scheduling has transparent renderers—the hybrid AVBOIT chain: Graphics pre-raster, AsyncCompute depth warp, Graphics extinction raster, AsyncCompute integration, and Graphics accumulation raster.
 4. **Deferred finish:** deferred lighting followed by deferred composite. Normal dedicated scheduling runs these on AsyncCompute; active lagged-lighting scheduling runs them on Graphics.
 5. **Graphics present:** samples `compositeColor` into the presentation framebuffer.
 
-The G-buffer packet includes draw gathering, material/CSG uploads, interval peel and combine work, regular and CSG draws, and interval caps. After normalization, the producer packet and AVBOIT pre-raster work start from known compatible state. The AVBOIT cross-lane edges are intentionally serialized at each raster/dispatch boundary, while the initial Graphics pre-raster packet can overlap the ray-effect producer. Every fan-in rejects a conflicting resource state, sharing contract, or exclusive owner instead of inferring one.
+The G-buffer packet includes draw gathering, material/CSG uploads, interval peel and combine work, regular and CSG draws, and interval caps. After normalization, the producer and Graphics support/effects branches start from known compatible state. Hardware caustics use the latter branch so they can overlap Compute shadow/surfel work. The AVBOIT cross-lane edges are intentionally serialized at each raster/dispatch boundary, while the initial Graphics pre-raster packet can overlap the ray-effect producer. Every fan-in rejects a conflicting resource state, sharing contract, or exclusive owner instead of inferring one.
 
 A `CommandListResourceStateHandoff` is a state-tracker seed, not synchronization or a resource-lifetime guarantee. It captures final texture/buffer state together with queue-sharing and exclusive-owner metadata. A separate accepted `QueueSubmissionToken` establishes execution completion: ordered submission is sufficient on one queue, while distinct queues wait on the producer timeline. `open()` and `close()` without a handoff retain their single-command-list behavior; `reset()` invalidates and clears a reusable handoff.
 
@@ -106,12 +106,12 @@ When the async-compute lane is explicitly disabled or no dedicated compute-only 
 `DeviceCreationParameters::enableAsyncComputeLane` requests AsyncCompute by default. When that request resolves to a dedicated Compute family, the renderer submits an accepted Graphics/Compute topology:
 
 1. **Graphics prefix** records setup, G-buffer, and normalization.
-2. **Async producer** waits for the prefix and records shadow visibility, either caustic producer, and surfel GI. The selected Compute family supports `VK_QUEUE_COMPUTE_BIT`, so hardware `dispatchRays` caustics join this packet as well as the software path.
-3. **Hybrid AVBOIT** starts its initial Graphics raster packet without waiting for the producer, then follows the Graphics → Compute → Graphics → Compute → Graphics dependency chain for depth warp, extinction, integration, and accumulation.
-4. **Async lighting and composite** follow the producer in Compute queue order and wait for final AVBOIT accumulation. Ray-effect outputs remain Compute-local; lighting writes concurrent `opaqueColor` and composite writes concurrent `compositeColor`.
+2. **Async producer** waits for the prefix and records shadow visibility, software-BVH caustics when selected, and surfel GI. Hardware `dispatchRays` caustics instead use the independent Graphics support branch.
+3. **Graphics support/effects** starts without waiting for the producer. It records hardware caustics when selected and follows the Graphics → Compute → Graphics → Compute → Graphics AVBOIT dependency chain when transparent renderers require it.
+4. **Async lighting and composite** wait for both producer branches, then run in Compute queue order. Shadow, software-caustic, and surfel outputs remain Compute-local; the hardware caustic result arrives through its Graphics-to-Compute state handoff. Lighting writes concurrent `opaqueColor` and composite writes concurrent `compositeColor`.
 5. **Graphics present** waits only for the composite token and samples `compositeColor` into the presentation framebuffer.
 
-The shared G-buffer, scene, tracing, descriptor-buffer, AVBOIT work buffers, and geometry inputs use Graphics/AsyncCompute concurrent sharing only when the effective families differ. `shadowVisibility`, `causticIrradiance`, `surfelIrradiance`, and their scratch/history remain exclusive to Compute because deferred lighting now consumes them there. `opaqueColor` and `compositeColor` are concurrent cross-lane resources; Graphics imports only the latter for presentation. If a dependent packet is rejected after Compute work has been accepted, a small Graphics recovery join waits on the latest accepted Compute token before reuse. If that join cannot be accepted, rendering is suspended and device recreation is requested rather than guessing resource state or execution completion.
+The shared G-buffer, scene, tracing, descriptor-buffer, AVBOIT work buffers, and geometry inputs use Graphics/AsyncCompute concurrent sharing only when the effective families differ. `shadowVisibility`, software-caustic resources, `surfelIrradiance`, and their private scratch/history remain exclusive to Compute because deferred lighting consumes them there. A selected hardware caustic result is produced on Graphics and handed off explicitly to Compute lighting. `opaqueColor` and `compositeColor` are concurrent cross-lane resources; Graphics imports only the latter for presentation. If a dependent packet is rejected after Compute work has been accepted, a small Graphics recovery join waits on the latest accepted Compute token before reuse. If that join cannot be accepted, rendering is suspended and device recreation is requested rather than guessing resource state or execution completion.
 
 That scheduling contract is:
 
@@ -123,8 +123,8 @@ flowchart TD
     Dedicated{"Dedicated AsyncCompute<br/>effective?"}
     Fallback["GraphicsFallback packet<br/>one ordered Graphics submission"]
     Prefix["Graphics prefix submission<br/>setup, G-buffer, normalize"]
-    Compute["Async producer<br/>shadow, either caustic producer, surfel GI"]
-    Effects["Graphics effects<br/>one packet, or hybrid AVBOIT:<br/>Gfx pre → Compute warp → Gfx extinction<br/>→ Compute integration → Gfx accumulation"]
+    Compute["Async producer<br/>shadow, software caustics, surfel GI"]
+    Effects["Graphics support/effects<br/>hardware dispatchRays caustics; one packet, or hybrid AVBOIT:<br/>Gfx pre → Compute warp → Gfx extinction<br/>→ Compute integration → Gfx accumulation"]
     Finish["Async lighting + composite<br/>writes compositeColor"]
     Present["Graphics present<br/>samples compositeColor"]
 
@@ -140,7 +140,7 @@ flowchart TD
 
 ### Frame-lagged async lighting
 
-`RendererSystem::setFrameLaggedAsyncLightingEnabled(true)` is opt-in and off by default. It requires a dedicated Compute lane and valid lagged-history targets. The mode intentionally trades one frame of shadow, caustic, and surfel-GI latency for overlap: Graphics lights the current G-buffer from an accepted prior snapshot while AsyncCompute produces this frame's replacement snapshot.
+`RendererSystem::setFrameLaggedAsyncLightingEnabled(true)` is opt-in and off by default. It requires a dedicated Compute lane and valid lagged-history targets. The mode intentionally trades one frame of shadow, caustic, and surfel-GI latency for overlap: Graphics lights the current G-buffer from an accepted prior snapshot while the current Graphics/AsyncCompute producer branches prepare the replacement snapshot.
 
 After each enable or target recreation, the renderer bootstraps through the normal dedicated schedule. After the final Graphics presentation packet accepts, an execution-only AsyncCompute stash packet copies the three ray-effect outputs into history. Only an accepted stash token can activate lagged lighting on a later frame.
 
@@ -219,7 +219,7 @@ Deferred lighting always samples the visibility image, so it must never contain 
 
 The renderer has one caustic irradiance target consumed by deferred lighting as additive, scene-referred light.
 
-On the Graphics fallback, both caustic producers remain in the normal ordered submission. With a dedicated AsyncCompute lane, both the software-BVH producer and the hardware `dispatchRays` producer join the Compute packet: `vkCmdTraceRaysKHR` is valid from the selected `VK_QUEUE_COMPUTE_BIT` family. The accumulator, half-resolution resolve/history, geometry cache, and resolved full-resolution `causticIrradiance` stay Compute-local through deferred lighting.
+On the Graphics fallback, both caustic producers remain in the normal ordered submission. With a dedicated AsyncCompute lane, software-BVH caustics run in the Compute producer, while hardware `dispatchRays` caustics run in the independent Graphics support/effects packet and overlap Compute shadow/surfel work. The hardware result is handed off to Compute deferred lighting; software caustic resources, including their accumulator, resolve/history, geometry cache, and resolved full-resolution `causticIrradiance`, stay Compute-local through lighting.
 
 During render:
 

@@ -118,26 +118,27 @@ __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R '
 
 ### Async-shadow M4 target-hardware validation
 
-The M4 A/B harness is an explicit target-hardware validation step, not a normal headless test. It needs a Vulkan adapter with a dedicated compute-only family and a visible X11/Xwayland session. Build the paired fixed-yaw stress binaries:
+The M4 A/B harness is an explicit target-hardware validation step, not a normal headless test. It needs a Vulkan adapter with a dedicated compute-only family and a visible X11/Xwayland session. From the repository root, use the one-command launcher:
 
 ```sh
-__cmake/tool-venv/bin/cmake --preset linux-clang-x64 -DNWB_BUILD_TESTS=ON
-__cmake/tool-venv/bin/cmake --build --preset linux-clang-dbg --target \
-  nwb_async_shadow_m4_sync_benchmark \
-  nwb_async_shadow_m4_async_benchmark
+python launcher.py async-shadow-m4
 ```
 
-Then run `tests/ab/async_shadow_m4/run.py` with the two generated executables, their runtime directory, and an artifact directory. The runner can enable Vulkan validation and emits JSON/Markdown reports. It rejects a Graphics fallback, requires measured `render.async_shadow_effects_overlap`, compares the `render.frame` critical path rather than summing queues, checks fixed-scene pixels, and scans validation/ownership logs. Exit code 77 is an environmental skip when the target does not expose a dedicated compute family. The runtime requests the lane by default; M4 remains the target-driver parity and performance validation step. The same Compute producer packet now includes both caustic producers and surfel GI, while AVBOIT, deferred lighting, and composite have their own dedicated-family validation slices beyond the shadow-focused M4 decision.
+The launcher configures the required test targets, builds both benchmarks and their cooked runtime assets, enables GPU validation, and writes a timestamped report directory under `__artifacts`. Forward runner options after `--`:
 
 ```sh
-python tests/ab/async_shadow_m4/run.py \
-  --sync-executable <exec-dir>/async_shadow_m4_sync_benchmark \
-  --async-executable <exec-dir>/async_shadow_m4_async_benchmark \
-  --runtime-dir <build-dir>/Testing/skinning_culling_benchmark_runtime/dbg \
-  --logserver-executable <exec-dir>/logserver \
-  --output-dir <artifact-dir> \
-  --gpu-validation
+python launcher.py async-shadow-m4 -- --measure-seconds 30
 ```
+
+The runner rejects a Graphics fallback, requires measured `render.async_shadow_effects_overlap`, compares the `render.frame` critical path rather than summing queues, checks fixed-scene pixels, and scans validation/ownership logs. Exit code 77 means the target has no dedicated compute family and is an environmental skip.
+
+Pixel capture and timing run in separate processes. After 96 rendered frames, the capture process suspends new render submissions while keeping its native event loop alive; the runner waits for that marker before capture so the sync and async images use the same temporal-history phase. Adjust that point only for a focused investigation:
+
+```sh
+python launcher.py async-shadow-m4 -- --pixel-capture-frames 128
+```
+
+The runtime requests the lane by default, but M4 remains the target-driver parity and critical-path validation step. The corrected dedicated topology keeps shadow visibility, software-BVH caustics, and surfel GI in the Compute producer; hardware `dispatchRays` caustics run in the independent Graphics support packet so they do not extend that Compute critical path. Revalidate this topology and its state handoffs on target hardware before treating the rollout as accepted.
 
 The runner's parser/statistics self-test is available without target hardware:
 

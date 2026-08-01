@@ -34,6 +34,7 @@ Start with the plain-language pages, then move into the implementation pages.
 ### 4. Assets
 
 - [Asset Pipeline](Asset-Pipeline): the full cook/load path.
+- [Texture Conversion](Texture-Conversion): the standalone LDR-to-UASTC authoring utility and its `.nwb`/`.tex` file contract.
 - [Asset Types](Asset-Types): shader, material, mesh, skin, skeleton, model, and CSG shape contracts.
 - [Cooked Volumes](Cooked-Volumes): volume segment publishing, loader mounting, and typed binary loading.
 - [Shader and Material System](Shader-and-Material-System): Slang cooking, shader archives, `.bind` files, `.surface` hooks, `.bxdf` lighting models, typed layouts, and material binding.

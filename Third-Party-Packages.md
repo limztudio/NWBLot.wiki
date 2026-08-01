@@ -82,6 +82,7 @@ Current top-level package directories and versions from `nwb_update.txt` on `mai
 | `CLI11` | `2.6.2` | `2026-04-21` |
 | `VulkanMemoryAllocator` | `3.4.0` | `2026-06-20T15:40:47Z` |
 | `aftermath` | `2.26 (GFSDK_Aftermath_Version_API 0x21A)` | `2026-06-20` |
+| `basis_universal` | `2.50 (commit 9bebe16726b3a61c8c213eeee3b7cffb462ef34e)` | `2026-08-01T14:36:24Z` |
 | `comgr` | `AMD_COMGR_INTERFACE_VERSION 3.0 (COMGR windows build 93)` | `2026-06-23T16:02:45Z` |
 | `comgr_utils` | `rdts-2026-06-11 (commit c99b131128d50bca3d76f0a4cde7993cfc947741)` | `2026-06-23T16:02:45Z` |
 | `curl` | `8.21.0` | `2026-07-14T16:03:35Z` |
@@ -96,11 +97,14 @@ Current top-level package directories and versions from `nwb_update.txt` on `mai
 | `oneTBB` | `2023.0.0 (TBB 12)` | `2026-07-14T16:03:35Z` |
 | `pevents` | `1.22.11` | `2026-06-23T16:02:45Z` |
 | `pix_events` | `commit 3a7e70dd (PIX3BLOB v2)` | `2026-06-20` |
+| `qoi` | `Basis Universal snapshot 9bebe16726b3a61c8c213eeee3b7cffb462ef34e` | `2026-08-01T14:10:30Z` |
 | `radeon_gpu_detective` | `1.6.3.0` | `2026-07-14T16:03:35Z` |
 | `rapidjson` | `1.1.0 (bundled system_info_utils snapshot)` | `2026-06-20T15:40:47Z` |
 | `rdf` | `1.4.2 (RDF_INTERFACE_VERSION 1.4)` | `2026-06-20T15:40:47Z` |
 | `rmv` | `1.15` | `2026-06-23T16:02:45Z` |
 | `system_info_utils` | `2.3` | `2026-06-23T16:02:45Z` |
+| `tinydds` | `Basis Universal snapshot 9bebe16726b3a61c8c213eeee3b7cffb462ef34e` | `2026-08-01T14:10:30Z` |
+| `tinyexr` | `Basis Universal snapshot 9bebe16726b3a61c8c213eeee3b7cffb462ef34e` | `2026-08-01T14:10:30Z` |
 | `tinyxml2` | `11.0.0` | `2026-06-23T16:02:45Z` |
 | `tsl` | `robin-map 1.4.1` | `2026-07-14T16:03:35Z` |
 | `ufbx` | `0.23.0` | `2026-07-14T16:03:35Z` |
@@ -110,6 +114,8 @@ Current top-level package directories and versions from `nwb_update.txt` on `mai
 | `zstd` | `1.5.7` | `2026-06-23T16:02:45Z` |
 
 The latest main-branch vendor refresh moved `miniz` to `3.1.2`. Upstream 3.1.x is integrated as `miniz.c` plus the split `miniz_tdef`, `miniz_tinfl`, and `miniz_zip` sources/headers, with a local CMake template generating the static-build `miniz_export.h` into the binary tree. The earlier `curl` and `ufbx` refresh remains in place: `curl` is a public-headers-plus-`lib/` import from the official release tarball, with generated autoconf `Makefile.in` files pruned and NWB-owned CMake integration kept local. The current integration update also records runtime-policy coverage for the engine-facing static vendors above; their refreshed metadata timestamps mark that local integration change.
+
+The current texture-converter refresh adds Basis Universal 2.50 as an offline static wrapper around only the encoder/transcoder sources required by `tex_conv`. Its bundled QOI, tinydds, and TinyEXR snapshots are lifted into the top-level package set, while the wrapper reuses the shared `miniz` and `zstd` packages. Optional OpenCL, ASTCENC, and Android ASTC-decompressor paths are disabled so the build remains offline and scoped to the converter.
 
 ## Related Build Invariants
 

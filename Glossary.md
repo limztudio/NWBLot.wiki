@@ -162,7 +162,7 @@ A render lane is a renderer-facing scheduling choice. Graphics is always availab
 
 ## Resource Queue Sharing
 
-Common cross-lane inputs can be created for concurrent Graphics/AsyncCompute sharing when effective queue families differ. The dedicated renderer route keeps its shadow, caustic, and surfel outputs exclusive to Compute through deferred lighting, while concurrent `compositeColor` crosses from Compute to the Graphics presentation pass. Other exclusive cross-lane results use paired release/acquire ownership transfers and accepted submission dependencies.
+Common cross-lane inputs can be created for concurrent Graphics/AsyncCompute sharing when effective queue families differ. The dedicated renderer route keeps its shadow, software-caustic, and surfel outputs exclusive to Compute through deferred lighting; hardware `dispatchRays` caustics run on the Graphics support branch and hand their result to Compute lighting. Concurrent `compositeColor` crosses from Compute to the Graphics presentation pass. Other exclusive cross-lane results use paired release/acquire ownership transfers and accepted submission dependencies.
 
 ## Testbed
 

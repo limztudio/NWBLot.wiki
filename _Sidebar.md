@@ -24,6 +24,7 @@
 ## Assets
 
 - [Asset Pipeline](Asset-Pipeline)
+- [Texture Conversion](Texture-Conversion)
 - [Asset Types](Asset-Types)
 - [Cooked Volumes](Cooked-Volumes)
 - [Shader and Material System](Shader-and-Material-System)
