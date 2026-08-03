@@ -35,6 +35,7 @@ Start with the plain-language pages, then move into the implementation pages.
 
 - [Asset Pipeline](Asset-Pipeline): the full cook/load path.
 - [Texture Conversion](Texture-Conversion): the `tex_conv` authoring tool plus the cooked 2D, cube, and volume texture-asset contract.
+- [FBX to NWB Conversion](FBX-to-NWB-Conversion): the `nwb_fbx_to_nwb` importer, package layouts, and canonical mesh-refresh workflow.
 - [Asset Types](Asset-Types): shader, material, texture, mesh, skin, skeleton, model, and CSG shape contracts.
 - [Cooked Volumes](Cooked-Volumes): volume segment publishing, loader mounting, and typed binary loading.
 - [Shader and Material System](Shader-and-Material-System): Slang cooking, shader archives, `.bind` files, `.surface` hooks, `.bxdf` lighting models, typed layouts, and material binding.

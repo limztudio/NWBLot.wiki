@@ -51,7 +51,7 @@ Runtime validation runs again when loading mesh payloads, so invalid cooked data
 
 ## Source Mesh Refresh
 
-`nwb_fbx_to_nwb` can refresh existing mesh `.nwb` sources as well as import FBX files. Passing a `.nwb` input, or passing `--refresh-nwb`, reads the authored mesh metadata, canonicalizes mesh streams, rewrites vertex references/indices, preserves the source line-ending style, and reports before/after counts for positions, normals, tangents, UVs, colors, skin weights, vertex references, and indices.
+`nwb_fbx_to_nwb` imports FBX scenes into this authored mesh/model data and can refresh existing mesh `.nwb` sources. Passing a `.nwb` input, or passing `--refresh-nwb`, reads the authored mesh metadata, canonicalizes mesh streams, rewrites vertex references/indices, preserves the source line-ending style, and reports before/after counts for positions, normals, tangents, UVs, colors, skin weights, vertex references, and indices. [FBX to NWB Conversion](FBX-to-NWB-Conversion) documents mesh selection, coordinate conversion, output layouts, and the complete command-line contract.
 
 Typical refresh usage:
 

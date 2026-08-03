@@ -25,6 +25,7 @@
 
 - [Asset Pipeline](Asset-Pipeline)
 - [Texture Conversion](Texture-Conversion)
+- [FBX to NWB Conversion](FBX-to-NWB-Conversion)
 - [Asset Types](Asset-Types)
 - [Cooked Volumes](Cooked-Volumes)
 - [Shader and Material System](Shader-and-Material-System)
