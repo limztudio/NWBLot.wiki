@@ -21,6 +21,7 @@ Project-specific authored assets live under project trees such as `Testbed/asset
 Common source asset forms include:
 
 - `.nwb` metadata files
+- `.tex` raw UASTC texture sidecars
 - `.slang` shader source
 - `.slangi` shader include files
 - `.bind` typed shader/material interface declarations
@@ -39,6 +40,7 @@ Examples of concrete cook ownership:
 
 - `impl/assets_shader` cooks shader assets
 - `impl/assets_material` cooks material assets and material binding metadata
+- `impl/assets_texture` cooks typed UASTC texture assets
 - mesh, skeleton, model, and CSG implementation modules cook their own runtime payloads (the `skin` asset is cooked inside `impl/assets_mesh`, not a separate `assets_skin` module)
 - `resource_cooker` orchestrates discovery, dependency handling, and volume publishing
 
@@ -59,7 +61,8 @@ Validation examples:
 - material `surface` and `bxdf` paths must resolve through asset roots
 - material and shader interface names must match
 - authored material parameter values must match their typed layout fields
-- material `texture2d` and `sampler` fields must use supported static fixtures in `material_constant` storage
+- material resource fields must use `material_constant` storage; `texture2d` accepts either a supported built-in fixture or one `[texture_asset("project/...")]` reference, while samplers currently use supported built-in fixtures
+- texture metadata must describe the complete contiguous UASTC mip chain, its dimension, and its same-directory `.tex` sidecar
 - shader dependencies must resolve through stable asset roots
 
 For material binding, the current path is typed-only at binding `6`. Generated typed `.bind` helpers are part of the contract. Shaders that include a generated material bind receive `NWB_MATERIAL_TYPED_BINDING == 1`; in the generated material path this is the pixel shader, while the shared mesh shader stays interface-free.
@@ -80,7 +83,7 @@ Material cooking packs:
 - material refractive-caster classification
 - typed block layout
 - packed parameter bytes
-- static texture/sampler fixture references and constant-word offsets
+- static material resource references (built-in fixtures or cooked Texture assets), their source kind, and constant-word offsets
 - stable instance identifiers
 
 When a material declares `surface` instead of explicit `shaders`, the cook generates a G-buffer pixel shader from the engine pixel-shader authoring header, the material `.bind`, and the `.surface` hook. It then assigns that generated pixel shader plus the shared engine mesh shader as the material's stage shaders.
@@ -88,6 +91,8 @@ When a material declares `surface` instead of explicit `shaders`, the cook gener
 For transparent surface-authored materials, the cook also generates AVBOIT occupancy, extinction, and accumulate pixel shaders from the same `.bind` and `.surface` pair. Shadow backends use the cooked shadow-transmittance id to dispatch the surface hook for transparent occluder transmittance, and caustic paths use the refractive material flag plus `.surface` refraction values to identify and trace refractive casters.
 
 Mesh/model/skinning cooking prepares renderer-usable geometry and animation data, including meshlet payloads, model hierarchy data, skin data, and skeleton pose data.
+
+Texture cooking validates the metadata/sidecar pair and packs the raw UASTC blocks, complete mip layout, color space, alpha flag, dimension, and depth into the typed `Texture` payload. The runtime loader can then create a 2D, cube, or 3D image from the mounted volume without rereading authoring files.
 
 ## Step 5: Publish Cooked Volumes
 
@@ -135,6 +140,7 @@ Typical examples:
 - render components reference mesh/material assets
 - skinning systems reference skin and skeleton assets
 - renderer systems resolve material shader variants through the shader archive
+- material preparation resolves cached cooked 2D texture assets into global sampled-image heap slots
 - CSG systems reference shape assets and evaluator shader support
 
 Renderer systems then upload or bind the GPU resources required for the current scene.

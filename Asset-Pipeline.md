@@ -15,6 +15,7 @@ This page is the overview. Detailed asset contracts are split across:
 Authored sources include:
 
 - `.nwb`: metadata and data declarations parsed by metascript.
+- `.tex`: raw UASTC texture sidecars paired with texture `.nwb` metadata.
 - `.slang`: Slang shader source.
 - `.slangi`: shared Slang include source.
 - `.bind`: typed material interface declarations.
@@ -55,7 +56,7 @@ At system level, that invariant passes through discovery, per-type cookers, stag
 flowchart TD
     Roots["Asset roots<br/>impl/assets<br/>Testbed/assets<br/>tests/smoke/assets"]
     Discover["resource_cooker discovers assets"]
-    TypeCookers["Registered cookers<br/>shader, material, mesh, skeleton, model, CSG, volume"]
+    TypeCookers["Registered cookers<br/>shader, material, texture, mesh, skeleton, model, CSG, volume"]
     Validate["Parse and validate<br/>metadata, dependencies, interfaces"]
     CompilePack["Compile and pack<br/>SPIR-V, typed material bytes, meshlets, model data"]
     Payloads["Per-type cooked payloads"]
@@ -109,7 +110,7 @@ The material interface comes from a `.bind` file. A `.bind` file declares typed 
 - `material_constant`: immutable material identity data.
 - `material_mutable`: default values that can be overridden by a `MaterialInstanceComponent`.
 
-The current material-resource ABI additionally accepts `texture2d` and `sampler` fields in `material_constant` blocks. They must use one of the fixed `[fixture(...)]` identities for the shared checker texture or linear-clamp sampler. The cooker serializes field identity, kind, fixture name, and constant-word offset; the renderer resolves a live global-heap slot later. Resource fields are not `parameters`, are not mutable overrides, and do not yet provide general texture/sampler asset import.
+The material-resource ABI accepts `texture2d` and `sampler` fields only in `material_constant` blocks. A `texture2d` field uses exactly one supported source: a built-in `[fixture(...)]` checker texture or a `[texture_asset("project/...")]` reference to a cooked 2D `Texture` asset. A sampler currently uses the built-in linear-clamp fixture. The cooker serializes field identity, kind, source kind, resource name, and constant-word offset; the renderer resolves a live global-heap slot later. Resource fields are not `parameters` and are not mutable overrides.
 
 `bxdf` is required during cooking. Each unique `.bxdf` source receives a deterministic shading-model id, and the cook emits the deferred lighting dispatch module that routes pixels to the material-authored BXDF. There is no engine default BXDF.
 
@@ -123,7 +124,7 @@ The transparent AVBOIT shader set is an atomic material contract: a transparent 
 
 Material-authored policy paths are project-rooted: `interface`, `surface`, `bxdf`, and explicit stage `shaders` use the `project/` virtual root and are resolved against the supplied asset roots during graphics volume preparation. Generated engine shader pieces are assigned by the cook rather than authored through material metadata.
 
-Typed material data is packed into deterministic block bytes. Static resource fields begin as zero slot words and are patched in a renderer-owned working copy after the fixed fixtures are registered in the global descriptor heap. Runtime rendering binds material typed storage through generated typed accessors at binding `6`; legacy string lookup/fallback material binding is not part of the current renderer path.
+Typed material data is packed into deterministic block bytes. Static resource fields begin as zero slot words and are patched in a renderer-owned working copy after built-in fixtures or cooked texture assets are resolved into the global descriptor heap. Runtime rendering binds material typed storage through generated typed accessors at binding `6`; legacy string lookup/fallback material binding is not part of the current renderer path.
 
 Material metadata fields are defined by `impl/assets_material/metadata.h`.
 
@@ -143,6 +144,14 @@ Material runtime payloads contain:
 - transparent flag
 - two-sided flag
 - refractive flag
+
+## Texture Assets
+
+A texture source is a `texture asset;` `.nwb` file paired with a same-directory raw UASTC `.tex` sidecar. The `impl/assets_texture` cooker validates the pinned UASTC 4x4 contract, color space, complete contiguous mip chain, dimension, depth, slice counts, and exact sidecar byte count before serializing a typed `Texture` payload.
+
+The current source contract supports `2d`, `cube`, and `volume` dimensions. Cube textures preserve six faces in `+X, -X, +Y, -Y, +Z, -Z` order; volume textures preserve ascending Z slices and reduce depth with each mip. See [Texture Conversion](Texture-Conversion) for authoring commands and the complete metadata contract.
+
+At runtime, `TextureAssetLoader` loads the typed asset through `AssetManager`, creates the corresponding device image, and registers a global sampled-image heap slot. It uses filtered ASTC 4x4 when supported and otherwise decodes the same UASTC blocks to RGBA8. Material `texture2d` fields consume only 2D texture assets today; cube and volume assets remain available through the typed loader for consumers that use their matching bindless descriptor classes.
 
 ## Mesh Assets
 
@@ -201,7 +210,7 @@ CSG shape metadata is cooked separately. Built-in runtime shapes include:
 - sphere
 - capsule
 
-Each registered shape type has a name, shader module include, parameter byte size, default parameter bytes, and a required CPU bounds callback (registration rejects a null callback). At runtime the built-in shapes are registered under namespaced names `engine/csg/plane`, `engine/csg/box`, `engine/csg/sphere`, and `engine/csg/capsule`. CSG receiver and cutter ECS components connect those shapes to renderer work.
+Each registered shape type has a name, shader module include, parameter byte size, default parameter bytes, and a required CPU bounds callback (registration rejects a null callback). Its cooked/runtime GPU type id is derived deterministically from the canonical shape name rather than registration order; the cooker and registry reject any collision. At runtime the built-in shapes are registered under namespaced names `engine/csg/plane`, `engine/csg/box`, `engine/csg/sphere`, and `engine/csg/capsule`. CSG receiver and cutter ECS components connect those shapes to renderer work.
 
 Built-in authored shape assets currently live under:
 
@@ -234,6 +243,7 @@ Several modules support asset cooking:
 
 - `impl/assets_shader` — compiles Slang to SPIR-V and records shader archive entries.
 - `impl/assets_material` — validates project-rooted material metadata, builds typed `.bind` layouts, assigns BXDF shading-model and shadow-transmittance ids, and emits generated material pixel shader, AVBOIT occupancy/extinction/accumulate pixel shaders, deferred BXDF, and shadow transmittance sources. The implementation is split by bind parsing, typed layout building, material metadata parsing, generated shader source, and dispatch codegen so cook contracts are easier to audit independently.
+- `impl/assets_texture` — validates and serializes UASTC texture metadata and sidecars; its runtime loader creates/caches global sampled-image resources.
 - `impl/assets_mesh` — cooks mesh and `skin` payloads (there is no separate `assets_skin`).
 - `impl/assets_skeleton`, `impl/assets_model` — cook skeleton and model payloads.
 - `impl/assets_csg` — cooks `csg_shape` metadata and generated shape includes.

@@ -89,6 +89,7 @@ Then read concrete asset modules:
 
 - `impl/assets_shader`
 - `impl/assets_material`
+- `impl/assets_texture`
 - mesh/model/skinning asset modules under `impl`
 
 After that, read the cooker:

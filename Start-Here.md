@@ -50,6 +50,7 @@ flowchart LR
 Source assets are human-authored files. Examples include:
 
 - `.nwb` metadata files
+- `.tex` raw UASTC texture sidecars
 - `.slang` shader files
 - `.slangi` shared shader include files
 - `.bind` material/shader interface files

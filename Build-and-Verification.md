@@ -225,10 +225,12 @@ Common CTest target names include:
 - `nwb_descriptor_buffer_tests`
 - `nwb_async_shadow_m4_harness_unit`
 - `nwb_frame_lagged_async_lighting_harness_unit`
+- `nwb_tex_conv_uastc_mips`
 - `nwb_crash_tests`
 - `nwb_telemetry_tests`
 - `nwb_logserver_crash_tests`
 - `nwb_testbed_window_capture_smoke`
+- `nwb_texture_capture_smoke`
 - `nwb_transparent_multi_capture_smoke`
 - `nwb_transparent_multi_sw_capture_smoke`
 - `nwb_caustic_sphere_capture_smoke`
@@ -255,7 +257,7 @@ python launcher.py smoke soft-shadow-test --backend sw
 python launcher.py smoke flicker-test --backend hw
 ```
 
-Available smoke scenes include `transparent-multi`, `transparent-csg`, `caustic-sphere`, `csg-visible`, `gi-test`, `stress-test`, `flicker-test`, and `soft-shadow-test`, with backend variants including `hw`, `sw`, and `compute` where configured. Add `--with-profile` to have the launcher build/start the log server and connect the launched app for profiling capture.
+Available smoke scenes include `texture`, `transparent-multi`, `transparent-csg`, `caustic-sphere`, `csg-visible`, `gi-test`, `stress-test`, `flicker-test`, and `soft-shadow-test`, with backend variants including `hw`, `sw`, and `compute` where configured. The `texture` scene generates a deterministic image, runs `tex_conv`, cooks the resulting texture asset, and captures material sampling of it. Add `--with-profile` to have the launcher build/start the log server and connect the launched app for profiling capture.
 
 Smoke-project diagnostic overrides such as spin angles, soft-shadow light size, and GPU timing file output are parsed through `tests/smoke/smoke_environment.h`. Keep new smoke diagnostics on that helper path instead of adding fixed-size per-project environment buffers.
 

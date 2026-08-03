@@ -8,6 +8,7 @@ Volumes give the engine one runtime loading path for cooked assets:
 
 - shader bytecode
 - materials
+- textures
 - meshes
 - skins
 - skeletons

@@ -160,27 +160,29 @@ Typed block classes:
 
 Material constant blocks represent immutable material identity/default data. Material mutable blocks represent default values that `MaterialInstanceComponent` may override.
 
-### Static Texture And Sampler Fixtures
+### Static Texture And Sampler References
 
-The current material-resource slice also permits `texture2d` and `sampler` fields, but only in a `material_constant` block and only with a supported static fixture:
+The material-resource ABI permits `texture2d` and `sampler` fields only in a `material_constant` block. Each resource field carries exactly one supported source:
 
 ```text
 [material_constant]
 struct NwbSurfaceMaterial {
-    [fixture("builtin/material_fixture/checker_rgba8")]
+    [texture_asset("project/textures/pattern")]
     texture2d base_color_map;
     [fixture("builtin/material_fixture/linear_clamp")]
     sampler base_color_sampler;
 };
 ```
 
-The cooker records the block/field identity, resource kind, fixture identity, and four-byte constant-word offset in the cooked material. It never serializes a `GpuDescriptorHandle`: descriptor slots are device-lifetime values, so the renderer resolves the fixture and patches a working copy of the constant typed bytes only after the global heap is available.
+For `texture2d`, `[fixture("builtin/material_fixture/checker_rgba8")]` selects the shared checker texture and `[texture_asset("project/...")]` selects a cooked 2D `Texture` asset. `texture_asset` names must be valid `project/` virtual paths. The only sampler source today is `[fixture("builtin/material_fixture/linear_clamp")]`.
 
-The supplied fixtures are a shared 2x2 RGBA8 checker texture and a shared linear-clamp sampler. Their patched slot words travel through the existing draw and trace typed-material uploads, so the same surface hook can sample them in normal rasterization, AVBOIT, CSG, transparent-shadow traversal, surfel GI, and caustics without a pipeline-local descriptor.
+The cooker records the block/field identity, resource kind, source kind, resource name, and four-byte constant-word offset in the cooked material. It never serializes a `GpuDescriptorHandle`: descriptor slots are device-lifetime values. Once the global heap is available, the renderer resolves built-ins or loads/caches the named texture asset through `AssetManager` and `TextureAssetLoader`, then patches a working copy of the constant typed bytes.
+
+The built-ins are a shared 2x2 RGBA8 checker texture and a shared linear-clamp sampler. A cooked texture asset receives its own cached sampled-image heap entry. In both cases the patched slot words travel through the existing draw and trace typed-material uploads, so the same surface hook can sample them in normal rasterization, AVBOIT, CSG, transparent-shadow traversal, surfel GI, and caustics without a pipeline-local descriptor.
 
 Generated Slang deliberately keeps opaque resource values out of the numeric block struct and loader. Instead it emits standalone `Texture2D<float4>` and `SamplerState` accessors that read the patched word and select the global sampled-image or sampler heap with non-uniform helpers.
 
-This is a fixture-backed ABI slice, not a general image-asset pipeline. Resource fields cannot appear in `material_mutable`, cannot be overridden by `MaterialInstanceComponent`, and cannot use material metadata `parameters`. General texture/sampler asset references, resource arrays, other texture dimensions, and per-instance resource overrides remain follow-up work.
+Resource fields cannot appear in `material_mutable`, cannot be overridden by `MaterialInstanceComponent`, and cannot use material metadata `parameters`. Resource arrays, custom sampler assets, non-2D material texture fields, and per-instance resource overrides remain follow-up work. The texture runtime itself supports cube and volume assets, but this material ABI deliberately accepts only the 2D descriptor class.
 
 The cook-time and runtime handoff for shaders, `.bind` files, and materials looks like this:
 
@@ -193,7 +195,7 @@ flowchart LR
     BxdfSource["Deferred lighting model<br/>.bxdf"]
     MaterialMeta["Material metadata<br/>.nwb"]
     ShaderCook["Shader cook<br/>variants + SPIR-V"]
-    BindCook["Bind cook<br/>typed layout + fixture refs"]
+    BindCook["Bind cook<br/>typed layout + resource refs"]
     GeneratedPS["Generated material PS"]
     GeneratedOccupancyPS["Generated AVBOIT occupancy/extinction PS"]
     GeneratedAvboitPS["Generated AVBOIT accumulate PS"]
@@ -247,7 +249,7 @@ Numeric field families include:
 - `half`, `half2`, `half3`, `half4`
 - `float`, `float2`, `float3`, `float4`
 
-The static-resource slice adds `texture2d` and `sampler` as distinct material-constant field kinds, not numeric field families. Each occupies one initially-zero, four-byte slot word in the constant payload; its cooked fixture reference determines how the renderer patches that word. Resource kind and placement participate in layout validation so a numeric `uint` cannot masquerade as a resource field.
+The static-resource slice adds `texture2d` and `sampler` as distinct material-constant field kinds, not numeric field families. Each occupies one initially-zero, four-byte slot word in the constant payload; its cooked built-in or texture-asset reference determines how the renderer patches that word. Resource kind and placement participate in layout validation so a numeric `uint` cannot masquerade as a resource field.
 
 Half fields are packed as 16-bit values. Typed blocks are padded to the material word size used by the renderer.
 
@@ -300,7 +302,7 @@ The renderer consumes material data in several places:
 - refractive caster classification for shadow and caustic work
 - material pass draw item gathering
 - typed material byte upload
-- static material texture/sampler fixture resolution and typed-slot patching
+- static material texture/sampler resource resolution and typed-slot patching
 - opaque pass rendering
 - CSG receiver surface/cap rendering
 - transparent AVBOIT pass rendering, including per-material occupancy, extinction, and accumulate shading

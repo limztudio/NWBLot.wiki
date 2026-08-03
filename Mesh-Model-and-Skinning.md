@@ -120,6 +120,10 @@ Supported skinning modes:
 - static mesh objects
 - skinned mesh objects
 
+Authored model metadata uses explicit named maps: `skeletons`, `static_meshes`, and `skinned_meshes`. The map key is the stable model-object name, rather than an implicit list position. `nwb_fbx_to_nwb` emits those maps directly for both standalone model packages and asset bunches: a static export contains a named `base` static-mesh object, while a skinned export contains named `skeleton` and `mesh` objects with their links made explicit.
+
+Object transforms are optional (identity when absent) and may be authored as a 3x4 affine matrix or a 4x4 matrix whose final homogeneous row is exactly `[0, 0, 0, 1]`. The cooker rejects non-finite values and non-affine 4x4 transforms before model expansion.
+
 Static mesh objects can optionally attach to a parent model object and parent joint. Their final transform is:
 
 ```text

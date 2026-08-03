@@ -2,7 +2,7 @@
 
 NWBLot routes every production renderer resource through one **Device-owned global descriptor heap**, addressed by an opaque 32-bit `GpuDescriptorHandle`. `VK_EXT_descriptor_buffer` is a required Vulkan device capability and is the only descriptor transport in the current renderer. Descriptor indexing remains a required shader capability for non-uniform heap indexing, but it is not a fallback transport.
 
-The heap supplies traversal geometry, raster mesh streams and frame buffers, deferred and AVBOIT inputs, scene/light buffers, CSG interval targets, ray-tracing/GI/shadow resources, material-authored texture/sampler fixtures, and ImGui texture/sampler bindings. The repository design notes in `docs/design/bindless-phase1-rhi-heap.md` and `docs/design/bindless-phase2-per-mesh-buffers.md` retain rollout history; this page describes the current contract.
+The heap supplies traversal geometry, raster mesh streams and frame buffers, deferred and AVBOIT inputs, scene/light buffers, CSG interval targets, ray-tracing/GI/shadow resources, cooked material texture assets and built-in sampler fixtures, and ImGui texture/sampler bindings. The repository design notes in `docs/design/bindless-phase1-rhi-heap.md` and `docs/design/bindless-phase2-per-mesh-buffers.md` retain rollout history; this page describes the current contract.
 
 ## Goal
 
@@ -60,7 +60,7 @@ The renderer-wide migration is complete:
 
 | Area | Current heap-backed resources |
 |---|---|
-| Mesh/material raster paths | mesh source streams; instance, typed-material, and mesh-view frame buffers, with typed shader aliases over shared tables and fixture-backed material sampled-image/sampler slots |
+| Mesh/material raster paths | mesh source streams; instance, typed-material, and mesh-view frame buffers, with typed shader aliases over shared tables and material sampled-image/sampler slots resolved from cooked texture assets or built-in fixtures |
 | Deferred and AVBOIT | G-buffer/fullscreen inputs, presentation and transparency targets, shared scene-shading and light-list buffers |
 | CSG | interval/peel/surface/cap intermediates through storage-image heap slots; one uniform context selects persistent input buffers, deferred target-generation slots, and interval-sample state |
 | Shadows, caustics, and surfel GI | traversal geometry plus the migrated scene, G-buffer, photon, resolve, temporal, and output resources |
@@ -68,7 +68,7 @@ The renderer-wide migration is complete:
 
 When a backing resource is replaced for growth or target recreation, the renderer acquires and publishes a new heap handle before retiring the old one. The deferred-free quarantine keeps old descriptor blocks alive for in-flight command lists.
 
-Material-authored resource fields do not add a material descriptor layout. The cooker stores a static fixture reference rather than a `GpuDescriptorHandle`; once the renderer owns a device, it registers the shared fixture texture and sampler in the existing set-8/set-9 heap tables and patches their slots into a working copy of the material constant bytes. Generated material accessors use the normal non-uniform sampled-image and sampler helpers, which lets raster, AVBOIT, CSG, and trace surface hooks share exactly the same resource binding contract.
+Material-authored resource fields do not add a material descriptor layout. The cooker stores a static resource reference—either a built-in fixture or a `project/` texture-asset path—rather than a `GpuDescriptorHandle`. Once the renderer owns a device, it registers the built-in resource or loads/caches the cooked 2D texture asset in the existing set-8/set-9 heap tables and patches the slot into a working copy of the material constant bytes. Generated material accessors use the normal non-uniform sampled-image and sampler helpers, which lets raster, AVBOIT, CSG, and trace surface hooks share exactly the same resource binding contract.
 
 ### Verification scope
 
@@ -122,7 +122,7 @@ The shader accessors live under `impl/assets/graphics/bindless/`:
 - Resource and sampler tables stay pinned at sets 8 and 9. TLAS blocks stay at set 10 and are generation-specific.
 - Every pipeline layout is descriptor-buffer compatible; pipeline-local layouts carry no resources and may carry push constants only.
 - Per-mesh traversal geometry is always fetched through the heap; the legacy bounded descriptor arrays and their scene caps are gone.
-- Material resource descriptors are resolved at runtime from cooked fixture references; no cooked material payload may contain a device-lifetime heap handle or introduce a pipeline-local material descriptor.
+- Material resource descriptors are resolved at runtime from cooked built-in or texture-asset references; no cooked material payload may contain a device-lifetime heap handle or introduce a pipeline-local material descriptor.
 - Active renderer code must not introduce descriptor pools, descriptor-set allocation/update/bind calls, update-after-bind, variable-count descriptors, or another non-heap resource transport.
 - Typed shader aliases may share one compatible Vulkan descriptor table, but every alias must preserve the declared class, format, and non-uniform-indexing requirements.
 

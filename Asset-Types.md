@@ -6,6 +6,7 @@ Current core engine asset types include:
 
 - `shader`
 - `material`
+- `texture`
 - `mesh`
 - `skin`
 - `skeleton`
@@ -103,7 +104,20 @@ Material block classes:
 
 Typed material fields support scalar/vector families for bool, signed/unsigned integer sizes, half, and float. Half values are represented as 16-bit payload data and typed layout blocks are padded to the material word size.
 
-The current static-resource slice adds `texture2d` and `sampler` fields only to `material_constant` blocks. A field must carry a supported `[fixture(...)]` identity: `builtin/material_fixture/checker_rgba8` for a sampled 2D texture or `builtin/material_fixture/linear_clamp` for a sampler. The payload stores the resource kind, field identity, fixture name, and four-byte constant-word offset, never a device descriptor handle. At runtime the renderer resolves the fixture into the global heap and patches the typed-byte working copy. Resource fields are not numeric material parameters and cannot be overridden per instance.
+The static-resource slice adds `texture2d` and `sampler` fields only to `material_constant` blocks. Every field has one supported source. A `texture2d` can use `[fixture("builtin/material_fixture/checker_rgba8")]` or `[texture_asset("project/...")]`; the latter names a cooked 2D `Texture` asset. A sampler currently uses `[fixture("builtin/material_fixture/linear_clamp")]`. The payload stores the resource kind, source kind, field identity, resource name, and four-byte constant-word offset, never a device descriptor handle. At runtime the renderer resolves the built-in or loads/caches the named texture asset into the global heap and patches the typed-byte working copy. Resource fields are not numeric material parameters and cannot be overridden per instance.
+
+## Texture
+
+`Texture` is a typed asset with type name `texture`. Its authored source is a versioned `texture asset;` metadata file paired with a raw UASTC `.tex` sidecar; the cooker validates and serializes both into one versioned runtime payload.
+
+Runtime payload data includes:
+
+- color space and alpha flag
+- dimension (`2d`, `cube`, or `volume`) and base width, height, and depth
+- the complete mip table, including per-mip dimensions, slice count, block grid, byte offset, and byte size
+- contiguous UASTC 4x4 blocks
+
+The runtime validates the payload before creating GPU resources. `TextureAssetLoader` creates a matching 2D, cube, or 3D image and global sampled-image heap entry. It uses filtered ASTC 4x4 when the device supports it; otherwise it decodes UASTC to RGBA8. Material `texture2d` references deliberately accept only the 2D descriptor class; cube and volume assets require a consumer with a matching bindless accessor.
 
 ## Mesh
 

@@ -4,7 +4,7 @@ This page defines common NWBLot terms in plain language. Most pages use these wo
 
 ## Asset
 
-An asset is named content that the engine can load. Examples include shaders, materials, meshes, skins, skeletons, models, and CSG shapes.
+An asset is named content that the engine can load. Examples include shaders, materials, textures, meshes, skins, skeletons, models, and CSG shapes.
 
 NWBLot assets are typed. A shader asset is loaded as a shader asset, a material as a material, and so on.
 

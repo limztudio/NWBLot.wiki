@@ -72,7 +72,7 @@ Authored `.bind` files do not need a `material_bind asset;` declaration.
 
 Half typed-layout support is append-only. Half fields are packed as 16-bit values, and typed blocks are padded to 4 bytes.
 
-The fixture-backed material resource slice permits `texture2d` and `sampler` only in `material_constant` blocks. Cooked resource references carry kind, fixture identity, field identity, and a constant-word offset; they must never serialize a device-lifetime descriptor handle. The renderer resolves those fixtures into the global heap and patches a working copy of the constant bytes. Resource fields are not material `parameters` or `MaterialInstanceComponent` overrides.
+The material resource slice permits `texture2d` and `sampler` only in `material_constant` blocks. A `texture2d` field may identify the built-in checker fixture or one cooked 2D `Texture` asset through `[texture_asset("project/...")]`; samplers currently identify the built-in linear-clamp fixture. Cooked resource references carry kind, source kind, resource identity, field identity, and a constant-word offset; they must never serialize a device-lifetime descriptor handle. The renderer resolves the built-in or cached texture asset into the global heap and patches a working copy of the constant bytes. Resource fields are not material `parameters` or `MaterialInstanceComponent` overrides.
 
 ## Renderer Invariants
 
@@ -107,6 +107,10 @@ Runtime graphics consumes cooked SPIR-V bytecode. Project-specific authored asse
 Shader assets validate basic bytecode shape at asset load, while backend shader-module creation validates the SPIR-V instruction stream and stage-specific entry point. Do not replace the backend module check with only magic-word validation or report malformed modules as ordinary missing-entry-point failures.
 
 Shader dependency checks use stable alias roots. Cooked asset payloads are expected to be deterministic for isolated cook checks.
+
+Texture metadata and its same-directory UASTC `.tex` sidecar must describe the exact complete contiguous mip chain. The cooker validates dimensions, slice counts, offsets, sizes, and the pinned UASTC contract before publication; runtime graphics must load the cooked typed `Texture` payload rather than the source pair.
+
+CSG shape type ids are a canonical name-derived cooked/runtime ABI. Do not restore insertion-order ids; both the cooker and runtime registry must reject a canonical-id collision.
 
 Cook success and byte-level determinism should be tracked separately.
 
