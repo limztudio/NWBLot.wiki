@@ -70,10 +70,10 @@ Third-party packages are vendored under `3rd_parties/` and integrated by reposit
 
 ## Linux Verification Commands
 
-On Linux in this repository, use the bundled CMake/CTest tools. The normal full preset enables the Testbed but does **not** enable internal test targets: `NWB_BUILD_TESTS` defaults to `OFF`. Enable it at configure time before invoking CTest:
+On Linux in this repository, use the bundled CMake/CTest tools. The full `linux-clang-x64` preset enables both Testbed and the internal test targets, so it is the normal verification entry point:
 
 ```sh
-__cmake/tool-venv/bin/cmake --preset linux-clang-x64 -DNWB_BUILD_TESTS=ON
+__cmake/tool-venv/bin/cmake --preset linux-clang-x64
 __cmake/tool-venv/bin/cmake --build --preset linux-clang-dbg
 __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg --output-on-failure
 ```
@@ -82,11 +82,11 @@ The full Linux verification path then separates normal debug test failures from 
 
 ```mermaid
 flowchart TD
-    Configure["Configure tests<br/>cmake --preset linux-clang-x64 -DNWB_BUILD_TESTS=ON"]
+    Configure["Configure tests<br/>cmake --preset linux-clang-x64"]
     Build["Build debug<br/>cmake --build --preset linux-clang-dbg"]
     Tests["Run debug CTest<br/>ctest --test-dir __cmake/build/linux-clang-x64 -C dbg"]
-    CookOne["Isolated cook root A<br/>impl/assets + Testbed/assets"]
-    CookTwo["Isolated cook root B<br/>impl/assets + Testbed/assets"]
+    CookOne["Isolated cook root A<br/>impl/assets + CoolStuff/Testbed/assets"]
+    CookTwo["Isolated cook root B<br/>impl/assets + CoolStuff/Testbed/assets"]
     Success["Record cook success"]
     Determinism["Compare cooked bytes"]
     Report["Separate failure category<br/>cook failure or byte drift"]
@@ -111,7 +111,7 @@ __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R n
 The required descriptor-buffer Vulkan path has a focused headless suite. It skips when the host has no usable descriptor-buffer Vulkan device; a device admitted by the renderer must enable `VK_EXT_descriptor_buffer`. The suite covers descriptor-manager allocation/writes, current heap and layout shapes, ordinary final-state handoff, logical AsyncCompute fallback, and a dedicated-family Compute → Graphics → Compute ownership probe. The dedicated cases exercise concurrent input, accepted timeline waits, frame-slot reuse, failure injection, Compute-local ray-effect results through deferred work, and the concurrent Compute-to-Graphics composite/presentation boundary; they skip cleanly when no compute-only family is available. They do not provide render or pixel-parity coverage.
 
 ```sh
-__cmake/tool-venv/bin/cmake --preset linux-clang-x64 -DNWB_BUILD_TESTS=ON
+__cmake/tool-venv/bin/cmake --preset linux-clang-x64
 __cmake/tool-venv/bin/cmake --build --preset linux-clang-dbg --target nwb_descriptor_buffer_tests
 __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R '^nwb_descriptor_buffer_tests$' --output-on-failure
 ```
@@ -124,7 +124,7 @@ The M4 A/B harness is an explicit target-hardware validation step, not a normal 
 python launcher.py async-shadow-m4
 ```
 
-The launcher configures the required test targets, builds both benchmarks and their cooked runtime assets, enables GPU validation, and writes a timestamped report directory under `__artifacts`. Forward runner options after `--`:
+The launcher configures the required test targets, builds both benchmarks and their cooked runtime assets, enables GPU validation, and writes a timestamped report directory under `.cozter/out/ab-results/async-shadow-m4/`. Forward runner options after `--`:
 
 ```sh
 python launcher.py async-shadow-m4 -- --measure-seconds 30
@@ -150,18 +150,13 @@ __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R '
 
 `nwb_frame_lagged_async_lighting_smoke` is an opt-in, visible-window Vulkan check for the frame-lagged async-lighting lifecycle. It needs a dedicated compute-only queue family and a usable native display; a Graphics fallback exits with code `77` (skip), rather than claiming asynchronous coverage. The target uses the transparent-multi scene and starts with lagged lighting enabled.
 
-Build the executable and its cooked assets, then run the lifecycle harness:
+The build-aware launcher configures the required test targets, builds the smoke executable and cooked assets, and enables GPU validation by default:
 
 ```sh
-__cmake/tool-venv/bin/cmake --preset linux-clang-x64 -DNWB_BUILD_TESTS=ON
-__cmake/tool-venv/bin/cmake --build --preset linux-clang-dbg --target nwb_frame_lagged_async_lighting_smoke
-
-python tests/ab/frame_lagged_async_lighting/run.py \
-  --executable <exec-dir>/frame_lagged_async_lighting_smoke \
-  --runtime-dir <build-dir>/Testing/smoke_runtime/dbg \
-  --logserver-executable <exec-dir>/logserver \
-  --gpu-validation
+python launcher.py frame-lagged-async-lighting
 ```
+
+Forward lifecycle-runner options after `--`, for example `python launcher.py frame-lagged-async-lighting -- --transition-timeout 30`. Use `--no-gpu-validation` only when the target environment requires it.
 
 The runner requires this accepted lifecycle: bootstrap → active history → F1 current-frame fallback → F1 re-bootstrap → active history. It rejects Vulkan validation errors, unresolved async recovery, and failed/rejected history capture. Its parser/state-machine self-test does not require Vulkan:
 
@@ -174,42 +169,37 @@ __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R '
 The Testbed build depends on cooked assets. When `nwb_resource_cooker` is available, the Testbed target automatically cooks assets from:
 
 - `impl/assets`
-- `Testbed/assets`
+- `CoolStuff/Testbed/assets`
 
-The cooked output is written under the runtime `res` directory, and the cooker cache lives under `__build_obj/asset_cache/...`.
+The cooked output is written under the runtime `res` directory, and the cooker cache lives under `__build_obj/c/<platform>/<arch>/<domain>`.
 
 ## Launcher
 
-The repository-level launcher configures, builds, and runs common executable targets, and can list the runnable smoke profiles:
+The repository-level launcher configures/builds generic executable targets and discovers terminal `launch.py` workflows below `CoolStuff/`, `tests/`, and `utilities/`. A grouping directory is a router; only a terminal launcher becomes a flat root command. `python launcher.py profiles` lists the current commands.
 
 ```sh
 python launcher.py run testbed --config dbg
 python launcher.py run nwb_resource_cooker -- --help
+python launcher.py testbed --config dbg
+python launcher.py smoke transparent-multi --backend hw
+python launcher.py fbx-to-nwb -- --help
+python launcher.py tex-conv -- --help
 python launcher.py profiles
 ```
 
-`python launcher.py smoke ...` forwards to `tests/smoke/launcher.py`. That launcher supplies `NWB_BUILD_TESTS=ON` when it configures a smoke profile, so it does not depend on a separately configured manual CTest build. Add `--with-profile` to a launcher run to build/start `nwb_logserver` and connect the application; add `--run-seconds <N>` for a bounded profiling capture.
+`python launcher.py smoke ...` routes through `tests/launch.py` and `tests/smoke/launch.py`; the smoke launcher supplies `NWB_BUILD_TESTS=ON` if it must configure. The current A/B root commands are `async-shadow-m4`, `bindless-parity`, and `frame-lagged-async-lighting`; their captures, logs, timing tables, and reports are local under `.cozter/out/ab-results/`. Add `--with-profile` to a launcher run to build/start `nwb_logserver` and connect the application; add `--run-seconds <N>` for a bounded profiling capture.
 
 ## Test Areas
 
 The targets in this section are configured only when `NWB_BUILD_TESTS=ON` was set during configuration.
 
-Important test areas:
+The source tree is grouped by purpose:
 
-- `tests/global`: global utilities, filesystem/archive, and low-level helpers.
-- `tests/math`: SIMD/scalar math behavior.
-- `tests/ecs`: core ECS behavior.
-- `tests/scene`: scene/camera components.
-- `tests/mesh`: mesh processing and tangent/frame behavior.
-- `tests/metascript`: lexer/parser behavior.
-- `tests/assets_graphics`: graphics asset cooking and validation.
-- `tests/descriptor_buffer`: headless required `VK_EXT_descriptor_buffer` manager, heap, layout, async-lane fallback, and dedicated-family ownership/timeline coverage.
-- `tests/csg`: CSG component/render support.
-- `tests/ecs_graphics`: renderer-facing ECS behavior.
-- `tests/crash`: crash packaging and GPU crash report behavior.
-- `tests/logger_server`: log server crash/report handling.
-- `tests/telemetry`: telemetry capture/codec behavior.
-- `tests/smoke`: window capture and rendering smoke tests.
+- `tests/common/` holds shared entry points, fixtures, and helpers; it is not a CTest suite.
+- `tests/unit/` holds deterministic subsystem, policy, and pure-Python helper tests. Its subdirectories cover global, math, ECS, scene, mesh, metascript, CSG, graphics, telemetry, and policy behavior.
+- `tests/integration/` holds asset/tool, crash, log-server, filesystem/process, FBX, and texture-conversion tests.
+- `tests/smoke/` holds runtime and hardware validation, including the required descriptor-buffer suite under `tests/smoke/descriptor_buffer/`.
+- `tests/ab/` holds manually launched measurement workflows. It is separate from CTest and keeps result artifacts local under `.cozter/out/ab-results/`.
 
 Common CTest target names include:
 
@@ -221,6 +211,7 @@ Common CTest target names include:
 - `nwb_ecs_scene_tests`
 - `nwb_ecs_csg_tests`
 - `nwb_ecs_graphics_tests`
+- `nwb_graphics_presentation_tests`
 - `nwb_assets_graphics_tests`
 - `nwb_descriptor_buffer_tests`
 - `nwb_async_shadow_m4_harness_unit`
@@ -265,7 +256,7 @@ Smoke tests are configured only when their dependencies are available. Window-ca
 
 ## Cook Convergence
 
-Linux convergence and deterministic cook checks are run by isolated two-root resource cooker invocations over `impl/assets` and `Testbed/assets`.
+Linux convergence and deterministic cook checks are run by isolated two-root resource cooker invocations over `impl/assets` and `CoolStuff/Testbed/assets`.
 
 The checks track cook success separately from byte-level determinism. This distinction matters because a cook can succeed while still producing non-identical bytes, and those are different failure modes.
 
@@ -284,11 +275,13 @@ For the Testbed build, CMake invokes the cooker with both engine assets and proj
 nwb_resource_cooker \
   --repo-root <repo> \
   --asset-root impl/assets \
-  --asset-root Testbed/assets \
+  --asset-root CoolStuff/Testbed/assets \
   --output-directory <runtime>/res \
-  --cache-directory <repo>/__build_obj/asset_cache/<platform>/<arch>/<domain> \
+  --cache-directory <repo>/__build_obj/c/<platform>/<arch>/<domain> \
   --configuration <dbg|opt|fin>
 ```
+
+For Linux convergence, invoke `__exec/linux/x64/full/<config>/resource_cooker` twice with independent output and cache roots, `--asset-root impl/assets`, `--asset-root CoolStuff/Testbed/assets`, and `--asset-type ""`. Record the success of each cook first, then compare their published bytes; a failed cook and a successful-but-byte-different pair are distinct outcomes.
 
 Cooked graphics/runtime data is consumed from the mounted volume at runtime. Runtime graphics does not compile shader source directly; shader-language compilation stays in cook targets.
 
@@ -303,7 +296,7 @@ The cooker accepts:
 - `--configuration`
 - `--asset-type`
 
-`--repo-root`, at least one `--asset-root`, and `--output-directory` are required. Multiple `--asset-root` values may be supplied. The Testbed build supplies both `impl/assets` and `Testbed/assets`.
+`--repo-root`, at least one `--asset-root`, and `--output-directory` are required. Multiple `--asset-root` values may be supplied. The Testbed build supplies both `impl/assets` and `CoolStuff/Testbed/assets`.
 
 When `--asset-type` is empty, the cooker runs through the registered cooker set rather than a single explicitly requested type.
 
@@ -314,7 +307,7 @@ When `--asset-type` is empty, the cooker runs through the registered cooker set 
 Run it with:
 
 ```sh
-__cmake/tool-venv/bin/cmake --preset linux-clang-x64 -DNWB_BUILD_TESTS=ON
+__cmake/tool-venv/bin/cmake --preset linux-clang-x64
 __cmake/tool-venv/bin/cmake --build --preset linux-clang-fin --target nwb_skinning_culling_benchmark
 __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C fin -R nwb_skinning_culling_benchmark --output-on-failure
 ```

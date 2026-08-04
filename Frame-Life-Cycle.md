@@ -38,7 +38,7 @@ Crash capture is installed early so failures during startup can still produce a 
 
 Project startup is where the engine becomes a specific application.
 
-The loader calls into project-provided callbacks. In the current repository, Testbed implements those callbacks in `Testbed/entry.cpp` and `Testbed/runtime.cpp`.
+The loader calls into project-provided callbacks. In the current repository, Testbed implements those callbacks in `CoolStuff/Testbed/entry.cpp` and `CoolStuff/Testbed/runtime.cpp`.
 
 Testbed creates an ECS world, registers engine systems, sets up renderer integration, creates startup scene entities, and installs runtime UI/control behavior.
 

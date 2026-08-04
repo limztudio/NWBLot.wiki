@@ -55,7 +55,7 @@ Several current engine rules matter when changing code:
 - Project code should request shutdown through `ProjectRuntimeContext::requestQuit`.
 - Runtime graphics should not parse authored `.nwb`, `.bind`, `.slang`, `.slangi`, `.surface`, or `.bxdf` files.
 - Shared reusable shader/material assets belong under `impl/assets`.
-- Project-specific authored assets belong under project trees such as `Testbed/assets` or `tests/smoke/assets`.
+- Project-specific authored assets belong under project trees such as `CoolStuff/Testbed/assets` or `tests/smoke/assets`.
 - The logger server is the sole normal name-symbol resolver; do not move sidecar loading or symbol-table upload ownership back into the logger client.
 
 ## Material Invariants
@@ -102,7 +102,7 @@ Software scene-BVH construction should keep the binned-SAH split policy with pri
 
 ## Asset Cook Invariants
 
-Runtime graphics consumes cooked SPIR-V bytecode. Project-specific authored assets live under project trees such as `Testbed/assets` and `tests/smoke/assets`; shared reusable shader and material-interface assets live under `impl/assets`.
+Runtime graphics consumes cooked SPIR-V bytecode. Project-specific authored assets live under project trees such as `CoolStuff/Testbed/assets` and `tests/smoke/assets`; shared reusable shader and material-interface assets live under `impl/assets`.
 
 Shader assets validate basic bytecode shape at asset load, while backend shader-module creation validates the SPIR-V instruction stream and stage-specific entry point. Do not replace the backend module check with only magic-word validation or report malformed modules as ordinary missing-entry-point failures.
 

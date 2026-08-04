@@ -113,7 +113,7 @@ The shader accessors live under `impl/assets/graphics/bindless/`:
 - `impl/assets/graphics/bindless/binding_slots.h` and `impl/assets/graphics/bindless/*.slangi` — shared shader ABI and typed accessors.
 - `impl/ecs_render/shared/renderer_frame_types.h` — per-generation target slot records.
 - `impl/ecs_render/raytrace/rt_swbvh.cpp` — per-mesh geometry registration and cache sweeps.
-- `tests/descriptor_buffer/descriptor_buffer_round_trip_tests.cpp` — descriptor-buffer contract coverage.
+- `tests/smoke/descriptor_buffer/descriptor_buffer_round_trip_tests.cpp` — descriptor-buffer contract coverage.
 
 ## Runtime Invariants
 

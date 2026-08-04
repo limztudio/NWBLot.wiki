@@ -44,6 +44,7 @@ Start with the plain-language pages, then move into the implementation pages.
 ### 5. Rendering
 
 - [Renderer](Renderer): renderer subsystem overview.
+- [HDR10 Presentation](HDR10-Presentation): HDR10/PQ opt-in, SDR fallback, and presentation encoding.
 - [Renderer Frame Flow](Renderer-Frame-Flow): detailed per-frame renderer sequence.
 - [Renderer Feature Paths](Renderer-Feature-Paths): mesh shader fallback, ray tracing, software BVH shadows, feature gates, and device policy.
 - [Bindless Descriptor Heap](Bindless-Descriptor-Heap): the global resource-addressing contract, renderer-wide heap migration, and required descriptor-buffer transport.

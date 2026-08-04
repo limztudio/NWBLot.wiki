@@ -79,6 +79,10 @@ The composite pass samples the renderer's accumulated outputs and writes to the 
 
 Deferred targets are recreated when the frame size changes. Composite pipeline creation also depends on presentation framebuffer compatibility.
 
+## HDR10 Presentation
+
+The effective presentation mode is selected per swapchain. Testbed requests HDR10 before device creation; when the active surface supports the HDR10/PQ format, deferred/AVBOIT RGB remains linear until the final presentation pass converts it to Rec.2020/PQ. Otherwise the renderer retains its SDR/sRGB presentation path. ImGui is encoded for the selected output mode as well. See [HDR10 Presentation](HDR10-Presentation).
+
 ## CSG Rendering
 
 CSG support is integrated into the renderer. Receiver components define which meshes can be affected, and cutter components define active shape operations.

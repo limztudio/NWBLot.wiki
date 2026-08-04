@@ -56,7 +56,7 @@ Runtime validation runs again when loading mesh payloads, so invalid cooked data
 Typical refresh usage:
 
 ```sh
-nwb_fbx_to_nwb path/to/mesh.nwb --refresh-nwb -o path/to/mesh.nwb --force -y
+python launcher.py fbx-to-nwb -- path/to/mesh.nwb --refresh-nwb -o path/to/mesh.nwb --force -y
 ```
 
 Refresh mode is meant to keep large authored mesh sources deterministic after importer or canonicalization changes. It is not an FBX import mode; options such as `--list-meshes` are rejected for `.nwb` refresh.
@@ -182,7 +182,7 @@ Per-frame responsibility:
 
 The bounds update uses one 128-thread workgroup per meshlet. Its portable default is a groupshared-tree reduction. `NWB_SKINNED_MESH_BOUNDS_USE_WAVE_REDUCE` exposes an alternate two-stage implementation: each subgroup produces a partial with wave operations, then a small groupshared fold combines the subgroup results. This avoids assuming that one wave spans the whole workgroup.
 
-The alternate was measured as a local improvement on the AMD/RADV capture machine, but it remains disabled by default. Vulkan 1.3 alone does not guarantee the required subgroup arithmetic, so a future production variant must capability-gate it before opting in. The reproducible device-specific capture and timing notes live in `tests/ab/meshlet_bounds_ab/`; they are investigation evidence rather than a portable regression target.
+The alternate was measured as a local improvement on the AMD/RADV capture machine, but it remains disabled by default. Vulkan 1.3 alone does not guarantee the required subgroup arithmetic, so a future production variant must capability-gate it before opting in. Treat the historical local measurement as investigation evidence rather than a portable regression target.
 
 ## Renderer Consumption
 

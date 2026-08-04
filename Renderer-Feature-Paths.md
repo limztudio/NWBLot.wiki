@@ -18,6 +18,10 @@ When the dedicated lane is effective, the Async producer packet contains shadow 
 
 In an active frame, Graphics deferred lighting and composite consume the prior snapshot while AsyncCompute produces the current ray effects. Graphics presentation waits for both the Graphics composite and the current producer before an Async stash captures the next snapshot. The active mode keeps AVBOIT on Graphics rather than selecting the split async AVBOIT chain. A toggle, target recreation, missing history, or rejected history capture returns the next frame to the current-frame bootstrap path. See [Renderer Frame Flow](Renderer-Frame-Flow) and [Frame-lagged async-lighting target-hardware smoke](Build-and-Verification#frame-lagged-async-lighting-target-hardware-smoke).
 
+
+## HDR10 Presentation
+
+HDR10 is a project opt-in rather than a required device feature. A compatible surface selects the 10-bit Rec.2020/PQ swapchain; unavailable HDR10 colorspace or surface support retains SDR rather than disabling the renderer. The loader can force SDR with `--sdr`. See [HDR10 Presentation](HDR10-Presentation).
 ## Mesh Shader Path
 
 Materials expose mesh and pixel stages for the ECS renderer.
@@ -89,16 +93,9 @@ Hardware shadow slot `7` is intentionally unused. It formerly held the per-insta
 
 The former per-mesh geometry descriptor arrays (index, attribute, position, and SW node buffers) were **removed** from local resource layouts and routed through the global [Bindless Descriptor Heap](Bindless-Descriptor-Heap). The shadow instance record (`NwbRtInstanceMaterialGpu`) carries per-buffer heap slots, while its former GPU `meshSlot` word is ABI-reserved; every trace pass reads geometry through `NwbHeapRawBuffer` / `NwbHeapBvhNodes`. The removed `MESH_*` values remain gaps in the shared shader ABI, never values to renumber. This also retired the fixed 32-mesh (hardware) / 64-mesh (software) scene cap the inline-RayQuery compute descriptor budget had forced; the per-mesh backing arrays are now dynamic.
 
-### Manual A/B harness
+### Manual A/B workflows
 
-The opaque fast path has two manual Linux/X11 A/B helpers under `tests/ab/shadow_opaque_fastpath/`. They expect the `full/opt` smoke binaries to have been built and are not CTest registrations:
-
-```sh
-python3 tests/ab/shadow_opaque_fastpath/capture_soft_shadow.py /tmp/opaque-fastpath.bmp
-python3 tests/ab/shadow_opaque_fastpath/stress_timing.py /tmp/opaque-timing.txt /tmp/opaque-log.txt 40
-```
-
-The capture script freezes the soft-shadow scene yaw and captures side-by-side opaque and glass casters under three coloured soft lights. The timing script records GPU pass timings plus the `FpsProbe` log from the stress scene. Use these to compare like-for-like builds; the repository does not publish a performance acceptance threshold for this path.
+The retired opaque-fast-path scripts are not part of `main`. Reproducible manual workflows now use the discovered root commands `async-shadow-m4`, `bindless-parity <soft-shadows|caustics|surfel-gi>`, and `frame-lagged-async-lighting`. They retain captures, logs, timing tables, diff images, and reports locally under `.cozter/out/ab-results/`; see [Build and Verification](Build-and-Verification).
 
 When soft-shadow resources are ready, the hardware path runs `shadow_rayquery_soft_cs`: one half-resolution thread casts cone-jittered opaque RayQuery samples from the light's physical source and writes the averaged result into the same `shadowSoftHalfA` target used by the software soft trace. The shared geometry downsample, optional temporal reproject-merge, scalar a-trous denoise, and bilateral upsample chain then writes the full-resolution visibility target consumed by deferred lighting. A zero-radius light samples the axis exactly and collapses to the hard-shadow result through the same chain.
 

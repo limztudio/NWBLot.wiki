@@ -1,0 +1,51 @@
+# HDR10 Presentation
+
+NWBLot supports HDR10/PQ presentation as an opt-in project preference. It preserves the normal SDR path when the active Vulkan surface cannot support HDR10.
+
+## Project Opt-in
+
+Projects configure graphics before device creation through `ConfigureProjectGraphics(Core::Graphics&)`. Request HDR10 with:
+
+```cpp
+bool ConfigureProjectGraphics(Core::Graphics& graphics){
+    return graphics.setHDR10OutputEnabled(true);
+}
+```
+
+`setHDR10OutputEnabled` is a pre-device setting. It returns false after device creation, so a project must not try to switch presentation mode during a live renderer session.
+
+The Testbed requests HDR10 alongside its required bindless heap ABI in `CoolStuff/Testbed/entry.cpp`. Requesting HDR does not make it mandatory: the effective output remains a property of the selected display surface.
+
+## User Override
+
+The loader accepts `--sdr` to force SDR presentation even when a project requests HDR10:
+
+```sh
+python launcher.py run testbed -- --sdr
+```
+
+This is a startup option. It changes the graphics request before the device and swapchain are created.
+
+## Vulkan Negotiation and Fallback
+
+HDR10 is selected only when all of the following are true:
+
+- the project requested HDR10;
+- the instance enabled `VK_EXT_swapchain_colorspace`; and
+- the active surface advertises `VK_FORMAT_A2B10G10R10_UNORM_PACK32` with `VK_COLOR_SPACE_HDR10_ST2084_EXT`.
+
+When those conditions hold, the swapchain uses a 10-bit Rec.2020/PQ surface and reports `HDR10` as its output mode. If the extension or surface format is unavailable, swapchain creation continues with a compatible SDR sRGB format and records an essential fallback message instead of rejecting the device. The swapchain log includes the effective format, color space, and `HDR10/PQ` or `SDR/sRGB` output mode.
+
+`VK_EXT_hdr_metadata` is optional. When it is enabled for an HDR10 swapchain, the backend supplies Rec.2020/D65 metadata for a 1,000-nit mastering target.
+
+## Rendering Contract
+
+Scene rendering, deferred composition, and AVBOIT retain linear radiance until the final Graphics presentation pass. For HDR10 that pass converts scene Rec.709 values to Rec.2020, maps reference white to 203 nits with a shoulder toward the 1,000-nit mastering peak, and applies ST.2084/PQ before writing the 10-bit swapchain image.
+
+The SDR path remains the existing sRGB presentation path. HDR-aware opaque and AVBOIT shading preserve linear RGB highlights above one until final presentation; alpha remains bounded coverage. ImGui is encoded separately as sRGB-to-linear Rec.2020/PQ at a 203-nit paper white, so UI is not accidentally interpreted as linear scene radiance.
+
+## Verification
+
+`nwb_graphics_presentation_tests` covers surface-format selection: HDR10 is preferred when available, SDR is selected when HDR10 is unavailable or its colorspace extension was not enabled, and unsupported surfaces are rejected. HDR policy also has ECS/AVBOIT coverage. Run the normal full Linux debug verification described in [Build and Verification](Build-and-Verification).
+
+Related pages: [Project API](Project-API), [Runtime Boot](Runtime-Boot), [Renderer](Renderer), [Renderer Frame Flow](Renderer-Frame-Flow), and [Testbed](Testbed).

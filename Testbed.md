@@ -76,12 +76,16 @@ The Testbed UI is an ECS `UiComponent` with an ImGui draw callback. The current 
 
 The UI system renders after the scene renderer in the render pass list.
 
+## Presentation Output
+
+Testbed requests HDR10 presentation from `ConfigureProjectGraphics` before device creation. On a surface that advertises the HDR10/PQ swapchain format, the renderer presents HDR10; otherwise it logs the reason and continues with SDR. Run Testbed with `python launcher.py run testbed -- --sdr` to force the SDR path. See [HDR10 Presentation](HDR10-Presentation).
+
 ## Asset Cooking
 
 The Testbed target automatically cooks assets when `nwb_resource_cooker` is available. It scans:
 
 - `impl/assets`
-- `Testbed/assets`
+- `CoolStuff/Testbed/assets`
 
 The output is written to the runtime `res` directory. The runtime loader then mounts the cooked `graphics` volume from that directory.
 

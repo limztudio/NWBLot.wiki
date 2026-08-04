@@ -16,7 +16,7 @@ Source content is edited under engine and project asset roots.
 
 Shared reusable engine assets live under `impl/assets`. These include common graphics shader code, renderer support shaders, CSG shape assets, scene/mesh shader ABI helpers, and shared material interface support.
 
-Project-specific authored assets live under project trees such as `Testbed/assets`. These include Testbed materials, meshes, and project shader files.
+Project-specific authored assets live under project trees such as `CoolStuff/Testbed/assets`. These include Testbed materials, meshes, and project shader files.
 
 Common source asset forms include:
 
@@ -104,7 +104,7 @@ The handoff from authored source to runtime asset loading looks like this:
 
 ```mermaid
 flowchart TD
-    Authored["Authored asset roots<br/>impl/assets<br/>Testbed/assets"]
+    Authored["Authored asset roots<br/>impl/assets<br/>CoolStuff/Testbed/assets"]
     Discover["resource_cooker discovers source assets"]
     Cookers["Registered cookers validate by asset type"]
     Payloads["Cooked binary payloads"]

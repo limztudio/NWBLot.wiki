@@ -24,7 +24,7 @@ Authored sources include:
 
 The cook step is where shader-language compilation, metadata validation, typed material layout generation, and runtime payload construction happen. Runtime graphics consumes cooked shader bytecode and cooked asset records.
 
-Source files live under asset roots. Shared engine assets live under `impl/assets`; project-specific authored assets live under project trees such as `Testbed/assets` and `tests/smoke/assets`.
+Source files live under asset roots. Shared engine assets live under `impl/assets`; project-specific authored assets live under project trees such as `CoolStuff/Testbed/assets` and `tests/smoke/assets`.
 
 Cook entry points supply asset roots explicitly. Core asset-path helpers do not infer `impl/assets`; a full graphics cook that needs both shared engine assets and project assets passes both roots.
 
@@ -54,7 +54,7 @@ At system level, that invariant passes through discovery, per-type cookers, stag
 
 ```mermaid
 flowchart TD
-    Roots["Asset roots<br/>impl/assets<br/>Testbed/assets<br/>tests/smoke/assets"]
+    Roots["Asset roots<br/>impl/assets<br/>CoolStuff/Testbed/assets<br/>tests/smoke/assets"]
     Discover["resource_cooker discovers assets"]
     TypeCookers["Registered cookers<br/>shader, material, texture, mesh, skeleton, model, CSG, volume"]
     Validate["Parse and validate<br/>metadata, dependencies, interfaces"]
@@ -265,7 +265,7 @@ Cooked payloads are expected to be deterministic. Determinism work includes:
 - deterministic meshlet and skeleton payload serialization
 - staged volume publication
 
-Determinism is verified by the Linux convergence procedure rather than by an automated in-tree byte-diff test: the asset cook tests only assert that a cook succeeds. The convergence procedure runs isolated two-root cooks over `impl/assets` and `Testbed/assets` and tracks two separate outcomes:
+Determinism is verified by the Linux convergence procedure rather than by an automated in-tree byte-diff test: the asset cook tests only assert that a cook succeeds. The convergence procedure runs isolated two-root cooks over `impl/assets` and `CoolStuff/Testbed/assets` and tracks two separate outcomes:
 
 - whether the cook succeeds
 - whether independent cook outputs are byte-identical

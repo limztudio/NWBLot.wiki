@@ -142,7 +142,7 @@ flowchart LR
 The Testbed build writes cooker cache data under:
 
 ```text
-__build_obj/asset_cache/<platform>/<arch>/<domain>
+__build_obj/c/<platform>/<arch>/<domain>
 ```
 
 The cache is separate from the runtime `res` output. Runtime only consumes the cooked volume.

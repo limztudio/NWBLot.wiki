@@ -14,7 +14,7 @@ The runtime startup path is:
 6. Create `Core::Frame`.
 7. Attach telemetry upload callback when a logger client is available.
 8. Set the window title and pipeline cache directory.
-9. Apply graphics options.
+9. Call `ConfigureProjectGraphics`, then apply loader graphics options.
 10. Initialize frame, graphics, input, window, scheduling, telemetry, and platform state.
 11. Resolve the runtime resource mount directory.
 12. Mount the cooked `graphics` volume from `res`.
@@ -77,6 +77,12 @@ GPU crash reports are routed through a registered GPU crash sink. The crash pack
 - render pass list
 
 Project code does not run the platform loop directly. It supplies callbacks and world creation/destruction functions; the frame calls those callbacks at the appropriate points.
+
+## Presentation Override
+
+Projects can request HDR10 presentation in `ConfigureProjectGraphics` before the device is initialized. The loader-level `--sdr` flag overrides that request and forces the normal SDR path; for example, use `python launcher.py run testbed -- --sdr`.
+
+The final mode is negotiated against the active Vulkan surface; unsupported HDR10 surfaces fall back to SDR. See [HDR10 Presentation](HDR10-Presentation).
 
 ## Resource Mounting
 

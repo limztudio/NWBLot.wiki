@@ -4,17 +4,18 @@
 
 ## Commands
 
-Build target `nwb_tex_conv` produces `tex_conv`. A single input creates a 2D texture:
+Build target `nwb_tex_conv` produces `tex_conv`. Use the discovered `tex-conv` repository command; a single input creates a 2D texture:
 
 ```sh
-tex_conv foobar.png
+python launcher.py tex-conv -- --help
+python launcher.py tex-conv -- assets/textures/foobar.png
 ```
 
 Cubemaps and volumes use explicitly ordered image lists:
 
 ```sh
-tex_conv --cube posx.png negx.png posy.png negy.png posz.png negz.png --output sky
-tex_conv --volume z0.png z1.png z2.png z3.png --output fog
+python launcher.py tex-conv -- --cube posx.png negx.png posy.png negy.png posz.png negz.png --output sky
+python launcher.py tex-conv -- --volume z0.png z1.png z2.png z3.png --output fog
 ```
 
 `--cube` requires exactly six square faces in `+X, -X, +Y, -Y, +Z, -Z` order. `--volume` accepts one or more equal-sized images in ascending-Z order. All modes accept PNG, JPEG/JFIF, TGA, and QOI; unsupported inputs fail rather than selecting a different decoder.

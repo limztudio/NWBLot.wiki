@@ -14,10 +14,10 @@ An authored asset is the source version of an asset. It is meant for humans and 
 
 Examples:
 
-- `Testbed/assets/materials/mat_white_opaque.nwb`
-- `Testbed/assets/shaders/surface.bind`
-- `Testbed/assets/shaders/surface.surface`
-- `Testbed/assets/shaders/lambert.bxdf`
+- `CoolStuff/Testbed/assets/materials/mat_white_opaque.nwb`
+- `CoolStuff/Testbed/assets/shaders/surface.bind`
+- `CoolStuff/Testbed/assets/shaders/surface.surface`
+- `CoolStuff/Testbed/assets/shaders/lambert.bxdf`
 - shared engine shader files under `impl/assets/graphics`
 
 Authored assets are inputs to the cooker.

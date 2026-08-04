@@ -8,6 +8,7 @@ The project-facing API consists of:
 
 - `QueryProjectFrameClientSize`
 - `QueryProjectWindowTitle`
+- `ConfigureProjectGraphics`
 - `CreateProjectEntryCallbacks`
 - `CreateInitialProjectWorld`
 - `DestroyInitialProjectWorld`
@@ -15,6 +16,8 @@ The project-facing API consists of:
 `QueryProjectFrameClientSize` returns a client-area size. Testbed returns `1280x900`.
 
 `QueryProjectWindowTitle` returns the platform window title. Testbed returns `NWB Testbed`.
+
+`ConfigureProjectGraphics(Core::Graphics&)` runs after the loader creates its `Core::Frame` but before graphics/device initialization. Use it for pre-device policies such as the required bindless heap ABI or an HDR10 request; return false to stop startup. Testbed requests HDR10 through this callback. See [HDR10 Presentation](HDR10-Presentation).
 
 `CreateProjectEntryCallbacks` returns an `IProjectEntryCallbacks` implementation. Testbed returns `ProjectTestbed`.
 

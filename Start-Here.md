@@ -58,7 +58,7 @@ Source assets are human-authored files. Examples include:
 - `.bxdf` deferred lighting model fragments
 - mesh, model, skin, skeleton, and CSG authoring data
 
-These files live under shared engine asset roots such as `impl/assets` and project roots such as `Testbed/assets`.
+These files live under shared engine asset roots such as `impl/assets` and project roots such as `CoolStuff/Testbed/assets`.
 
 ### Cook
 

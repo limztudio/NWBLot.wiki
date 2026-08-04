@@ -29,9 +29,9 @@ This explains what services exist before project code runs.
 
 Read:
 
-- `Testbed/entry.cpp`
-- `Testbed/project.h`
-- `Testbed/runtime.cpp`
+- `CoolStuff/Testbed/entry.cpp`
+- `CoolStuff/Testbed/project.h`
+- `CoolStuff/Testbed/runtime.cpp`
 
 These files show how an engine client uses the loader. Look for:
 
@@ -154,6 +154,7 @@ Only after that, read the backend:
 - `core/graphics/module.cpp`
 - `core/graphics/backend_contract.h`
 - `core/graphics/vulkan`
+- `core/graphics/vulkan/swapchain_presentation.h`
 
 The renderer system explains what the backend is being asked to do. Vulkan internals make more sense after that.
 
@@ -178,6 +179,7 @@ Useful groups:
 - asset cook and deterministic cook tests
 - material bind and material payload tests
 - renderer smoke tests
+- `tests/unit/graphics/swapchain_presentation_tests.cpp` for HDR10/SDR surface selection
 - transparency and CSG regression tests
 - crash package tests
 - Testbed window capture smoke test
@@ -190,8 +192,8 @@ For a first complete pass through the engine, read in this order:
 
 1. `loader/main.cpp`
 2. `loader/project_entry.h`
-3. `Testbed/entry.cpp`
-4. `Testbed/runtime.cpp`
+3. `CoolStuff/Testbed/entry.cpp`
+4. `CoolStuff/Testbed/runtime.cpp`
 5. `core/frame/module.cpp`
 6. `core/assets/manager.cpp`
 7. `resource_cooker/module.cpp`

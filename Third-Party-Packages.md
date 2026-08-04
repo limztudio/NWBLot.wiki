@@ -79,9 +79,9 @@ Current top-level package directories and versions from `nwb_update.txt` on `mai
 
 | Package | Version | Updated |
 | --- | --- | --- |
-| `CLI11` | `2.6.2` | `2026-04-21` |
+| `CLI11` | `2.7.2 (tag v2.7.2, commit 919ce47dad39520a6e9a695d3e2d222c6920a445)` | `2026-08-04T16:18:30Z` |
 | `VulkanMemoryAllocator` | `3.4.0` | `2026-06-20T15:40:47Z` |
-| `aftermath` | `2.26 (GFSDK_Aftermath_Version_API 0x21A)` | `2026-06-20` |
+| `aftermath` | `2026.3.0.26197 (GFSDK_Aftermath_Version_API 0x21B, API 2.27)` | `2026-08-04T16:18:30Z` |
 | `basis_universal` | `2.50 (commit 9bebe16726b3a61c8c213eeee3b7cffb462ef34e)` | `2026-08-01T14:36:24Z` |
 | `comgr` | `AMD_COMGR_INTERFACE_VERSION 3.0 (COMGR windows build 93)` | `2026-06-23T16:02:45Z` |
 | `comgr_utils` | `rdts-2026-06-11 (commit c99b131128d50bca3d76f0a4cde7993cfc947741)` | `2026-06-23T16:02:45Z` |
@@ -89,14 +89,14 @@ Current top-level package directories and versions from `nwb_update.txt` on `mai
 | `cxxopts` | `3.3.1` | `2026-06-23T16:02:45Z` |
 | `dev_driver` | `AMD GPUOpen DevDriver (rgdevents.h from RGD v1.6.3)` | `2026-06-23T16:02:45Z` |
 | `googletest` | `1.17.0` | `2026-06-23T16:02:45Z` |
-| `imgui` | `1.92.8` | `2026-07-14T16:03:35Z` |
+| `imgui` | `1.92.9b (tag v1.92.9b, commit f1cc2ae15e53a861a874c3034aae6798fde194ab)` | `2026-08-04T16:18:30Z` |
 | `isa_spec_manager` | `1.2.0` | `2026-06-23T16:02:45Z` |
-| `libmicrohttpd` | `1.0.5` | `2026-07-14T16:03:35Z` |
+| `libmicrohttpd` | `1.0.9` | `2026-08-04T16:18:30Z` |
 | `miniz` | `3.1.2 (MZ_VERSION macro 11.3.2)` | `2026-07-14T16:03:35Z` |
 | `nlohmann_json` | `3.12.0` | `2026-07-14T16:03:35Z` |
-| `oneTBB` | `2023.0.0 (TBB 12)` | `2026-07-14T16:03:35Z` |
+| `oneTBB` | `2023.1.0 (tag v2023.1.0, commit 3046c8b0c29df995980003ea24f4d78c80ec0c8d)` | `2026-08-04T16:18:30Z` |
 | `pevents` | `1.22.11` | `2026-06-23T16:02:45Z` |
-| `pix_events` | `commit 3a7e70dd (PIX3BLOB v2)` | `2026-06-20` |
+| `pix_events` | `commit b0caa735f8510f4ff60c29ef1c88101620defc5e (PIX3BLOB v2)` | `2026-08-04T16:18:30Z` |
 | `qoi` | `Basis Universal snapshot 9bebe16726b3a61c8c213eeee3b7cffb462ef34e` | `2026-08-01T14:10:30Z` |
 | `radeon_gpu_detective` | `1.6.3.0` | `2026-07-14T16:03:35Z` |
 | `rapidjson` | `1.1.0 (bundled system_info_utils snapshot)` | `2026-06-20T15:40:47Z` |
@@ -113,7 +113,7 @@ Current top-level package directories and versions from `nwb_update.txt` on `mai
 | `zlib` | `1.3.2.1-motley (commit e3dc0a85b7032e98380dec011bc8f2c2ee0d8fca)` | `2026-06-20T15:40:47Z` |
 | `zstd` | `1.5.7` | `2026-06-23T16:02:45Z` |
 
-The latest main-branch vendor refresh moved `miniz` to `3.1.2`. Upstream 3.1.x is integrated as `miniz.c` plus the split `miniz_tdef`, `miniz_tinfl`, and `miniz_zip` sources/headers, with a local CMake template generating the static-build `miniz_export.h` into the binary tree. The earlier `curl` and `ufbx` refresh remains in place: `curl` is a public-headers-plus-`lib/` import from the official release tarball, with generated autoconf `Makefile.in` files pruned and NWB-owned CMake integration kept local. The current integration update also records runtime-policy coverage for the engine-facing static vendors above; their refreshed metadata timestamps mark that local integration change.
+The August 2026 main-branch vendor refresh updated CLI11, NVIDIA Nsight Aftermath, Dear ImGui, GNU libmicrohttpd, oneTBB, and PixEvents; the table above is generated from each package's `nwb_update.txt` metadata. The earlier `miniz` refresh remains at `3.1.2`: upstream 3.1.x is integrated as `miniz.c` plus the split `miniz_tdef`, `miniz_tinfl`, and `miniz_zip` sources/headers, with a local CMake template generating the static-build `miniz_export.h` into the binary tree. The earlier `curl` and `ufbx` refresh also remains in place: `curl` is a public-headers-plus-`lib/` import from the official release tarball, with generated autoconf `Makefile.in` files pruned and NWB-owned CMake integration kept local.
 
 The current texture-converter refresh adds Basis Universal 2.50 as an offline static wrapper around only the encoder/transcoder sources required by `tex_conv`. Its bundled QOI, tinydds, and TinyEXR snapshots are lifted into the top-level package set, while the wrapper reuses the shared `miniz` and `zstd` packages. Optional OpenCL, ASTCENC, and Android ASTC-decompressor paths are disabled so the build remains offline and scoped to the converter.
 
