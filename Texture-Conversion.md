@@ -18,7 +18,7 @@ python launcher.py tex-conv -- --cube posx.png negx.png posy.png negy.png posz.p
 python launcher.py tex-conv -- --volume z0.png z1.png z2.png z3.png --output fog
 ```
 
-`--cube` requires exactly six square faces in `+X, -X, +Y, -Y, +Z, -Z` order. `--volume` accepts one or more equal-sized images in ascending-Z order. All modes accept PNG, JPEG/JFIF, TGA, and QOI LDR images, plus OpenEXR (`.exr`) and Radiance (`.hdr`) HDR images. A conversion must use either LDR or HDR sources throughout; mixed source classes fail rather than selecting a different texture type.
+`--cube` requires exactly six square faces in `+X, -X, +Y, -Y, +Z, -Z` order. `--volume` accepts one or more equal-sized images in ascending-Z order. All modes accept PNG, JPEG/JFIF, TGA, and QOI LDR images, plus OpenEXR (`.exr`) and Radiance (`.hdr`) HDR images. A conversion's primary images must all be LDR or all be HDR; mixed source classes fail rather than selecting a different texture type.
 
 The default output is `<first-input-stem>.nwb` plus `<first-input-stem>.tex` beside the first input. `--output <path-or-name>` selects another pair. `--linear` marks LDR input as linear instead of sRGB; HDR input is always linear. `--force` is required before either existing output can be replaced.
 
@@ -51,7 +51,7 @@ For example, a 7x5 LDR 2D source has 7x5, 3x2, and 1x1 mip records. Its payload 
 
 Place the generated pair below an asset root. The resource cooker derives the virtual path from the metadata file, loads the same-directory sidecar, and serializes a typed `Texture` asset into the cooked graphics volume. Runtime consumers load it through `AssetManager`; they never parse the source `.nwb` or read the loose `.tex`.
 
-At Vulkan device initialization, the backend probes each ASTC and BC candidate for sampled-image and upload viability, then caches the usable support. `TextureAssetLoader` creates 2D, cube, and 3D images with global sampled-image heap entries and selects from that cache:
+At Vulkan device initialization, the backend probes each ASTC and BC candidate for 2D sampled-image and upload viability, then caches the usable support. `TextureAssetLoader` creates 2D, cube, and 3D images with global sampled-image heap entries and selects from that cache:
 
 - LDR: ASTC 4x4, then BC7, then RGBA8, while preserving the asset's sRGB or linear color space.
 - Opaque HDR: ASTC HDR 4x4, then BC6H, then `RGBA16_FLOAT`.
