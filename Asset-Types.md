@@ -112,12 +112,12 @@ The static-resource slice adds `texture2d` and `sampler` fields only to `materia
 
 Runtime payload data includes:
 
-- color space and alpha flag
+- payload format, color space, and alpha mode
 - dimension (`2d`, `cube`, or `volume`) and base width, height, and depth
 - the complete mip table, including per-mip dimensions, slice count, block grid, byte offset, and byte size
-- contiguous UASTC 4x4 blocks
+- contiguous UASTC LDR or HDR 4x4 blocks, plus a matched trailing LDR alpha stream when HDR needs variable alpha
 
-The runtime validates the payload before creating GPU resources. `TextureAssetLoader` creates a matching 2D, cube, or 3D image and global sampled-image heap entry. It uses filtered ASTC 4x4 when the device supports it; otherwise it decodes UASTC to RGBA8. Material `texture2d` references deliberately accept only the 2D descriptor class; cube and volume assets require a consumer with a matching bindless accessor.
+The runtime validates the payload before creating GPU resources. `TextureAssetLoader` creates a matching 2D, cube, or 3D image and global sampled-image heap entry. Cached Vulkan probing selects LDR ASTC 4x4, BC7, or RGBA8; opaque HDR selects ASTC HDR 4x4, BC6H, or `RGBA16_FLOAT`; and HDR with alpha uses `RGBA16_FLOAT` so the alpha value or mask is preserved. Material `texture2d` references deliberately accept only the 2D descriptor class; cube and volume assets require a consumer with a matching bindless accessor.
 
 ## Mesh
 

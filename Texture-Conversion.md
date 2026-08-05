@@ -1,6 +1,6 @@
 # Texture Conversion
 
-`tex_conv` is the offline authoring utility for NWBLot's typed `Texture` assets. It converts LDR images into a source `.nwb` metadata file plus a raw `.tex` UASTC sidecar; `nwb_resource_cooker` then validates that pair and publishes a cooked texture payload in the graphics volume.
+`tex_conv` is the offline authoring utility for NWBLot's typed `Texture` assets. It converts LDR and HDR images into a source `.nwb` metadata file plus a raw `.tex` UASTC sidecar; `nwb_resource_cooker` then validates that pair and publishes a cooked texture payload in the graphics volume.
 
 ## Commands
 
@@ -18,29 +18,47 @@ python launcher.py tex-conv -- --cube posx.png negx.png posy.png negy.png posz.p
 python launcher.py tex-conv -- --volume z0.png z1.png z2.png z3.png --output fog
 ```
 
-`--cube` requires exactly six square faces in `+X, -X, +Y, -Y, +Z, -Z` order. `--volume` accepts one or more equal-sized images in ascending-Z order. All modes accept PNG, JPEG/JFIF, TGA, and QOI; unsupported inputs fail rather than selecting a different decoder.
+`--cube` requires exactly six square faces in `+X, -X, +Y, -Y, +Z, -Z` order. `--volume` accepts one or more equal-sized images in ascending-Z order. All modes accept PNG, JPEG/JFIF, TGA, and QOI LDR images, plus OpenEXR (`.exr`) and Radiance (`.hdr`) HDR images. A conversion must use either LDR or HDR sources throughout; mixed source classes fail rather than selecting a different texture type.
 
-The default output is `<first-input-stem>.nwb` plus `<first-input-stem>.tex` beside the first input. `--output <path-or-name>` selects another pair. `--linear` marks the source as linear instead of sRGB, and `--force` is required before either existing output can be replaced.
+The default output is `<first-input-stem>.nwb` plus `<first-input-stem>.tex` beside the first input. `--output <path-or-name>` selects another pair. `--linear` marks LDR input as linear instead of sRGB; HDR input is always linear. `--force` is required before either existing output can be replaced.
+
+`--alpha` selects an alpha source independently of RGB:
+
+```sh
+python launcher.py tex-conv -- rgb.png --alpha opacity.png
+python launcher.py tex-conv -- rgb.exr --alpha black
+python launcher.py tex-conv -- rgb.hdr --alpha white
+```
+
+An image mask uses its red channel normalized to `[0, 1]` and must match the source width and height. For cube and volume conversions, one explicitly supplied mask is applied to every face or slice. `white` and `black` select constant 1.0 and 0.0 alpha. Without `--alpha`, the converter preserves input alpha when present and otherwise uses opaque alpha.
 
 ## Source File Contract
 
-The generated metadata declares `texture asset;` and is a version-1 source contract. It records:
+The generated metadata declares `texture asset;` and uses one of two versioned source contracts:
 
-- `uastc_ldr_4x4` and its pinned UASTC specification revision
-- color space, alpha flag, dimensions, depth, and texture kind: `2d`, `cube`, or `volume`
-- 4x4 blocks at 16 bytes each, clamp mip addressing, and `mip_major_slice_major_blocks` layout
-- the sidecar basename and every mip's dimensions, block grid, slice count, byte offset, and byte size
+- LDR uses version `1`, `uastc_ldr_4x4`, and `uastc_spec_revision`. Its normal UASTC RGBA blocks carry alpha.
+- HDR uses version `2`, `uastc_hdr_4x4`, and `uastc_hdr_spec_revision`. HDR is linear and records one alpha mode: `opaque`, `constant_unorm8`, or `uastc_ldr_4x4`.
 
-The `.tex` sibling has no container header. It is a contiguous UASTC LDR 4x4 block stream. Every block is 16 bytes and edge blocks use the encoder's normal clamped 4x4 representation. Mips are stored first; within a mip, planes are stored in slice order. A 2D mip has one plane, cube faces retain the command-line face order, and volume planes retain ascending-Z order. Volume mip chains reduce all three dimensions until they reach 1x1x1.
+Both contracts record color space, dimensions, depth, texture kind (`2d`, `cube`, or `volume`), 4x4 blocks at 16 bytes each, clamp mip addressing, `mip_major_slice_major_blocks` layout, the sidecar basename, and every mip's dimensions, block grid, slice count, byte offset, and byte size.
 
-For example, a 7x5 2D source has 7x5, 3x2, and 1x1 mip records. Its payload stores 64 bytes at offset 0 for the base level, then 16 bytes for each remaining mip. The cooker checks every declared offset and size against the required complete mip chain and rejects a missing, malformed, relocated, or size-mismatched sidecar.
+The `.tex` sibling has no container header. LDR data is a contiguous UASTC LDR 4x4 block stream. HDR data is a contiguous UASTC HDR 4x4 RGB stream, directly valid ASTC HDR 4x4 data. HDR RGB values must be finite and within `[0, 65216]`, preserving radiance above 1.0. The current Basis HDR encoder is RGB-only: opaque HDR has no alpha stream, non-white constant alpha is recorded in metadata, and variable alpha is stored as a trailing, same-layout UASTC LDR mask stream. The mask encodes `(a, a, a, 255)` and the runtime reads its red channel.
+
+Every UASTC block is 16 bytes and edge blocks use the encoder's normal clamped 4x4 representation. Mips are stored first; within a mip, planes are stored in slice order. A 2D mip has one plane, cube faces retain the command-line face order, and volume planes retain ascending-Z order. Volume mip chains reduce all three dimensions until they reach 1x1x1. When HDR has a variable alpha stream, it starts immediately after RGB and exactly mirrors RGB's mip and slice layout.
+
+For example, a 7x5 LDR 2D source has 7x5, 3x2, and 1x1 mip records. Its payload stores 64 bytes at offset 0 for the base level, then 16 bytes for each remaining mip. The cooker checks every declared offset and size against the required complete mip chain and rejects a missing, malformed, relocated, or size-mismatched sidecar. For HDR masks it also verifies the trailing alpha range and its exact one-for-one correspondence with the RGB payload.
 
 ## Cook And Runtime
 
 Place the generated pair below an asset root. The resource cooker derives the virtual path from the metadata file, loads the same-directory sidecar, and serializes a typed `Texture` asset into the cooked graphics volume. Runtime consumers load it through `AssetManager`; they never parse the source `.nwb` or read the loose `.tex`.
 
-`TextureAssetLoader` creates 2D, cube, and 3D images with global sampled-image heap entries. On devices that support filtered ASTC 4x4 it transcodes UASTC blocks to ASTC; otherwise it decodes them to RGBA8. A material `texture2d` field can reference a cooked 2D asset with `[texture_asset("project/...")]`. Cube and volume assets are supported by the loader but need a consumer with the corresponding bindless descriptor class.
+At Vulkan device initialization, the backend probes each ASTC and BC candidate for sampled-image and upload viability, then caches the usable support. `TextureAssetLoader` creates 2D, cube, and 3D images with global sampled-image heap entries and selects from that cache:
 
-The `nwb_tex_conv_uastc_mips` CTest covers generated metadata, mips, cube/volume layout, overwrite protection, and color-space handling. The visible `nwb_texture_capture_smoke` then verifies a cooked texture asset through material binding and rendering.
+- LDR: ASTC 4x4, then BC7, then RGBA8, while preserving the asset's sRGB or linear color space.
+- Opaque HDR: ASTC HDR 4x4, then BC6H, then `RGBA16_FLOAT`.
+- HDR with constant or variable alpha: `RGBA16_FLOAT`, with the constant or decoded companion mask merged into its alpha channel.
+
+If creating a selected compressed image still fails, the loader retries the next viable fallback. A material `texture2d` field can reference a cooked 2D asset with `[texture_asset("project/...")]`. Cube and volume assets are supported by the loader but need a consumer with the corresponding bindless descriptor class.
+
+The `nwb_tex_conv_uastc_mips` CTest covers generated metadata, LDR and Radiance/OpenEXR HDR sources, alpha modes, mips, cube/volume layout, overwrite protection, and color-space handling. `nwb_graphics_presentation_tests` also checks ASTC/BC mapping and family classification used by the compressed-format probe. The visible `nwb_texture_capture_smoke` then verifies a cooked texture asset through material binding and rendering.
 
 See [Asset Pipeline](Asset-Pipeline), [Asset Types](Asset-Types), and [Shader and Material System](Shader-and-Material-System) for the wider cook, runtime, and material-binding contracts.

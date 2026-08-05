@@ -147,11 +147,11 @@ Material runtime payloads contain:
 
 ## Texture Assets
 
-A texture source is a `texture asset;` `.nwb` file paired with a same-directory raw UASTC `.tex` sidecar. The `impl/assets_texture` cooker validates the pinned UASTC 4x4 contract, color space, complete contiguous mip chain, dimension, depth, slice counts, and exact sidecar byte count before serializing a typed `Texture` payload.
+A texture source is a `texture asset;` `.nwb` file paired with a same-directory raw UASTC `.tex` sidecar. The `impl/assets_texture` cooker accepts the version-1 `uastc_ldr_4x4` contract and the linear version-2 `uastc_hdr_4x4` contract. It validates the pinned 4x4 block layout, color space, complete contiguous mip chain, dimension, depth, slice counts, and exact sidecar byte count before serializing a typed `Texture` payload. HDR metadata also declares an opaque, constant, or separate UASTC LDR alpha mode; a separate mask must trail RGB and mirror its mip/slice layout exactly.
 
 The current source contract supports `2d`, `cube`, and `volume` dimensions. Cube textures preserve six faces in `+X, -X, +Y, -Y, +Z, -Z` order; volume textures preserve ascending Z slices and reduce depth with each mip. See [Texture Conversion](Texture-Conversion) for authoring commands and the complete metadata contract.
 
-At runtime, `TextureAssetLoader` loads the typed asset through `AssetManager`, creates the corresponding device image, and registers a global sampled-image heap slot. It uses filtered ASTC 4x4 when supported and otherwise decodes the same UASTC blocks to RGBA8. Material `texture2d` fields consume only 2D texture assets today; cube and volume assets remain available through the typed loader for consumers that use their matching bindless descriptor classes.
+At runtime, `TextureAssetLoader` loads the typed asset through `AssetManager`, creates the corresponding device image, and registers a global sampled-image heap slot. Cached Vulkan capability probing selects LDR ASTC 4x4, BC7, or RGBA8 in that order; opaque HDR uses ASTC HDR 4x4, BC6H, or `RGBA16_FLOAT`, while HDR alpha uses `RGBA16_FLOAT` with the alpha value or mask merged into the image. Material `texture2d` fields consume only 2D texture assets today; cube and volume assets remain available through the typed loader for consumers that use their matching bindless descriptor classes.
 
 ## Mesh Assets
 
