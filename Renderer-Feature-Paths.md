@@ -34,6 +34,8 @@ MeshShader + PS
 
 The renderer uses the material mesh stage directly.
 
+Mesh resource creation establishes all persistent geometry descriptor-heap entries before the mesh can be cached or drawn. On a compute-emulation path it also establishes the emulation output buffer and its storage-buffer heap entry at that time. Material preparation and drawing only validate and consume those ready bindings; neither path may allocate descriptor handles mid-frame.
+
 ## Compute-Emulated Mesh Path
 
 When native mesh shaders are unavailable:
@@ -233,7 +235,11 @@ Deferred lighting also samples surfel GI irradiance. Therefore:
 
 Windowed Vulkan initialization rejects CPU/software devices, including lavapipe. Native mesh-shader mode remains disabled unless the selected physical device reports the required support.
 
-Feature reporting should reflect enabled feature structs and loaded function pointers, not extension names alone.
+### Capability Gates
+
+Feature reporting reflects active device capability, not extension-name presence alone. A reported optional Vulkan path requires its extension to be enabled, its corresponding feature bit to be enabled in the `vkCreateDevice` feature chain, and—where the path uses extension commands—the required Volk entry points to be available. Dependent paths also check their prerequisites: ray-tracing pipeline and RayQuery require active acceleration-structure support, and advanced ray-tracing extensions retain their own feature gates.
+
+Meshlet support specifically requires the `meshShader` feature plus `vkCmdDrawMeshTasksEXT`; `taskShader` is enabled opportunistically and is not required for the `MS + PS` path. Cooperative-vector inference and training remain separate feature queries, each gated by the enabled cooperative-vector bits and the required conversion/property entry points. This prevents an advertised extension with a disabled feature bit or missing command surface from selecting an unusable renderer path.
 
 Important feature queries include:
 

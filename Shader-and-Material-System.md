@@ -139,6 +139,8 @@ Material asset metadata supports these fields:
 
 `refractive` is a material-level caster classification used by refractive shadow and caustic paths. It is separate from `transparent`; the material flag only classifies the object, while IOR, thickness, transmission, and related refraction values come from the material `.surface` hook.
 
+`transparent`, `two_sided`, and `refractive` are required explicit `0`/`1` authoring fields. Even an opaque, single-sided, non-refractive material must write all three zero values; the cooker does not silently inherit old metadata defaults. `asset.alpha` is not a material-metadata field. Author alpha as a typed material value and/or return it from the surface hook instead.
+
 Material-authored policy assets use the `project/` virtual root: `interface` names a project-rooted `.bind` file, `surface` names a project-rooted `.surface`, `bxdf` names a project-rooted `.bxdf`, and explicit `shaders` entries name project-rooted shader assets. Shared engine shaders can still be assigned by cook logic; the generated material path, for example, assigns `engine/graphics/mesh/shared_ms` as the mesh stage.
 
 ## `.bind` Files
@@ -176,7 +178,7 @@ struct NwbSurfaceMaterial {
 
 For `texture2d`, `[fixture("builtin/material_fixture/checker_rgba8")]` selects the shared checker texture and `[texture_asset("project/...")]` selects a cooked 2D `Texture` asset. `texture_asset` names must be valid `project/` virtual paths. The only sampler source today is `[fixture("builtin/material_fixture/linear_clamp")]`.
 
-The cooker records the block/field identity, resource kind, source kind, resource name, and four-byte constant-word offset in the cooked material. It never serializes a `GpuDescriptorHandle`: descriptor slots are device-lifetime values. Once the global heap is available, the renderer resolves built-ins or loads/caches the named texture asset through `AssetManager` and `TextureAssetLoader`, then patches a working copy of the constant typed bytes.
+The cooker records the block/field identity, resource kind, source kind, and four-byte constant-word offset in the cooked material. In memory, each reference owns exactly one typed asset reference selected by its kind: `AssetRef<Texture>` for `texture2d` or `AssetRef<Sampler>` for `sampler`. The serialized payload preserves the stable virtual-path identity and reconstructs that typed reference while loading; it never serializes a `GpuDescriptorHandle`, because descriptor slots are device-lifetime values. Once the global heap is available, the renderer resolves built-ins or loads/caches the typed asset through `AssetManager` and its type-specific loader, then patches a working copy of the constant typed bytes.
 
 The built-ins are a shared 2x2 RGBA8 checker texture and a shared linear-clamp sampler. A cooked texture asset receives its own cached sampled-image heap entry. In both cases the patched slot words travel through the existing draw and trace typed-material uploads, so the same surface hook can sample them in normal rasterization, AVBOIT, CSG, transparent-shadow traversal, surfel GI, and caustics without a pipeline-local descriptor.
 

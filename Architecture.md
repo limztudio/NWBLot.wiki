@@ -62,8 +62,11 @@ Important ownership boundaries:
 - platform/compiler macros
 - smart pointers and refcount helpers
 - synchronization and atomics
+- generic arena base classes and allocation accounting; concrete arena implementations remain under `core/alloc`
 
 The public math API lives at global scope. `SIMDMatrix` stores row vectors in `v[0..3]`, translation lives in the fourth column, and vector transforms evaluate `result = M * v`. Scene transforms use decomposed position, quaternion rotation, and scale in ECS components, while asset/model transforms use explicit matrix payloads where that better matches authored data.
+
+Generic arena foundations are intentionally part of `global`, so low-level code can use their accounting and allocation interface without taking a dependency on the higher-level `core/alloc` domain. `core/alloc` owns the concrete global, persistent, scratch, and job-related allocator services.
 
 ### `core/assets`
 
