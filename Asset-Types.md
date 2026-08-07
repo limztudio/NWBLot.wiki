@@ -7,6 +7,7 @@ Current core engine asset types include:
 - `shader`
 - `material`
 - `texture`
+- `sampler`
 - `mesh`
 - `skin`
 - `skeleton`
@@ -118,6 +119,17 @@ Runtime payload data includes:
 - contiguous UASTC LDR or HDR 4x4 blocks, plus a matched trailing LDR alpha stream when HDR needs variable alpha
 
 The runtime validates the payload before creating GPU resources. `TextureAssetLoader` creates a matching 2D, cube, or 3D image and global sampled-image heap entry. Cached Vulkan probing selects LDR ASTC 4x4, BC7, or RGBA8; opaque HDR selects ASTC HDR 4x4, BC6H, or `RGBA16_FLOAT`; and HDR with alpha uses `RGBA16_FLOAT` so the alpha value or mask is preserved. Material `texture2d` references deliberately accept only the 2D descriptor class; cube and volume assets require a consumer with a matching bindless accessor.
+
+## Sampler
+
+`Sampler` is a typed asset with type name `sampler`. Its authored source is a `sampler asset;` metadata file that defines the complete sampler description:
+
+- `min_filter`, `mag_filter`, and `mip_filter`: `nearest` or `linear`
+- `address_u`, `address_v`, and `address_w`: `clamp`, `wrap`, `border`, `mirror`, or `mirror_once`
+- `reduction`: `standard`, `comparison`, `minimum`, or `maximum`
+- `max_anisotropy`, `mip_bias`, and four-component `border_color`
+
+The cooker validates and serializes the sampler description. At runtime, `SamplerAssetLoader` validates the cooked payload, creates the graphics sampler, and allocates/writes a `Sampler` entry in the global descriptor heap. The material renderer caches sampler assets by virtual path and patches the resulting bindless sampler slot into its typed constant bytes. Engine-provided sampler assets include `engine/samplers/linear_clamp` and the corresponding linear/nearest clamp, mirror, and wrap variants.
 
 ## Mesh
 
