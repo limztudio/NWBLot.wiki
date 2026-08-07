@@ -58,6 +58,12 @@ Several current engine rules matter when changing code:
 - Project-specific authored assets belong under project trees such as `CoolStuff/Testbed/assets` or `tests/smoke/assets`.
 - The logger server is the sole normal name-symbol resolver; do not move sidecar loading or symbol-table upload ownership back into the logger client.
 
+## Source Compliance
+
+First-party C and C++ code must not conceal a function-call result merely to silence an unused-result warning. The `nwb_return_value_handling` policy test scans the engine, project, tools, and test source roots and rejects direct or local-result suppression through `static_cast<void>(...)`, C-style `void` casts, `[[maybe_unused]]`, or `std::ignore`.
+
+Handle the result according to the operation's contract instead: propagate it, branch on it, log/report the failure, or otherwise make the outcome observable. The policy scanner has a companion `nwb_return_value_handling_self_test`; both run as normal CTest entries in the full Linux debug verification suite.
+
 ## Material Invariants
 
 Material metadata fields are defined by `impl/assets_material/metadata.h`, including `transparent`, `two_sided`, and `refractive`.
