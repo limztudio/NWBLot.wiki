@@ -31,8 +31,8 @@ State groups owned by `RendererSystem` include:
 - ray tracing state, including scene BVH, hardware shadow, software shadow, caustic, and surfel GI concerns
 - prepared CSG frame state
 - validated frame command lists for setup, G-buffer, normalization, shadow visibility, caustics, surfel GI, AVBOIT, deferred lighting, composite, and presentation
-- validated shadow-preparation and AsyncCompute ownership-recovery command lists
-- shadow-preparation, setup, G-buffer, post-G-buffer fan-in, AsyncCompute, and ownership-recovery resource-state handoffs
+- validated shadow-preparation and frame-recovery command lists
+- shadow-preparation, setup, G-buffer, post-G-buffer fan-in, AsyncCompute, and return-state handoffs used for accepted-submission recovery
 - prepared shadow visibility state
 
 `RendererSystem` declares read access to active camera, transforms, cameras, renderer components, material instances, CSG receivers, and CSG cutters.
@@ -154,7 +154,7 @@ In debug builds, the ray tracing subsystem can run BVH self-tests: a sort self-t
 
 ### Async-compute scheduling
 
-Shadow algorithm selection is unchanged, but AsyncCompute is requested by default before device creation and becomes dedicated only when Vulkan exposes a compute-only family. Without that family, it resolves to Graphics; the renderer keeps one ordered Graphics submission and does not create an alias queue.
+Shadow algorithm selection is unchanged, but AsyncCompute is requested by default before device creation and becomes dedicated only when Vulkan exposes a compute-only family. Without that family, the renderer serially submits the same `GraphicsPrefix` → `AsyncRayEffects` → `GraphicsEffects` → `DeferredLighting` → `DeferredComposite` → `GraphicsPresent` packet graph on Graphics. `AsyncRayEffects` remains a logical packet name in this route; accepted Graphics submissions and queue order preserve its dependencies, and no alias queue is created.
 
 With a dedicated lane, Graphics submits setup/G-buffer normalization, then an Async producer packet waits for that prefix and records shadow visibility, software-BVH caustics, and surfel GI. Hardware `dispatchRays` caustics run instead in an independent Graphics support packet, where they overlap the Compute producer and hand their result to Compute deferred lighting. In the normal dedicated plan, AVBOIT keeps its raster phases on Graphics while depth warp and integration dispatch on Compute; deferred lighting and composite follow on Compute, and the final Graphics pass presents concurrent `compositeColor`. The opt-in frame-lagged plan instead lights on Graphics from an accepted prior ray-effect snapshot while the current producer branches prepare the next snapshot. See [Renderer Frame Flow](Renderer-Frame-Flow) for the full packet, history, and recovery contracts.
 

@@ -108,7 +108,7 @@ __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R n
 
 ### Descriptor-buffer coverage
 
-The required descriptor-buffer Vulkan path has a focused headless suite. It skips when the host has no usable descriptor-buffer Vulkan device; a device admitted by the renderer must enable `VK_EXT_descriptor_buffer`. The suite covers descriptor-manager allocation/writes, current heap and layout shapes, ordinary final-state handoff, logical AsyncCompute fallback, and a dedicated-family Compute → Graphics → Compute ownership probe. The dedicated cases exercise concurrent input, accepted timeline waits, frame-slot reuse, failure injection, Compute-local ray-effect results through deferred work, and the concurrent Compute-to-Graphics composite/presentation boundary; they skip cleanly when no compute-only family is available. They do not provide render or pixel-parity coverage.
+The required descriptor-buffer Vulkan path has a focused headless suite. It skips when the host has no usable descriptor-buffer Vulkan device; a device admitted by the renderer must enable `VK_EXT_descriptor_buffer`. The suite covers descriptor-manager allocation/writes, current heap and layout shapes, ordinary final-state handoff, the Graphics queue route used without a dedicated AsyncCompute lane, and a dedicated-family Compute → Graphics → Compute ownership probe. The dedicated cases exercise concurrent input, accepted timeline waits, frame-slot reuse, failure injection, Compute-local ray-effect results through deferred work, and the concurrent Compute-to-Graphics composite/presentation boundary; they skip cleanly when no compute-only family is available. They do not provide render or pixel-parity coverage.
 
 ```sh
 __cmake/tool-venv/bin/cmake --preset linux-clang-x64
@@ -130,7 +130,7 @@ The launcher configures the required test targets, builds both benchmarks and th
 python launcher.py async-shadow-m4 -- --measure-seconds 30
 ```
 
-The runner rejects a Graphics fallback, requires measured `render.async_shadow_effects_overlap`, compares the `render.frame` critical path rather than summing queues, checks fixed-scene pixels, and scans validation/ownership logs. Exit code 77 means the target has no dedicated compute family and is an environmental skip.
+The runner rejects a Graphics queue route as an async result, requires measured `render.async_shadow_effects_overlap`, compares the `render.frame` critical path rather than summing queues, checks fixed-scene pixels, and scans validation/ownership logs. Exit code 77 means the target has no dedicated compute family, uses the Graphics queue route, and is an environmental skip.
 
 Pixel capture and timing run in separate processes. After 96 rendered frames, the capture process suspends new render submissions while keeping its native event loop alive; the runner waits for that marker before capture so the sync and async images use the same temporal-history phase. Adjust that point only for a focused investigation:
 
@@ -148,7 +148,7 @@ __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R '
 
 ### Frame-lagged async-lighting target-hardware smoke
 
-`nwb_frame_lagged_async_lighting_smoke` is an opt-in, visible-window Vulkan check for the frame-lagged async-lighting lifecycle. It needs a dedicated compute-only queue family and a usable native display; a Graphics fallback exits with code `77` (skip), rather than claiming asynchronous coverage. The target uses the transparent-multi scene and starts with lagged lighting enabled.
+`nwb_frame_lagged_async_lighting_smoke` is an opt-in, visible-window Vulkan check for the frame-lagged async-lighting lifecycle. It needs a dedicated compute-only queue family and a usable native display; the Graphics queue route exits with code `77` (skip), rather than claiming asynchronous coverage. The target uses the transparent-multi scene and starts with lagged lighting enabled.
 
 The build-aware launcher configures the required test targets, builds the smoke executable and cooked assets, and enables GPU validation by default:
 
@@ -158,7 +158,7 @@ python launcher.py frame-lagged-async-lighting
 
 Forward lifecycle-runner options after `--`, for example `python launcher.py frame-lagged-async-lighting -- --transition-timeout 30`. Use `--no-gpu-validation` only when the target environment requires it.
 
-The runner requires this accepted lifecycle: bootstrap → active history → F1 current-frame fallback → F1 re-bootstrap → active history. It rejects Vulkan validation errors, unresolved async recovery, and failed/rejected history capture. Its parser/state-machine self-test does not require Vulkan:
+The runner requires this accepted lifecycle: bootstrap → active history → F1 current-frame path → F1 re-bootstrap → active history. It rejects Vulkan validation errors, unresolved frame-recovery submissions, and failed/rejected history capture. Its parser/state-machine self-test does not require Vulkan:
 
 ```sh
 __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R '^nwb_frame_lagged_async_lighting_harness_unit$' --output-on-failure

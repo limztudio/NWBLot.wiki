@@ -178,6 +178,12 @@ Per-frame responsibility:
 5. update skinned meshlet bounds
 6. expose renderer-consumable runtime mesh handles
 
+### Submission acceptance and retryability
+
+Recording a skinning dispatch does not immediately advance CPU-visible runtime state. Each runtime mesh records a `MeshSkinningSubmissionCommit` for its current edit revision. Only after the command-list submission is accepted does the system clear the dirty flags handled by that dispatch and mark its bindless resource-selector upload complete.
+
+If submission is rejected, those flags and the selector upload remain pending, so the next frame records a complete retry instead of treating unsubmitted GPU work as current. Applying a commit also requires the runtime mesh and resource generation to match its recorded edit revision; a newer deformable edit therefore cannot be cleared by a stale earlier submission.
+
 ### Meshlet Bounds Reduction Variants
 
 The bounds update uses one 128-thread workgroup per meshlet. Its portable default is a groupshared-tree reduction. `NWB_SKINNED_MESH_BOUNDS_USE_WAVE_REDUCE` exposes an alternate two-stage implementation: each subgroup produces a partial with wave operations, then a small groupshared fold combines the subgroup results. This avoids assuming that one wave spans the whole workgroup.
