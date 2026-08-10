@@ -79,12 +79,10 @@ Core ECS does not know about production scene, renderer, model, skinning, CSG, o
 Important world operations:
 
 - `createEntity`
+- `entity(EntityID)` to obtain an entity facade for a stored id
 - `destroyEntity`
-- `addComponent<T>`
-- `removeComponent<T>`
-- `getComponent<T>`
 - `tryGetComponent<T>`
-- `hasComponent<T>`
+- `componentMutationVersion<T>`
 - `view<T...>`
 - `view<T...>().parallelEach(...)`
 - `addSystem<T>`
@@ -120,7 +118,7 @@ flowchart TD
 
 ## Entity Facade
 
-`Entity` wraps an `EntityID` plus a reference to the world. It forwards component operations to the world:
+`Entity` wraps an `EntityID` plus a reference to the world. `createEntity()` returns one, and `world.entity(id)` obtains one when code holds a stored id. It is the public facade for operations associated with a particular entity:
 
 - `entity.addComponent<T>()`
 - `entity.removeComponent<T>()`
@@ -128,7 +126,7 @@ flowchart TD
 - `entity.hasComponent<T>()`
 - `entity.destroy()`
 
-The facade keeps project code concise while preserving world ownership. The world remains the source of truth for lifetime and storage.
+`World::addComponent`, `removeComponent`, `getComponent`, and `hasComponent` are internal implementation operations. The facade keeps project code concise while preserving world ownership; `World` remains the source of truth for lifetime and storage.
 
 ## Content Components
 

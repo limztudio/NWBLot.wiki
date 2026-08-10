@@ -46,6 +46,8 @@ Testbed creates and verifies these systems:
 - `MeshSkinningSystem`
 - `UiSystem`
 
+These are bootstrap invariants. Testbed asserts that required scene entities and its `ModelSystem` are created successfully, rather than treating a broken fixed startup scene as a recoverable `onStartup` result. An assertion therefore signals invalid Testbed wiring, assets, or engine setup.
+
 Render pass order:
 
 1. `MeshSkinningSystem`

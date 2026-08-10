@@ -25,7 +25,7 @@ There is no descriptor-indexing implementation, classic descriptor-set path, `VK
 
 ## Phase 1 — The RHI Primitive
 
-Phase 1 established the device-owned heap and the stable handle contract. `GpuDescriptorHeap` exposes allocation, descriptor writes, deferred frees, and `advanceFrame()`; the latter runs once per frame beside device garbage collection so slots are not recycled while in-flight work can still reference them.
+Phase 1 established the device-owned heap and the stable handle contract. `GpuDescriptorHeap` exposes allocation, descriptor writes, deferred frees, and `collectRetired()`. When a command buffer binds the heap, it registers that use before reading descriptor blocks; an accepted submission associates it with a queue timeline token, while an abandoned command buffer discards it. A freed slot is not reused until every earlier tracked heap use completes or is discarded, and collection runs beside device garbage collection.
 
 The original round-trip self-test host and shader were rollout evidence and are no longer part of `main`. The live heap is exercised by production paths and by the descriptor-buffer suite.
 
@@ -118,7 +118,7 @@ The shader accessors live under `impl/assets/graphics/bindless/`:
 ## Runtime Invariants
 
 - A device that runs the engine supports the required descriptor-buffer feature and entry points, as well as the descriptor-indexing feature floor used by shader heap indexing.
-- Heap slots are not reused until the deferred-free quarantine has passed; an invalid or failed handle is never published to shader-visible data.
+- Heap slots are not reused until every earlier tracked command-buffer heap use completes or is discarded; an invalid or failed handle is never published to shader-visible data.
 - Resource and sampler tables stay pinned at sets 8 and 9. TLAS blocks stay at set 10 and are generation-specific.
 - Every pipeline layout is descriptor-buffer compatible; pipeline-local layouts carry no resources and may carry push constants only.
 - Per-mesh traversal geometry is always fetched through the heap; the legacy bounded descriptor arrays and their scene caps are gone.

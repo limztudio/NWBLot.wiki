@@ -47,6 +47,8 @@ Every UASTC block is 16 bytes and edge blocks use the encoder's normal clamped 4
 
 For example, a 7x5 LDR 2D source has 7x5, 3x2, and 1x1 mip records. Its payload stores 64 bytes at offset 0 for the base level, then 16 bytes for each remaining mip. The cooker checks every declared offset and size against the required complete mip chain and rejects a missing, malformed, relocated, or size-mismatched sidecar. For HDR masks it also verifies the trailing alpha range and its exact one-for-one correspondence with the RGB payload.
 
+`tex_conv` writes that byte order directly to one temporary `.tex` sidecar: RGB first, followed by the optional alpha stream. This avoids a second concatenated payload allocation. Metadata is written to its own temporary file, and both outputs are finalized with cleanup on failure. Existing-output protection and the `--force` requirement are unchanged.
+
 ## Cook And Runtime
 
 Place the generated pair below an asset root. The resource cooker derives the virtual path from the metadata file, loads the same-directory sidecar, and serializes a typed `Texture` asset into the cooked graphics volume. Runtime consumers load it through `AssetManager`; they never parse the source `.nwb` or read the loose `.tex`.
