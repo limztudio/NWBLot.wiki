@@ -51,6 +51,8 @@ Vendored CMake files may be rewritten. Expected changes include:
 
 Every static C/C++ vendor library linked into an engine target must use `nwb_match_engine_runtime(<target>)`. The helper applies the engine's custom lowercase configuration mapping (`dbg`, `opt`, `fin`): it selects the matching CRT on Windows and supplies the matching `_DEBUG`/`NDEBUG` definition without forcing the rest of the engine compile policy (such as warning, RTTI, or exception flags) onto vendor code. It is target-guarded so platform-specific vendors can remain in the common registration list safely.
 
+Vulkan-Headers is a separate header-only package, registered before `volk` and exposed as `nwb::vulkan_headers`. The supported Vulkan SDK 1.4.350.1 header subset now lives in `3rd_parties/vulkan_headers`; it contains the `vulkan/` platform/core headers and `vk_video/` codec headers needed by the Windows and Linux (Xlib/Wayland) builds. `nwb::volk` contains only the Volk loader sources and links `nwb::vulkan_headers` publicly, so downstream loader users receive the same canonical headers without retaining a second bundled copy.
+
 The engine-facing static targets currently covered by this policy are:
 
 - `gtest`
@@ -82,7 +84,7 @@ Current top-level package directories and versions from `nwb_update.txt` on `mai
 | `CLI11` | `2.7.2 (tag v2.7.2, commit 919ce47dad39520a6e9a695d3e2d222c6920a445)` | `2026-08-04T16:18:30Z` |
 | `VulkanMemoryAllocator` | `3.4.0` | `2026-06-20T15:40:47Z` |
 | `aftermath` | `2026.3.0.26197 (GFSDK_Aftermath_Version_API 0x21B, API 2.27)` | `2026-08-04T16:18:30Z` |
-| `basis_universal` | `2.50 (commit 9bebe16726b3a61c8c213eeee3b7cffb462ef34e)` | `2026-08-01T14:36:24Z` |
+| `basis_universal` | `2.50 (commit 9bebe16726b3a61c8c213eeee3b7cffb462ef34e)` | `2026-08-11T16:09:16Z` |
 | `comgr` | `AMD_COMGR_INTERFACE_VERSION 3.0 (COMGR windows build 93)` | `2026-06-23T16:02:45Z` |
 | `comgr_utils` | `rdts-2026-06-11 (commit c99b131128d50bca3d76f0a4cde7993cfc947741)` | `2026-06-23T16:02:45Z` |
 | `curl` | `8.21.0` | `2026-07-14T16:03:35Z` |
@@ -108,14 +110,15 @@ Current top-level package directories and versions from `nwb_update.txt` on `mai
 | `tinyxml2` | `11.0.0` | `2026-06-23T16:02:45Z` |
 | `tsl` | `robin-map 1.4.1` | `2026-07-14T16:03:35Z` |
 | `ufbx` | `0.23.0` | `2026-07-14T16:03:35Z` |
-| `volk` | `header v350 (Vulkan 1.4.350)` | `2026-07-14T16:03:35Z` |
+| `vulkan_headers` | `vulkan-sdk-1.4.350.1 (VK_HEADER_VERSION 350; Vulkan 1.4.350)` | `2026-08-11T16:09:16Z` |
+| `volk` | `1.4.350 (VOLK_HEADER_VERSION 350)` | `2026-08-11T16:09:16Z` |
 | `wmi` | `1.0` | `2026-06-23T16:02:45Z` |
 | `zlib` | `1.3.2.1-motley (commit e3dc0a85b7032e98380dec011bc8f2c2ee0d8fca)` | `2026-06-20T15:40:47Z` |
 | `zstd` | `1.5.7` | `2026-06-23T16:02:45Z` |
 
 The August 2026 main-branch vendor refresh updated CLI11, NVIDIA Nsight Aftermath, Dear ImGui, GNU libmicrohttpd, oneTBB, and PixEvents; the table above is generated from each package's `nwb_update.txt` metadata. The earlier `miniz` refresh remains at `3.1.2`: upstream 3.1.x is integrated as `miniz.c` plus the split `miniz_tdef`, `miniz_tinfl`, and `miniz_zip` sources/headers, with a local CMake template generating the static-build `miniz_export.h` into the binary tree. The earlier `curl` and `ufbx` refresh also remains in place: `curl` is a public-headers-plus-`lib/` import from the official release tarball, with generated autoconf `Makefile.in` files pruned and NWB-owned CMake integration kept local.
 
-The current texture-converter refresh adds Basis Universal 2.50 as an offline static wrapper around only the encoder/transcoder sources required by `tex_conv`. Its bundled QOI, tinydds, and TinyEXR snapshots are lifted into the top-level package set, while the wrapper reuses the shared `miniz` and `zstd` packages. Optional OpenCL, ASTCENC, and Android ASTC-decompressor paths are disabled so the build remains offline and scoped to the converter.
+The current texture-converter refresh adds Basis Universal 2.50 as an offline static wrapper around only the encoder/transcoder sources required by `tex_conv`. Its bundled QOI, tinydds, and TinyEXR snapshots are lifted into the top-level package set, while the wrapper reuses the shared `miniz` and `zstd` packages. Optional OpenCL, ASTCENC, and Android ASTC-decompressor paths are disabled so the build remains offline and scoped to the converter. The NWB wrapper also applies its local C++20 compatibility patch for `basisu_astc_ldr_fencode.h`.
 
 ## Related Build Invariants
 
