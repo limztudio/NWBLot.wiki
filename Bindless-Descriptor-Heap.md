@@ -48,7 +48,7 @@ The shader reads raw and structured views from the same `STORAGE_BUFFER` descrip
 
 ### Heap implementation and TLAS binding
 
-The heap always creates descriptor-buffer layouts and carves one persistent resource block plus one persistent sampler block from the device-owned manager. Heap writes use `vkGetDescriptorEXT`; command recording binds the two segments and selects their blocks after the pipeline state is set and before dispatch or draw. The backing segments are available to the dedicated AsyncCompute lane through the same queue-sharing contract as other common renderer inputs.
+The heap always creates descriptor-buffer layouts and carves one persistent resource block plus one persistent sampler block from the device-owned manager. Heap writes use `vkGetDescriptorEXT`; command recording binds the two segments and selects their blocks after the pipeline state is set and before dispatch or draw. Renderer graph tasks import the backing segments with the same sharing contract used by other common inputs, so the compiler can safely route compatible work to the selected physical queue.
 
 The heap remains at high fixed sets: resource descriptors at set **8** and samplers at set **9**. A fixed, one-descriptor acceleration-structure layout lives at set **10**. Each TLAS generation receives an immutable descriptor-buffer block, so replacing a TLAS never overwrites a descriptor still visible to in-flight command buffers.
 

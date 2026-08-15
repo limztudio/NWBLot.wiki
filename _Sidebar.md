@@ -36,6 +36,7 @@
 - [Renderer](Renderer)
 - [HDR10 Presentation](HDR10-Presentation)
 - [Renderer Frame Flow](Renderer-Frame-Flow)
+- [GPU Task Graph](GPU-Task-Graph)
 - [Renderer Feature Paths](Renderer-Feature-Paths)
 - [Bindless Descriptor Heap](Bindless-Descriptor-Heap)
 - [CSG and Transparency](CSG-and-Transparency)

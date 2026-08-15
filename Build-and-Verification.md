@@ -108,13 +108,32 @@ __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R n
 
 ### Descriptor-buffer coverage
 
-The required descriptor-buffer Vulkan path has a focused headless suite. It skips when the host has no usable descriptor-buffer Vulkan device; a device admitted by the renderer must enable `VK_EXT_descriptor_buffer`. The suite covers descriptor-manager allocation/writes, current heap and layout shapes, ordinary final-state handoff, the Graphics queue route used without a dedicated AsyncCompute lane, and a dedicated-family Compute → Graphics → Compute ownership probe. The dedicated cases exercise concurrent input, accepted timeline waits, frame-slot reuse, failure injection, Compute-local ray-effect results through deferred work, and the concurrent Compute-to-Graphics composite/presentation boundary; they skip cleanly when no compute-only family is available. They do not provide render or pixel-parity coverage.
+The required descriptor-buffer Vulkan path has a focused headless suite. It skips when the host has no usable descriptor-buffer Vulkan device; a device admitted by the renderer must enable `VK_EXT_descriptor_buffer`. The suite covers descriptor-manager allocation/writes, current heap and layout shapes, graph packet state seeds, a primary-Graphics fallback route, and a dedicated-family Compute → Graphics → Compute ownership probe. The dedicated cases exercise concurrent input, accepted timeline waits, frame-slot reuse, failure injection, Compute-local ray-effect results through deferred work, and the Compute-to-Graphics composite/presentation boundary; they skip cleanly when no compute-only family is available. They do not provide render or pixel-parity coverage.
 
 ```sh
 __cmake/tool-venv/bin/cmake --preset linux-clang-x64
 __cmake/tool-venv/bin/cmake --build --preset linux-clang-dbg --target nwb_descriptor_buffer_tests
 __cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R '^nwb_descriptor_buffer_tests$' --output-on-failure
 ```
+
+### GPU task-graph coverage
+
+The renderer's graph is covered separately from broad CTest. The focused unit suite exercises semantic dependency analysis, inferred hazards, deterministic physical-queue assignment, packet/barrier planning, ready-frontier recording, generation safety, accepted/discarded packet behavior, and recovery. The descriptor-buffer smoke suite adds real Vulkan recording/submission coverage, including topology-gated Compute and Transfer paths.
+
+```sh
+__cmake/tool-venv/bin/cmake --preset linux-clang-x64
+__cmake/tool-venv/bin/cmake --build --preset linux-clang-dbg --target nwb_graphics_task_graph_tests nwb_descriptor_buffer_tests
+__cmake/tool-venv/bin/ctest --test-dir __cmake/build/linux-clang-x64 -C dbg -R '^(nwb_graphics_task_graph_tests|nwb_descriptor_buffer_tests)$' --output-on-failure
+```
+
+Native packet recording is the production path. The optional command-IR and dedicated-Transfer investigations are manually launched A/B workflows:
+
+```sh
+python launcher.py command-ir
+python launcher.py transfer-queue
+```
+
+The task-graph migration is the accepted bounded renderer architecture, while strict redesign closeout remains conditional on all five explicitly recorded open criteria. See the repository's [acceptance audit](https://github.com/limztudio/NWBLot/blob/main/docs/gpu_task_graph_redesign_acceptance.md).
 
 ### Async-shadow M4 target-hardware validation
 

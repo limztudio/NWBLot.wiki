@@ -129,7 +129,7 @@ The graphics layer is an explicit API abstraction with a Vulkan backend selected
 - shader modules and shader libraries
 - graphics, compute, meshlet, and ray tracing pipelines
 - descriptor-buffer-compatible layouts, heap-backed resource tables, and a live global descriptor heap
-- logical Graphics/AsyncCompute lanes, accepted submission dependencies, command lists, and owner-aware resource-state handoffs
+- GPU task graphs, physical Graphics/Compute/Transfer queue assignment, accepted submission dependencies, native packet recording, and owner-aware resource-state handoffs
 - barriers and resource state tracking
 - framebuffers and render passes
 - acceleration structures and shader binding tables
@@ -143,7 +143,7 @@ For loader details, see [Runtime Boot](Runtime-Boot). For project callbacks and 
 
 The device owns a live global descriptor heap addressed by an opaque `GpuDescriptorHandle`. `VK_EXT_descriptor_buffer` is required: its manager owns the mapped resource and sampler segments used by every renderer pipeline, including generation-safe TLAS blocks. Descriptor indexing remains the required shader feature floor for non-uniform heap indexing, but active code has no classic descriptor-set or alternate heap transport. Pipeline-local layouts carry push constants only; all resources are selected through heap slots. The heap supplies traversal geometry, raster mesh/frame data, scene and light buffers, renderer targets, material-authored cooked texture assets and built-in resources, and UI bindings. Its descriptor segments declare Graphics/AsyncCompute sharing and become Vulkan-concurrent only when those effective lanes use distinct queue families. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 
-When work moves between primary command lists, `CommandListResourceStateHandoff` carries final state together with queue-sharing and exclusive-owner metadata into the consumer before its first barrier. The scheduler, rather than the handoff itself, establishes execution with accepted submission tokens: same-queue dependencies collapse to queue order, while distinct lanes wait on the producer timeline. Concurrent resources never transfer ownership; exclusive cross-family resources use paired release/acquire barriers. The renderer uses fan-in snapshots for setup and post-G-buffer sibling packets. Its default best-effort AsyncCompute route keeps shadow, software-caustic, and surfel outputs Compute-local through deferred lighting; hardware `dispatchRays` caustics use the Graphics support branch and an explicit handoff to Compute lighting. It then exports concurrent `compositeColor` for the Graphics presentation pass. The caller still retains resource lifetime; see [Renderer Frame Flow](Renderer-Frame-Flow).
+The renderer declares its GPU work through `GpuTaskGraph`. The compiler analyzes semantic dependencies and resource uses, chooses compatible physical queues, forms native packets, and emits packet-boundary state/ownership transitions. Accepted submission tokens establish execution: same-queue dependencies use queue order, while distinct physical queues wait on the producer timeline. Concurrent resources retain their sharing contract; exclusive cross-family resources receive paired release/acquire barriers. `CommandListResourceStateHandoff` remains a state-seed and compatibility mechanism, not the renderer's scheduling source of truth. See [GPU Task Graph](GPU-Task-Graph) and [Renderer Frame Flow](Renderer-Frame-Flow).
 
 ## Memory, Jobs, and Ownership
 

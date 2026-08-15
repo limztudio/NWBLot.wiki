@@ -146,23 +146,27 @@ A required `VK_EXT_descriptor_buffer` transport. `DescriptorBufferManager` owns 
 
 ## Command-List Resource-State Handoff
 
-`CommandListResourceStateHandoff` carries final tracked texture and buffer state, queue-sharing contract, and (for exclusive resources) queue owner from one primary command list to a later one. It lets the consumer record barriers from the producer's real final state, including close-time `keepInitialState` restores. A handoff does not synchronize queues or keep resources alive: the scheduler must establish execution separately, and the caller keeps referenced resources alive until the consumer opens.
+`CommandListResourceStateHandoff` carries tracked texture/buffer state, sharing, and (for exclusive resources) queue ownership between native command-list recordings. The GPU task graph uses these state seeds internally and can import them at compatibility boundaries; it owns ordinary packet-barrier planning and execution dependencies. A handoff alone does not synchronize queues or keep resources alive.
 
 ## Queue Submission Token
 
-A `QueueSubmissionToken` represents an accepted lane submission and its completion timeline value. A consumer uses it as an explicit dependency: a same-queue dependency is satisfied by queue order, while a distinct queue waits for that timeline value. Rejected submissions do not produce usable tokens.
+A `QueueSubmissionToken` represents an accepted physical-queue submission and its completion timeline value. A same-queue dependency is satisfied by queue order; a distinct physical queue waits for that timeline value. Rejected submissions do not produce usable tokens.
 
-## Frame Execution Plan
+## GPU Task Graph
 
-`FrameExecutionPlan` is the renderer's bounded declarative packet graph. It selects packet lanes, predecessor and external-token waits, work-to-packet command-list routing, submission-batch order, and timing participation from the effective AsyncCompute lane, transparency, and lagged-lighting history state. It is not a general-purpose frame graph: `RendererSystem` still records work and owns resource-state handoffs, temporal history, and recovery.
+`GpuTaskGraph` declares semantic GPU tasks, resource uses, and external completions. Its compiler infers hazards, assigns physical queues, forms packets, and plans barriers and ownership handoffs. Native recording and submission consume that immutable compile result; accepted callbacks commit application-visible state. See [GPU Task Graph](GPU-Task-Graph).
 
-## Render Lane
+## GPU Task Graph Packet
 
-A render lane is a renderer-facing scheduling choice. Graphics is always available. AsyncCompute is requested by default and resolves to a dedicated compute-only Vulkan family only when suitable hardware exists; otherwise it resolves to Graphics without creating an alias queue. Callers can explicitly disable the request.
+A compiler-generated native-recording and submission unit containing one or more compatible graph tasks. Packets carry resolved physical-queue identity, dependencies, prologue/epilogue barriers, recording-frontier depth, and optional timing/recovery metadata.
+
+## Render Lane (Compatibility)
+
+`RenderLane` is a narrow RHI compatibility facade for non-graph callers. The renderer no longer uses it as a scheduling policy; graph tasks request capabilities and the compiler selects an actual physical queue.
 
 ## Resource Queue Sharing
 
-Common cross-lane inputs can be created for concurrent Graphics/AsyncCompute sharing when effective queue families differ. The dedicated renderer route keeps its shadow, software-caustic, and surfel outputs exclusive to Compute through deferred lighting; hardware `dispatchRays` caustics run on the Graphics support branch and hand their result to Compute lighting. Concurrent `compositeColor` crosses from Compute to the Graphics presentation pass. Other exclusive cross-lane results use paired release/acquire ownership transfers and accepted submission dependencies.
+Resources imported into a graph declare concurrent or exclusive sharing. Concurrent resources remain shared between compatible families. For exclusive resources that cross queue families, the compiler emits the paired ownership transfer and the submitter establishes the accepted timeline dependency; a same-family physical-queue move needs the dependency but no family transfer.
 
 ## Testbed
 

@@ -30,14 +30,14 @@ State groups owned by `RendererSystem` include:
 - AVBOIT state
 - ray tracing state, including scene BVH, hardware shadow, software shadow, caustic, and surfel GI concerns
 - prepared CSG frame state
-- validated frame command lists for setup, G-buffer, normalization, shadow visibility, caustics, surfel GI, AVBOIT, deferred lighting, composite, and presentation
-- validated shadow-preparation and frame-recovery command lists
-- shadow-preparation, setup, G-buffer, post-G-buffer fan-in, AsyncCompute, and return-state handoffs used for accepted-submission recovery
+- the shared deferred GPU task graph, its analysis/queue assignments/compiled packets, and the accepted-submission transaction
+- validated targets, pipelines, and limited native compatibility recorders used by graph packet callbacks
+- accepted state seeds and temporal-history state used when a new graph imports prior work
 - prepared shadow visibility state
 
 `RendererSystem` declares read access to active camera, transforms, cameras, renderer components, material instances, CSG receivers, and CSG cutters.
 
-Each frame also resolves a bounded `FrameExecutionPlan`. The plan is the single source for packet lanes, dependencies, work-to-packet routing, submission batches, external history waits, and timing boundaries. `RendererSystem` retains recording, resource-state handoffs, temporal history commits, and recovery, so the renderer has a deterministic packet graph without duplicating topology conditionals across those concerns. See [Renderer Frame Flow](Renderer-Frame-Flow).
+Each frame builds a bounded `GpuTaskGraph`. Renderer code declares semantic work, external completions, and resource uses; the compiler owns inferred hazards, physical-queue assignment, compatible packet formation, barriers, and submission dependencies. Recording is normally native, and accepted packet callbacks own temporal commits and recovery. See [GPU Task Graph](GPU-Task-Graph) and [Renderer Frame Flow](Renderer-Frame-Flow).
 
 ## Mesh and Material Pass
 
@@ -152,11 +152,11 @@ The deferred lighting pass samples the same visibility image either way. When no
 
 In debug builds, the ray tracing subsystem can run BVH self-tests: a sort self-test, a build self-test (which also validates refit as a second phase), and a scene BVH self-test.
 
-### Async-compute scheduling
+### GPU task-graph scheduling
 
-Shadow algorithm selection is unchanged, but AsyncCompute is requested by default before device creation and becomes dedicated only when Vulkan exposes a compute-only family. Without that family, the renderer serially submits the same `GraphicsPrefix` → `AsyncRayEffects` → `GraphicsEffects` → `DeferredLighting` → `DeferredComposite` → `GraphicsPresent` packet graph on Graphics. `AsyncRayEffects` remains a logical packet name in this route; accepted Graphics submissions and queue order preserve its dependencies, and no alias queue is created.
+Shadow algorithm selection is unchanged, but queue transport is now chosen from graph task requirements rather than a renderer-owned lane schedule. The shared deferred graph declares shadow visibility, software caustics, surfel GI, hardware `dispatchRays` caustics, AVBOIT, lighting, composite, and presentation as semantic work. The compiler uses the actual device topology to place compatible tasks on Graphics, Compute, or Transfer queues, generate packet waits/barriers, and preserve the declared overlap opportunities.
 
-With a dedicated lane, Graphics submits setup/G-buffer normalization, then an Async producer packet waits for that prefix and records shadow visibility, software-BVH caustics, and surfel GI. Hardware `dispatchRays` caustics run instead in an independent Graphics support packet, where they overlap the Compute producer and hand their result to Compute deferred lighting. In the normal dedicated plan, AVBOIT keeps its raster phases on Graphics while depth warp and integration dispatch on Compute; deferred lighting and composite follow on Compute, and the final Graphics pass presents concurrent `compositeColor`. The opt-in frame-lagged plan instead lights on Graphics from an accepted prior ray-effect snapshot while the current producer branches prepare the next snapshot. See [Renderer Frame Flow](Renderer-Frame-Flow) for the full packet, history, and recovery contracts.
+On a machine without a dedicated Compute queue, compatible tasks route to Graphics. On a dedicated topology, independent hardware-caustic and Compute-ray-effect work can overlap, AVBOIT's raster and compute phases retain their declared order, and the optional lagged-lighting path consumes only an accepted prior-history completion. Packet boundaries are compiler results, not a fixed `GraphicsPrefix`/`AsyncRayEffects` ladder. See [GPU Task Graph](GPU-Task-Graph) for queue, ownership, and recovery rules.
 
 ## Refractive Caustics
 
