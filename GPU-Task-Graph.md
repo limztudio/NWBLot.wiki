@@ -48,7 +48,7 @@ Tasks request capabilities rather than a renderer-wide lane. The compiler can ro
 
 The older `RenderLane` API remains as an RHI compatibility facade for non-graph callers; it is not the renderer's scheduling model.
 
-The current bounded same-class adopters are large setup uploads, multi-subresource texture batches, ImGui uploads, and the graph-owned Shadow Visibility, Software Caustics, Surfel GI, and Hardware Caustics chains. Where their resource contracts permit it, the first three can use a cross-family producer while preserving their primary-queue completion boundary. The four effect chains retain their initially selected **same-family** auxiliary transport through direct successors; they deliberately do not opt into cross-family routing yet.
+The current bounded same-class adopters are large setup uploads, multi-subresource texture batches, ImGui uploads, and the graph-owned Shadow Visibility, Software Caustics, Surfel GI, and Hardware Caustics chains. Where their resource contracts permit it, the first three can use a cross-family producer while preserving their primary-queue completion boundary. Shadow Visibility, Surfel GI, and Hardware Caustics retain their initially selected **same-family** auxiliary transport through direct successors and do not opt into cross-family routing yet. Software Caustics additionally opts into the device-wide cross-family route: concurrent resources retain their declared sharing families, while the compiler emits paired ownership transfers for exclusive crossings.
 
 ## Renderer Integration
 
