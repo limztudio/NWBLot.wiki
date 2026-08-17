@@ -133,6 +133,12 @@ python launcher.py command-ir
 python launcher.py transfer-queue
 ```
 
+### Dedicated-Transfer evidence waiver
+
+Dedicated-Transfer setup-upload evidence is deferred by `W-TRANSFER-001`. On 2026-08-18, the available AMD BC-250 / RADV GFX1013 host had no distinct Transfer-only family, so `python launcher.py transfer-queue` returned the intentional `77` (`dedicated_transfer_family_unavailable`) skip after the Graphics control completed. This is an environment skip, not Transfer performance evidence; host completion throughput is not GPU-copy bandwidth. Public setup uploads retain their automatic valid Graphics/Compute fallback.
+
+Closing the waiver requires buffer and texture runs on dedicated-Transfer hardware, paired explicit-Graphics and automatic Transfer-preferred routing, producer/readiness-topology verification, and an external profiler report for copy-engine overlap and bandwidth.
+
 The task-graph migration is the accepted bounded renderer architecture, while strict redesign closeout remains conditional on all five explicitly recorded open criteria. See the repository's [acceptance audit](https://github.com/limztudio/NWBLot/blob/main/docs/gpu_task_graph_redesign_acceptance.md).
 
 ### Async-shadow M4 target-hardware validation

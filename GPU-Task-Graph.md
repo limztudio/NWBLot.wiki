@@ -48,7 +48,7 @@ Tasks request capabilities rather than a renderer-wide lane. The compiler can ro
 
 The older `RenderLane` API remains as an RHI compatibility facade for non-graph callers; it is not the renderer's scheduling model.
 
-The current bounded same-class adopters are large setup uploads, multi-subresource texture batches, ImGui uploads, and the graph-owned Shadow Visibility, Software Caustics, Surfel GI, and Hardware Caustics chains. Where their resource contracts permit it, the first three can use a cross-family producer while preserving their primary-queue completion boundary. Shadow Visibility retains its initially selected **same-family** auxiliary transport through direct successors and does not opt into cross-family routing yet. Software Caustics, Surfel GI, and Hardware Caustics additionally opt into the device-wide cross-family route: concurrent resources retain their declared sharing families, while the compiler emits paired ownership transfers for exclusive crossings.
+The current bounded same-class adopters are large setup uploads, multi-subresource texture batches, ImGui uploads, and the graph-owned Shadow Visibility, Software Caustics, Surfel GI, Hardware Caustics, and split AVBOIT chains. Where their resource contracts permit it, the first three can use a cross-family producer while preserving their primary-queue completion boundary. Shadow Visibility, Software Caustics, Surfel GI, and Hardware Caustics opt into the device-wide cross-family route through their direct successors. AVBOIT's Compute-only Depth-Warp and Integration packets also opt in; its Graphics raster and interleaving packets remain primary-Graphics. Concurrently shared resources retain their declared sharing families, while the compiler emits paired ownership transfers for exclusive crossings.
 
 ## Renderer Integration
 
@@ -56,9 +56,17 @@ The current bounded same-class adopters are large setup uploads, multi-subresour
 
 Where the hardware has no dedicated Compute or Transfer queue, compatible work can resolve to the primary Graphics queue. With dedicated queues, the compiler preserves declared dependencies while allowing independent work to overlap. Presentation contributors can append the final Graphics overlay/presentation work through the graph before the terminal presentation packet is compiled.
 
-Normal graph-owned state, timing, acceptance, and recovery paths resolve from semantic task identities instead of renderer-maintained packet tables. Compiler packet identity remains for narrow compatibility boundaries and the exact presentation signal. Direct-native recording remains only for compatibility callers or operations that are not yet safe to declare as graph tasks.
+Normal graph-owned state, timing, acceptance, and recovery paths resolve from semantic task identities instead of renderer-maintained packet tables. Compiler packet identity remains for narrow compatibility boundaries and the exact presentation signal.
 
-Normal renderer resource transitions and standard buffer/texture uploads are graph-owned.
+### Native Compatibility Boundaries
+
+Normal prepared-frame resource updates and state retirement are graph-owned, including deferred scene and bindless-selector state, AVBOIT material/CSG streams, and ray-effect material-context, caustic-emission, surfel-constant, and shadow-batch setup. Direct native work is limited to a reviewed compatibility allowlist:
+
+- six stale hybrid HW-to-SW material/scene rebuild-or-restore writes;
+- one adaptive-shadow diagnostic readback copy when no frozen graph primitive plan is available; and
+- one last-resort ImGui direct raster submission after both standalone graph attempts reject.
+
+Renderer contract tests lock this boundary, so a new normal-path native writer must be graph-owned or explicitly reviewed.
 
 ## Recording And Capture
 
@@ -70,8 +78,14 @@ Recorded graph and transaction state is device-generation-bound. A device reset 
 
 The focused `nwb_graphics_task_graph_tests` suite covers graph analysis, queue assignment, packetization, barriers, recording frontiers, generation safety, recovery, and same-class routing. The Vulkan descriptor-buffer smoke suite covers real packet recording/submission, including topology-gated same-class and Compute/Transfer paths. The `command-ir` and `transfer-queue` A/B launchers exercise optional tooling and real dedicated-Transfer behavior separately.
 
+### Dedicated-Transfer Evidence Status
+
+Dedicated-Transfer setup-upload performance remains an evidence waiver, not a passed performance claim. On the available AMD BC-250 (RADV GFX1013), `python launcher.py transfer-queue` completed its Graphics control and then returned the intentional `77 dedicated_transfer_family_unavailable` skip because the adapter has no distinct Transfer-only family. Public setup uploads retain their automatic valid Graphics/Compute fallback; that fallback is not presented as Transfer evidence and does not change the default routing policy.
+
+To close the waiver, run the buffer and texture variants on one adapter with a distinct Transfer-only family, compare explicit-Graphics with automatic Transfer-preferred routing, verify the producer/readiness topology, and retain validation, JSON/trace, and external GPU-profiler copy-engine/bandwidth evidence.
+
 ## Current Acceptance Boundary
 
-The graph is the production scheduling architecture, but the audit is not a claim of finished redesign work. Strict final acceptance still requires resolving the remaining physical-queue policy and target-scene evidence, completing graph ownership and native recording/recovery coverage, widening the validated parallel-recording scope, and collecting immutable parity and performance evidence.
+The graph is the production scheduling architecture, but the audit is not a claim of finished redesign work. Normal prepared-frame graph ownership is bounded and enforced; the named compatibility and availability fallbacks remain deliberately outside that route. Strict final acceptance still requires resolving the remaining physical-queue policy and target-scene evidence, completing the reviewed higher-level recording/recovery boundary work, widening the validated parallel-recording scope, and collecting immutable parity and performance evidence.
 
 See [Build and Verification](Build-and-Verification) for commands, [Renderer Frame Flow](Renderer-Frame-Flow) for frame behavior, and [Diagnostics and Telemetry](Diagnostics-and-Telemetry) for packet timing.
