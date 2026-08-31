@@ -44,6 +44,18 @@ flowchart LR
 
 Independent packets can record from a ready frontier on worker-affined command-buffer pools. Submission follows the compiled order. Only accepted submissions produce usable completion tokens and commit application-visible state.
 
+## Planning And Import Guarantees
+
+The compiler keeps all declared and inferred dependency reasons for diagnostics, then uses a stable transitive reduction for scheduling. Redundant edges must not create extra packet dependencies, physical-queue waits, or producer signal frontiers.
+
+Queue placement is deterministic for the current device topology. Capability requirements remain mandatory; direct dependency affinity, queue load, and ownership-transfer cost are scoring inputs rather than alternate synchronization rules. A compiled or recorded graph is bound to one device generation, so a retired or unavailable physical queue cannot be reused after device recreation.
+
+Packetization preserves an explicitly requested merge when it is legal. The optional frontier-scored policy may merge a cheap immediate same-queue successor only when doing so does not hide a cross-queue consumer signal point. This lets a dependent queue begin after its true producer instead of waiting for unrelated same-queue tail work.
+
+Imported exclusive-owner state is validated twice. Compilation verifies that each declared external completion token names the exact source physical queue and reaches the required timeline value. Recording then requires an immutable handoff snapshot that covers the exact texture range, or the full buffer/acceleration-structure backing allocation, with the expected source owner and release destination. A stale, partial, or mismatched handoff fails before native commands are recorded; the graph never guesses an import state from resource creation defaults.
+
+Recording telemetry distinguishes the sum of packet recording spans from ready-frontier wall time. It also records observed packet overlap and worker utilization, so parallel-recording reports are not mistaken for operating-system CPU time.
+
 ## Physical Queues And Ownership
 
 Tasks request capabilities; they do not choose a renderer-wide lane.
@@ -56,6 +68,8 @@ Tasks request capabilities; they do not choose a renderer-wide lane.
 - Windowed presentation terminates on the primary Graphics queue.
 
 `CommandListResourceStateHandoff` is a state seed at graph or compatibility boundaries. It does not synchronize queues or retain resources. Execution ordering comes from accepted queue submission tokens or same-queue order.
+
+The Vulkan backend creates scheduler queues from one validated canonical native-queue registry. Each registered queue has a unique Vulkan family/index and native handle, and every active queue class has an explicit primary route. This keeps physical queue identities, timeline tokens, and presentation routing unambiguous.
 
 External multi-producer texture handoffs are range-exact. Every imported mip/slice range must be covered by the frozen native snapshot with the declared source owner and release destination, and the handoff remains invalid until all terminal producer packets are accepted. Broad, partial, overlapping, or ownership-incompatible sources are rejected instead of being merged speculatively.
 
@@ -101,6 +115,7 @@ Combined depth/stencil uploads select exactly one `Depth` or `Stencil` aspect an
 - `core/graphics/task_graph/compiled_graph.h`: immutable compile result
 - `core/graphics/task_graph/packet_runtime*.cpp`: preflight, recording, submission, transactions, and rejection
 - `core/graphics/task_graph/persistent_state.*`: graph state carried across frames
+- `core/graphics/vulkan/backend_context_device.cpp`, `device.cpp`, and `device_queue.cpp`: native and physical queue registration
 - `impl/ecs_render/renderer_frame_pipeline_graph*.cpp`: renderer graph construction
 - `impl/ecs_render/**/task_graph_*.cpp`: subsystem tasks
 - `tests/unit/graphics/task_graph_*.cpp`: graph unit coverage

@@ -106,6 +106,33 @@ cmake --build --preset linux-clang-dbg
 ctest --preset linux-clang-dbg
 ```
 
+## Linux Verification And Cook Convergence
+
+The maintained Linux baseline uses the full `linux-clang-x64` configure preset and lowercase multi-config labels. Use the explicit CTest build tree command when recording a verification result:
+
+```bash
+cmake --preset linux-clang-x64
+cmake --build --preset linux-clang-dbg
+ctest --test-dir __cmake/build/linux-clang-x64 -C dbg --output-on-failure
+```
+
+If CMake or CTest is not on `PATH`, use the matching binaries under `__cmake/tool-venv/bin/`. The command above is equivalent to the debug test preset but records the configured build tree and configuration explicitly.
+
+Cook convergence is a separate check. Run `__exec/linux/x64/full/<config>/resource_cooker` twice with independent output and cache roots, both asset roots, and an empty asset-type selector. For example, after a `dbg` full build:
+
+```bash
+__exec/linux/x64/full/dbg/resource_cooker \
+  --repo-root "$PWD" \
+  --asset-root impl/assets \
+  --asset-root CoolStuff/Testbed/assets \
+  --output-directory /tmp/nwblot-cook-a/out \
+  --cache-directory /tmp/nwblot-cook-a/cache \
+  --configuration dbg \
+  --asset-type ""
+```
+
+Repeat the command with independent `nwblot-cook-b` output and cache roots, then compare the two published output directories. Record the result in two stages: each cooker invocation must first succeed; only then is a byte-level difference (for example, from `diff -qr`) a determinism failure. A failed cook and two successful but byte-different cooks are distinct outcomes.
+
 Build a focused target by appending `--target`:
 
 ```powershell
