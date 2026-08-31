@@ -2,7 +2,7 @@
 
 The central renderer is `RendererSystem`. It is both an ECS system and a render pass, and it contributes frame graph information to telemetry. It owns renderer state and delegates work to specialized subsystems.
 
-This page is the subsystem overview. For the exact per-frame sequence, see [Renderer Frame Flow](Renderer-Frame-Flow). For mesh shader fallback, ray tracing, and device feature policy, see [Renderer Feature Paths](Renderer-Feature-Paths). For CSG and transparent rendering, see [CSG and Transparency](CSG-and-Transparency).
+This page is the subsystem overview. For the exact per-frame sequence, see [Renderer Frame Flow](Renderer-Frame-Flow). [Platform and GPU Support](Platform-and-GPU-Support) is the canonical platform and Vulkan requirement reference; [Renderer Feature Paths](Renderer-Feature-Paths) describes runtime path selection. For CSG and transparent rendering, see [CSG and Transparency](CSG-and-Transparency).
 
 ## Subsystems
 
@@ -48,7 +48,7 @@ The render path choice is material/device dependent:
 - `MeshShader + PS` when the material has a mesh stage and the device supports mesh shaders.
 - `CS + PS` through compute emulation when the device does not support mesh shaders.
 
-If native mesh shaders are unavailable, the renderer derives compute-emulation resources from the mesh shader internally. The authored material and shader remain the source of truth.
+If native mesh shaders are unavailable, the renderer derives compute-emulation resources from the mesh shader internally. The authored material and shader remain the source of truth. Windows ARM64 selects this portable path by default; a qualified adapter can opt into native mesh shaders only before graphics instance creation. See [Platform and GPU Support](Platform-and-GPU-Support#windows-arm64-mesh-policy).
 
 Material pass work includes:
 
@@ -114,19 +114,19 @@ Transparent rendering uses AVBOIT-style passes. The renderer owns AVBOIT targets
 
 Transparent rendering stays material-driven and shares scene lighting data with the deferred path.
 
-Surface-authored transparent materials can carry cook-generated AVBOIT occupancy, extinction, and accumulate pixel shaders. Those shaders evaluate the same material `.surface` hook, and the accumulate shader dispatches the material BXDF for the transparent fragment before applying AVBOIT accumulation, so transparent color is no longer limited to the fixed engine accumulate shader. Transparent materials authored with explicit `shaders` still use the fixed transparent shaders.
+Surface-authored transparent materials carry cook-generated AVBOIT occupancy, extinction, and accumulate pixel shaders. Those shaders evaluate the same material `.surface` hook, and the accumulate shader dispatches the material BXDF for the transparent fragment before applying AVBOIT accumulation. Transparent materials authored with explicit `shaders` use the fixed transparent shaders.
 
 The renderer clears AVBOIT targets when transparent renderers exist or when stale transparent target data needs clearing after a previous transparent frame.
 
 ## Ray Tracing and Shadows
 
-The renderer queries hardware ray tracing support through graphics features:
+Hardware ray tracing is optional. The renderer queries these graphics features independently:
 
 - acceleration structures
 - ray tracing pipeline
 - ray query
 
-When available, runtime ray tracing builds BLAS/TLAS resources. Shadow visibility currently uses inline RayQuery compute for opaque occluders; other ray tracing work can still depend on ray tracing pipeline support.
+When acceleration structures and RayQuery are available, runtime ray tracing builds BLAS/TLAS resources. Shadow visibility uses inline RayQuery compute for opaque occluders; ray tracing pipeline support remains a separate capability. Without the hardware pair, the renderer builds GPU software BVHs for shadows, caustics, and surfel GI. See [Platform and GPU Support](Platform-and-GPU-Support#ray-effects-and-software-bvhs).
 
 Each shadow-slot light can carry a physical soft-shadow source size. Directional lights use `LightComponent::angularRadius`, while point and spot lights use `LightComponent::sourceRadius`. A zero source size collapses to the hard-shadow path.
 
@@ -138,7 +138,7 @@ When the hardware RayQuery shadow path is unavailable, the renderer can use soft
 
 When soft-shadow resources are ready, both the hardware soft path and the no-RT software path can feed a half-resolution cone-jittered soft opaque trace into a shared resolve sequence: half-resolution geometry downsample, optional temporal reproject-merge, one scalar a-trous wavelet pass, and a bilateral upsample into the full-resolution visibility target. If the temporal merge is unavailable, the path still runs the spatial resolve; if the soft path is unavailable, the hardware direct trace or software hard pre-pass remains the fallback.
 
-The shared soft-opaque trace takes two source samples per half-resolution pixel per frame. Temporal reprojection still supplies most source-area coverage over time, but two current-frame binary samples reduce penumbra shimmer in freshly disoccluded or history-clamped moving regions. The colored transparent trace remains at one sample per pixel: its lower-frequency transmittance converges cleanly through the RGB resolve, avoiding the extra cost needed for the sharper opaque edge.
+The shared soft-opaque trace takes two source samples per half-resolution pixel per frame. Temporal reprojection supplies broader source-area coverage over time, while the current-frame samples stabilize freshly disoccluded or history-clamped regions. The colored transparent trace remains at one sample per pixel and uses the RGB resolve.
 
 The soft transparent path has a parallel colored signal. Transparent occluders are traced into a separate half-resolution colored transmittance buffer, denoised with the RGB variant of the shadow resolve, and multiplied onto the soft opaque visibility only during the final upsample. If that soft transparent fold does not run, the renderer uses the transparent coarse/adaptive/compact fallback or uniform transparent multiply.
 
@@ -146,7 +146,7 @@ Software shadows, GI, and caustics use shared per-instance material records. The
 
 Transparent shadow integration uses geometric face normals for interval pairing and keeps the material hook's shading normal input stable, which preserves hard normals across transparent occluders.
 
-The adaptive software economizer is transparent-only in the current renderer. It traces a coarse transparent layer, classifies full-resolution edge pixels, and can launch only the compacted edge list through an indirect pass. The opaque software pre-pass stays full-resolution and hard; soft opaque shadows are handled by the separate half-resolution jittered trace and resolve path.
+The adaptive software economizer is transparent-only. It traces a coarse transparent layer, classifies full-resolution edge pixels, and can launch only the compacted edge list through an indirect pass. The opaque software pre-pass stays full-resolution and hard; soft opaque shadows are handled by the separate half-resolution jittered trace and resolve path.
 
 The deferred lighting pass samples the same visibility image either way. When no shadow backend writes it for a frame, the image is cleared to an all-lit white state so lighting does not read stale data.
 
@@ -156,7 +156,7 @@ In debug builds, the ray tracing subsystem can run BVH self-tests: a sort self-t
 
 Shadow algorithm selection is unchanged, but queue transport is now chosen from graph task requirements rather than a renderer-owned lane schedule. The shared deferred graph declares shadow visibility, software caustics, surfel GI, hardware `dispatchRays` caustics, AVBOIT, lighting, composite, and presentation as semantic work. The compiler uses the actual device topology to place compatible tasks on Graphics, Compute, or Transfer queues, generate packet waits/barriers, and preserve the declared overlap opportunities.
 
-On a machine without a dedicated Compute queue, compatible tasks route to Graphics. On a dedicated topology, independent hardware-caustic and Compute-ray-effect work can overlap, AVBOIT's raster and compute phases retain their declared order, and the optional lagged-lighting path consumes only an accepted prior-history completion. Packet boundaries are compiler results, not a fixed `GraphicsPrefix`/`AsyncRayEffects` ladder. See [GPU Task Graph](GPU-Task-Graph) for queue, ownership, and recovery rules.
+On a machine without a dedicated Compute queue, compatible tasks route to Graphics. On a dedicated topology, independent hardware-caustic and Compute-ray-effect work can overlap, AVBOIT's raster and compute phases retain their declared order, and the optional lagged-lighting path consumes only an accepted prior-history completion. Packet boundaries are compiler results derived from the declared graph. See [GPU Task Graph](GPU-Task-Graph) for queue, ownership, and recovery rules.
 
 ## Refractive Caustics
 
@@ -171,13 +171,13 @@ Both producers splat into the same RGB integer accumulator. A shared compute res
 
 Both caustic producers use 2x temporal-reuse checkerboard emission. `gridSide` remains the full photon-grid side, but each frame emits only the parity-selected half of that full grid and advances `frameIndex`; the next frame emits the complementary cells. Per-photon jitter is keyed to the full-grid cell, while per-frame photon count is halved and flux is correspondingly normalized so the splat-space temporal accumulator recombines the two-frame union without reducing steady-state energy.
 
-The caustic irradiance target is cleared to black every frame. The fixed-point accumulator is per-frame when temporal decay is disabled; when `NWB_CAUSTIC_TEMPORAL_DECAY` is positive, the accumulator persists, decays before each new photon splat, and is normalized in the resolve so static brightness does not change. If no caustic light, refractive caster, or traceable scene exists, the black irradiance target is the additive no-op.
+The caustic irradiance target is cleared to black every frame. The fixed-point accumulator uses the renderer's internal `0.85` temporal decay, persists across accepted frames, decays before each new photon splat, and is normalized in the resolve so static brightness does not change. If no caustic light, refractive caster, or traceable scene exists, the black irradiance target is the additive no-op.
 
 Skinned refractors use the mesh skinning system's per-frame normal repack so refractive shadow and caustic rays use live deformed normals.
 
 ## Global Illumination
 
-Diffuse indirect lighting currently uses a surfel GI path owned by the ray tracing subsystem. It replaces the old world-grid DDGI sample layer with a persistent, screen-spawned surfel field stored in renderer ray tracing state so window resizes do not reset convergence.
+Diffuse indirect lighting uses a persistent, screen-spawned surfel field owned by the ray tracing subsystem. The field is stored in renderer ray tracing state so window resizes do not reset convergence.
 
 Surfel GI can trace through either the software scene BVH or a hardware inline RayQuery twin over the TLAS. Both producers write the same surfel pool and share the same material/light contract. Per-frame work is:
 
@@ -191,9 +191,11 @@ Surfel GI can trace through either the software scene BVH or a hardware inline R
 
 The trace stores directional irradiance as a 2-band spherical-harmonic field in each surfel record. It also snapshots the previous frame's surfel pool and cell-head table before mutation so surfel-to-surfel bounce gathering reads a stable frame-start field. The trace dispatch is indirect so dead pool slots do not launch workgroups. The deferred lighting pixel shader samples the resolved full-resolution texture rather than the writable surfel pool; if surfel GI is disabled or no surfel covers a pixel, the alpha-zero resolve result falls back to the existing hemi-ambient path.
 
+The field is progressive rather than a single-frame result. A stable scene improves as surfels seed and their bounded running means accumulate, but no fixed capture frame guarantees convergence. If GI resources are unavailable, waiting does not replace the hemi-ambient fallback. See [Platform and GPU Support](Platform-and-GPU-Support#temporal-surfel-gi).
+
 ## Feature-Gated Vulkan Paths
 
-The graphics layer exposes feature queries for meshlets, ray query, acceleration structures, ray tracing pipelines, sampler feedback, variable rate shading, shader specializations, virtual resources, cooperative vector support, and several advanced ray tracing extensions.
+The graphics layer exposes active feature queries for meshlets, ray query, acceleration structures, ray tracing pipelines, variable rate shading, shader specializations, subgroup lane counts, cooperative vector support, and advanced ray tracing extensions.
 
 Windowed Vulkan initialization rejects CPU-type devices (`VK_PHYSICAL_DEVICE_TYPE_CPU`), which is how software rasterizers such as lavapipe are excluded; there is no by-name check. Native mesh-shader mode remains disabled on devices where the required hardware features are unavailable.
 
@@ -203,7 +205,7 @@ Material and shader parameter binding is typed-only at binding `6` using generat
 
 In generated materials, the pixel shader is the stage that reads typed material data through the `.surface` hook. The shared mesh shader stays generic and interface-free.
 
-The current renderer path enforces material or shader interface-name matches with stable authored instance identifiers. Legacy binding `5` and string fallback material lookup behavior are not part of the current design.
+The renderer enforces material or shader interface-name matches with stable authored instance identifiers. Typed material data uses binding `6`; string fallback material lookup is unsupported.
 
 Push-constant layouts and heap handles are prepared before draw command recording. Draw code uses the prepared heap-slot contexts and asserts typed upload invariants instead of creating descriptor state inside the draw loop.
 

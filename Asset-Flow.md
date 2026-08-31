@@ -14,7 +14,7 @@ The runtime does not treat assets as loose source files. It expects cooked data 
 
 Source content is edited under engine and project asset roots.
 
-Shared reusable engine assets live under `impl/assets`. These include common graphics shader code, renderer support shaders, CSG shape assets, scene/mesh shader ABI helpers, and shared material interface support.
+Shared reusable engine assets live under `impl/assets`. These include common graphics shader code, renderer support shaders, CSG shape assets, and scene/mesh shader ABI helpers. Material interfaces, surfaces, and BXDF policy live under the project asset root that authors them.
 
 Project-specific authored assets live under project trees such as `CoolStuff/Testbed/assets`. These include Testbed materials, meshes, and project shader files.
 
@@ -61,7 +61,7 @@ Validation examples:
 - material `surface` and `bxdf` paths must resolve through asset roots
 - material and shader interface names must match
 - authored material parameter values must match their typed layout fields
-- material resource fields must use `material_constant` storage; `texture2d` accepts either a supported built-in fixture or one `[texture_asset("project/...")]` reference, while samplers currently use supported built-in fixtures
+- material `texture2d` and `sampler` fields must use `material_constant` storage, declare no field attributes, and receive an `engine/` or `project/` typed asset path through their block-scoped `asset.parameters` entry
 - texture metadata must select a valid UASTC LDR or HDR contract, describe the complete contiguous mip chain and dimension, and name its same-directory `.tex` sidecar; a variable HDR alpha stream must mirror the RGB layout
 - shader dependencies must resolve through stable asset roots
 
@@ -83,7 +83,7 @@ Material cooking packs:
 - material refractive-caster classification
 - typed block layout
 - packed parameter bytes
-- static material resource references (built-in fixtures or cooked Texture assets), their source kind, and constant-word offsets
+- typed texture and sampler asset references, their block/field identity, resource kind/source, asset-name hash, and constant-byte offset
 - stable instance identifiers
 
 When a material declares `surface` instead of explicit `shaders`, the cook generates a G-buffer pixel shader from the engine pixel-shader authoring header, the material `.bind`, and the `.surface` hook. It then assigns that generated pixel shader plus the shared engine mesh shader as the material's stage shaders.

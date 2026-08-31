@@ -1,204 +1,161 @@
 # Code Reading Guide
 
-This page gives a practical order for reading the repository. It is not the only path, but it avoids starting in the deepest renderer or Vulkan code before the runtime shape is clear.
+This order starts at runtime ownership, follows data into the renderer, and enters Vulkan only after the engine-facing contracts are clear.
 
-## 1. Start With The Runtime Shell
+## 1. Loader And Project Boundary
 
 Read:
 
 - `loader/main.cpp`
 - `loader/project_entry.h`
 - `loader/project_entry.cpp`
-
-These files show the shared startup path. Look for:
-
-- crash capture setup
-- logging setup
-- frame creation
-- resource mount directory selection
-- cooked `graphics` volume mounting
-- asset codec registration
-- shader archive loading
-- `ProjectRuntimeContext` construction
-- project callback creation
-- frame loop entry
-
-This explains what services exist before project code runs.
-
-## 2. Read The Current Project Entry
-
-Read:
-
 - `CoolStuff/Testbed/entry.cpp`
 - `CoolStuff/Testbed/project.h`
 - `CoolStuff/Testbed/runtime.cpp`
 
-These files show how an engine client uses the loader. Look for:
+These files show crash/log setup, graphics initialization, cooked-volume mounting, asset registration, `ProjectRuntimeContext`, project callbacks, world creation, `onUpdate`, and shutdown.
 
-- `CreateProjectEntryCallbacks`
-- `CreateInitialProjectWorld`
-- `DestroyInitialProjectWorld`
-- Testbed world creation
-- renderer system registration
-- startup scene setup
-- project update and shutdown behavior
-
-This explains how NWBLot becomes an actual running project instead of only engine infrastructure.
-
-## 3. Read The Frame Owner
+## 2. Frame Ownership
 
 Read:
 
 - `core/frame/module.h`
 - `core/frame/module.cpp`
-- `core/frame/linux.cpp` or `core/frame/win32.cpp`
+- `core/frame/win32.cpp`
+- `core/frame/linux.cpp`
 
-These files show who drives update and rendering. Look for:
+Follow platform events into the project update callback and registered render passes. The project owns and ticks its ECS world; the frame owns the platform loop, graphics lifetime, timing, and presentation.
 
-- frame startup and cleanup
-- platform main loop
-- project update callback
-- render pass execution
-- input and window integration
-- telemetry and frame graph hooks
-- quit request handling
+## 3. Runtime Assets And Cooked Volumes
 
-This explains why project code does not own the platform loop directly.
+Read runtime loading first:
 
-## 4. Read Asset Loading Before Asset Cooking
-
-Read runtime asset infrastructure first:
-
-- `core/assets/manager.h`
-- `core/assets/manager.cpp`
-- `core/assets/registry.h`
-- `core/assets/registry.cpp`
+- `core/assets/manager.*`
+- `core/assets/registry.*`
 - `core/assets/ref.h`
-- `core/assets/module.h`
-- `core/assets/auto_registration.h`
-- `core/assets/auto_registration.cpp`
-
-The generic cooker support is alongside those runtime pieces:
-
-- `core/assets/bunch/cook.cpp`
-- `core/assets/volume/cooker.cpp`
-- `core/assets/volume/pack_manifest.cpp`
-- `core/assets/volume/cooked_object_cache.cpp`
-
-Then read concrete asset modules:
-
-- `impl/assets_shader`
-- `impl/assets_material`
-- `impl/assets_texture`
-- mesh/model/skinning asset modules under `impl`
-
-After that, read the cooker:
-
-- `resource_cooker/main.cpp`
-- `resource_cooker/module.h`
-- `resource_cooker/module.cpp`
-- `resource_cooker/command_line.h`
-- `resource_cooker/command_line.cpp`
-
-This order helps because runtime loading explains what cooked payloads must provide. The resource-cooker module owns process setup and registry initialization; its command-line files own option parsing and usage output.
-
-### Read The Volume Boundary Separately
-
-When changing cooked-volume storage or publication, read these files after the asset cooker:
-
-- `core/filesystem/volume_types.h`
+- `core/assets/auto_registration.*`
 - `core/filesystem/volume_session.h`
 - `core/filesystem/volume_file_system.h`
+
+Then read cook and publication:
+
+- `resource_cooker/main.cpp`
+- `resource_cooker/module.*`
+- `resource_cooker/command_line.*`
+- `core/assets/volume/`
 - `core/filesystem/volume_build.cpp`
 - `core/filesystem/volume_staging.cpp`
 
-Follow `VolumeSession` for loader and cooker call sites. Read `VolumeFileSystem` when the change concerns segment storage, metadata, direct virtual-file operations, or compaction; read the build and staging files when it concerns isolated publication, backup, or rollback. `core/filesystem/module.h` is the convenience aggregate include, not the implementation home.
+Concrete codecs and cookers live under `impl/assets_shader`, `impl/assets_material`, `impl/assets_texture`, `impl/assets_mesh`, `impl/assets_skeleton`, and `impl/assets_model`.
 
-## 5. Read ECS Mechanics
+## 4. ECS And Project Systems
 
-Read the generic ECS code under `core/ecs`.
+Read `core/ecs/` for entity lifetime, component pools, systems, queries, message buffers, and scheduling. Then follow the content systems under:
 
-Focus on:
+- `impl/ecs_scene/`
+- `impl/ecs_mesh/`
+- `impl/ecs_model/`
+- `impl/ecs_model_renderer/`
+- `impl/ecs_render/`
+- `impl/ecs_ui/`
 
-- world ownership
-- entity/component lifetime
-- system registration
-- queries and component access
-- message buffers
-- task scheduling integration
-
-Then read implementation systems under `impl` that use ECS for scene, model, skinning, rendering, CSG, and UI behavior.
-
-## 6. Read The Renderer System Before Vulkan Internals
+## 5. Renderer Entry And Frame Pipeline
 
 Start with:
 
-- `impl/ecs_render/kernel/system.h`
-- `impl/ecs_render/kernel/system.cpp`
+- `impl/ecs_render/module.h`
+- `impl/ecs_render/module.cpp`
+- `impl/ecs_render/renderer_frame_pipeline.h`
+- `impl/ecs_render/renderer_frame_pipeline.cpp`
+- `impl/ecs_render/renderer_frame_pipeline_resources.cpp`
+- `impl/ecs_render/renderer_frame_pipeline_graph.cpp`
+- `impl/ecs_render/renderer_frame_pipeline_execute.cpp`
 
-Then move through renderer subsystem files:
+`RendererSystem` is declared in `impl/ecs_render/module.h`. The frame-pipeline files show validation, immutable frame snapshots, graph declaration, native execution, and accepted-state updates.
 
-- material loading and typed material upload
-- mesh resource loading
-- deferred targets and lighting
-- CSG resources and interval passes
-- AVBOIT targets and passes
-- ray tracing and software BVH shadows
-- frame graph export
+Read feature domains next:
 
-The renderer implementation is split by domain under `impl/ecs_render`. For material pass changes, start with `material/material_pass.cpp`, `material/material_pass_resources.cpp`, `material/material_pass_draw.cpp`, `material/material_pipeline.cpp`, `material/material_instance.cpp`, and `mesh/mesh_bindings.cpp`. For ray tracing, shadows, caustics, software BVH, and surfel GI, use `raytrace/raytracing_system.cpp` as the coordinator and then read the `raytrace/rt_*.cpp` files for each feature path.
+- `impl/ecs_render/material/`: material assets, typed bytes, resource resolution, pipelines, and draws
+- `impl/ecs_render/mesh/`: mesh resources and compute-emulated/native mesh work
+- `impl/ecs_render/deferred/`: G-buffer, lighting, composite, and presentation
+- `impl/ecs_render/csg/`: CSG resources and interval work
+- `impl/ecs_render/avboit/`: transparency targets and tasks
+- `impl/ecs_render/raytrace/`: shadows, caustics, software BVHs, hardware RT, and surfel GI
 
-Only after that, read the backend:
+`impl/ecs_render/raytrace/raytracing_system.cpp` coordinates ray-effect feature paths.
+
+## 6. GPU Task Graph
+
+Read:
+
+- `core/graphics/task_graph/task_graph.h`
+- `core/graphics/task_graph/task_desc.h`
+- `core/graphics/task_graph/compiler.cpp`
+- `core/graphics/task_graph/compiled_graph.h`
+- `core/graphics/task_graph/packet_runtime.h`
+- `core/graphics/task_graph/persistent_state.h`
+
+Then follow the focused compiler and packet-runtime translation units for queue assignment, resource versions, packetization, recording frontiers, submission, and rejection.
+
+Renderer task definitions are named `task_graph_*.cpp` within their feature domains.
+
+## 7. Graphics API And Vulkan Backend
+
+Read the engine-facing API before backend implementation:
 
 - `core/graphics/module.h`
-- `core/graphics/module.cpp`
 - `core/graphics/backend_contract.h`
-- `core/graphics/vulkan`
+- `core/graphics/rhi/`
+
+Then enter:
+
+- `core/graphics/vulkan/backend_context_instance.cpp`
+- `core/graphics/vulkan/backend_context_adapter.cpp`
+- `core/graphics/vulkan/backend_context_device.cpp`
+- `core/graphics/vulkan/device.cpp`
 - `core/graphics/vulkan/swapchain_presentation.h`
+- `core/graphics/vulkan/gpu_descriptor_heap*.cpp`
+- `core/graphics/vulkan/resource_bindings*.cpp`
 
-The renderer system explains what the backend is being asked to do. Vulkan internals make more sense after that.
+Use [Platform and GPU Support](Platform-and-GPU-Support) while reading adapter admission and [Bindless Descriptor Heap](Bindless-Descriptor-Heap) while reading binding code.
 
-## 7. Read Shared Shader ABI Files With The C++ Code
+## 8. Materials And Shader ABI
 
-Some shader constants are shared between C++ and Slang. Read these as part of renderer work:
+For material cooking, read:
 
-- shared headers under `impl/assets/graphics`
-- mesh binding and runtime constant headers
-- scene, shadow, BVH, AVBOIT, CSG, and ImGui binding slot headers
+- `impl/assets_material/material_parse.cpp`
+- `impl/assets_material/bind_parse.cpp`
+- `impl/assets_material/bind_typed_layout.cpp`
+- `impl/assets_material/material_bind_codegen.cpp`
+- `impl/assets_material/material_generated_shaders.cpp`
+- `impl/assets_material/material_dispatch_codegen.cpp`
+- `impl/assets_material/cook.cpp`
+- `impl/assets_material/runtime.cpp`
 
-For material cook changes, read `impl/assets_material/cook.cpp` first, then the focused helpers: `bind_parse.cpp`, `bind_typed_layout.cpp`, `material_parse.cpp`, `material_generated_shaders.cpp`, `material_bind_codegen.cpp`, and `material_dispatch_codegen.cpp`.
+Read shared CPU/GPU ABI headers and Slang includes together under `impl/assets/graphics/`. Binding slots, resource layouts, and struct fields must match on both sides.
 
-These files keep CPU and GPU code aligned. Avoid treating shader constants as isolated shader-only details.
+Project material interfaces, surfaces, and BXDFs are under project asset roots such as `CoolStuff/Testbed/assets` and `tests/smoke/assets`.
 
-## 8. Use Tests As Behavior Documentation
+## 9. Tests As Contracts
 
-The tests often explain intended behavior more directly than subsystem code.
+Useful entry points:
 
-Useful groups:
+- `tests/unit/graphics/`: task graph, resource versions, and presentation policy
+- `tests/unit/ecs_graphics/`: renderer/task-graph ownership
+- `tests/integration/assets_graphics/`: material, texture, shader, model, and cook contracts
+- `tests/smoke/descriptor_buffer/`: real Vulkan descriptor-buffer behavior
+- `tests/smoke/`: windowed renderer and capture paths
+- `tests/unit/policy/`: repository source rules
 
-- asset cook and deterministic cook tests
-- material bind and material payload tests
-- renderer smoke tests
-- `tests/unit/graphics/swapchain_presentation_tests.cpp` for HDR10/SDR surface selection
-- transparency and CSG regression tests
-- crash package tests
-- Testbed window capture smoke test
-
-When changing a subsystem, read the tests that protect its invariants before editing the implementation.
-
-## Suggested First Pass
-
-For a first complete pass through the engine, read in this order:
+## First Complete Pass
 
 1. `loader/main.cpp`
-2. `loader/project_entry.h`
-3. `CoolStuff/Testbed/entry.cpp`
-4. `CoolStuff/Testbed/runtime.cpp`
-5. `core/frame/module.cpp`
-6. `core/assets/manager.cpp`
-7. `resource_cooker/module.cpp`
-8. `core/ecs`
-9. `impl/ecs_render/kernel/system.cpp`
+2. `CoolStuff/Testbed/runtime.cpp`
+3. `core/frame/module.cpp`
+4. `core/assets/manager.cpp`
+5. `resource_cooker/module.cpp`
+6. `core/ecs/world.cpp`
+7. `impl/ecs_render/module.h`
+8. `impl/ecs_render/renderer_frame_pipeline.cpp`
+9. `core/graphics/task_graph/compiler.cpp`
 10. `core/graphics/vulkan/device.cpp`
-
-That path starts from visible runtime behavior and only later enters low-level details.

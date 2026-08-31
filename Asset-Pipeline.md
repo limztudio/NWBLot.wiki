@@ -110,7 +110,7 @@ The material interface comes from a `.bind` file. A `.bind` file declares typed 
 - `material_constant`: immutable material identity data.
 - `material_mutable`: default values that can be overridden by a `MaterialInstanceComponent`.
 
-The material-resource ABI accepts `texture2d` and `sampler` fields only in `material_constant` blocks. A `texture2d` field uses exactly one supported source: a built-in `[fixture(...)]` checker texture or a `[texture_asset("project/...")]` reference to a cooked 2D `Texture` asset. A sampler currently uses the built-in linear-clamp fixture. The cooker serializes field identity, kind, source kind, resource name, and constant-word offset; the renderer resolves a live global-heap slot later. Resource fields are not `parameters` and are not mutable overrides.
+The material-resource ABI accepts `texture2d` and `sampler` fields only in `material_constant` blocks. The `.bind` declaration contains a plain resource field with no attributes. The matching block/field entry in `asset.parameters` supplies an `engine/` or `project/` asset path. Textures and samplers are both typed assets. The cooker serializes block/field identity, resource kind/source, asset-name hash, and constant-byte offset; the renderer resolves a live global-heap slot later. Resource entries cannot be overridden through `MaterialInstanceComponent`.
 
 `bxdf` is required during cooking. Each unique `.bxdf` source receives a deterministic shading-model id, and the cook emits the deferred lighting dispatch module that routes pixels to the material-authored BXDF. There is no engine default BXDF.
 
@@ -124,7 +124,7 @@ The transparent AVBOIT shader set is an atomic material contract: a transparent 
 
 Material-authored policy paths are project-rooted: `interface`, `surface`, `bxdf`, and explicit stage `shaders` use the `project/` virtual root and are resolved against the supplied asset roots during graphics volume preparation. Generated engine shader pieces are assigned by the cook rather than authored through material metadata.
 
-Typed material data is packed into deterministic block bytes. Static resource fields begin as zero slot words and are patched in a renderer-owned working copy after built-in fixtures or cooked texture assets are resolved into the global descriptor heap. Runtime rendering binds material typed storage through generated typed accessors at binding `6`; legacy string lookup/fallback material binding is not part of the current renderer path.
+Typed material data is packed into deterministic block bytes. Static resource fields begin as zero slot words and are patched in a renderer-owned working copy after the referenced texture or sampler assets are resolved into the global descriptor heap. Runtime rendering binds material typed storage through generated typed accessors at binding `6`.
 
 Material metadata fields are defined by `impl/assets_material/metadata.h`.
 

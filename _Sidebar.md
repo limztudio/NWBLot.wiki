@@ -2,21 +2,21 @@
 
 - [Home](Home)
 
-## Start
+## Getting Started
 
 - [Start Here](Start-Here)
+- [Build and Verification](Build-and-Verification)
+- [Platform and GPU Support](Platform-and-GPU-Support)
+- [Testbed](Testbed)
 - [Glossary](Glossary)
-- [Engine Concepts](Engine-Concepts)
-
-## Walkthroughs
-
-- [Asset Flow](Asset-Flow)
-- [Frame Life Cycle](Frame-Life-Cycle)
 - [Code Reading Guide](Code-Reading-Guide)
 
-## Runtime And Project
+## Architecture And Runtime
 
 - [Architecture](Architecture)
+- [Engine Concepts](Engine-Concepts)
+- [Asset Flow](Asset-Flow)
+- [Frame Life Cycle](Frame-Life-Cycle)
 - [Runtime Boot](Runtime-Boot)
 - [Project API](Project-API)
 - [Runtime and ECS](Runtime-and-ECS)
@@ -41,13 +41,8 @@
 - [Bindless Descriptor Heap](Bindless-Descriptor-Heap)
 - [CSG and Transparency](CSG-and-Transparency)
 
-## Diagnostics
+## Operations
 
 - [Diagnostics and Invariants](Diagnostics-and-Invariants)
 - [Diagnostics and Telemetry](Diagnostics-and-Telemetry)
-
-## Build And Project
-
-- [Build and Verification](Build-and-Verification)
 - [Third-Party Packages](Third-Party-Packages)
-- [Testbed](Testbed)

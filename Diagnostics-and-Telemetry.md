@@ -49,14 +49,7 @@ Vendor dump package names:
 - NVIDIA Aftermath: `gpu_crash.nv-gpudmp`
 - text report: `gpu_crash.txt`
 
-Device-lost handling should capture the crash before debug-trapping error logs.
-
-GPU fault injection is opt-in at build time through `NWB_ENABLE_GPU_FAULT_INJECTION` and controlled at runtime by `NWB_DEBUG_GPU_FAULT_INJECTION`.
-
-Runtime behavior:
-
-- unset or `0`: disabled
-- nonzero unsigned value: injected fault address
+Device-lost handling captures the crash before debug-trapping error logs.
 
 ## GPU Crash Markers
 
@@ -102,13 +95,13 @@ Smoke projects use `GpuPassTimingProbe` to fold per-pass GPU timing over short i
 
 Readable optimized/final GPU timing scope names depend on the log server having the matching `.namesym` sidecars loaded. Without those sidecars, the timing report still exists but scope tokens remain hash text.
 
-For small shader-side A/B changes, compare the target scope against unrelated control scopes in the same run. The July 2026 software shadow traversal cleanup removed a redundant per-node slab re-test, but the measured shadow-visibility delta was in the same 1-2% drift band as unrelated passes, so it is treated as below the measurement floor rather than a proven performance win.
+For small shader-side A/B changes, compare the target scope against unrelated control scopes in the same run and treat changes within the control drift band as below the measurement floor.
 
 ### Manual GPU A/B Captures
 
 Reproducible renderer experiments live under `tests/ab/`, separate from the CTest suite. Keep only independently runnable launcher workflows in the tree; captures, logs, timing tables, diff images, and result summaries stay local under `.cozter/out/ab-results/`. Capture both arms from the same source revision, use a namesym-enabled log server when readable optimized timing scopes are needed, and compare the changed scope with unrelated controls. A fold-decimated zero sample is not a performance result; report it separately instead of treating a sparse whole-frame number as confirmation.
 
-The async-shadow M4 harness pairs `nwb_async_shadow_m4_sync_benchmark` with `nwb_async_shadow_m4_async_benchmark` on a fixed-yaw stress scene. It refuses a Graphics queue route as an async result, requires a dedicated compute-only family, checks packet scopes and measured overlap, compares the `render.frame` median critical path, captures pixel parity, and rejects Vulkan/ownership diagnostics. It writes JSON and Markdown evidence; exit code 77 means the target lacks a dedicated compute family and is an environmental skip. See [Build and Verification](Build-and-Verification) for invocation and current rollout status.
+The async-shadow M4 harness pairs `nwb_async_shadow_m4_sync_benchmark` with `nwb_async_shadow_m4_async_benchmark` on a fixed-yaw stress scene. It refuses a Graphics queue route as an async result, requires a dedicated compute-only family, checks packet scopes and measured overlap, compares the `render.frame` median critical path, captures pixel parity, and rejects Vulkan/ownership diagnostics. It writes JSON and Markdown evidence; exit code 77 means the target lacks a dedicated compute family and is an environmental skip. See [Build and Verification](Build-and-Verification) for invocation.
 
 ## Frame Graph
 
@@ -142,7 +135,7 @@ Examples:
 Each Testbed run writes a timestamped startup log under the runtime output directory:
 
 ```text
-__exec/linux/x64/full/<config>/testbed_<timestamp>.log
+__exec/<platform>/<arch>/full/<config>/testbed_<timestamp>.log
 ```
 
-These logs are local, per-run, untracked artifacts, so the exact filename changes every run. A debug run captured a `1280x900` window on RADV device `AMD BC-250 (RADV GFX1013)`, the compute-emulated mesh shader path, and active ray tracing capabilities. See [Testbed](Testbed) for the feature result.
+These logs are local, per-run, untracked artifacts, so the exact filename changes every run. The startup log records the selected Vulkan adapter and the renderer feature paths active for that run. See [Testbed](Testbed) and [Platform and GPU Support](Platform-and-GPU-Support).

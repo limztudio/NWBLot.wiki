@@ -38,23 +38,24 @@ Telemetry and frame graph capture belong to the frame/runtime layer, while rende
 
 Several current engine rules matter when changing code:
 
-- Runtime graphics consumes cooked shader bytecode; do not reintroduce runtime shader source compilation paths.
+- Runtime graphics consumes cooked shader bytecode; shader source compilation belongs only to cook targets.
 - Shader-language compilation stays in cook targets, including `impl/assets_shader` and `NWB_COOK`.
 - Shared CPU/GPU shader ABI constants live under `impl/assets/graphics` in macro-only headers usable by C++ and Slang.
 - Material parameters are schema-driven by `.bind` files and typed generated accessors.
 - Material and shader parameter binding is typed-only at binding `6`.
 - Shaders that include a generated material bind require `NWB_MATERIAL_TYPED_BINDING == 1`.
-- Legacy material binding `5` and `nwbMaterialFind*` fallback behavior should not be reintroduced.
+- Generated typed material accessors at binding `6` are the renderer's material-binding interface.
 - ECS infrastructure stays generic; production scene/content components live in `impl`.
 - Renderer camera state comes from scene camera components, not input/controller components.
 - `Graphics` owns a required backend for its lifetime; required local device access is treated as an invariant.
 - Vulkan feature reporting must reflect enabled feature structs and loaded function pointers, not only extension names.
 - CPU/software Vulkan devices are rejected for windowed runtime initialization.
 - Asset and shader authored text files use CRLF line endings in the repository.
-- CMake/CTest verification in this repo should use the bundled tools under `__cmake/tool-venv/bin/`.
+- Configure, build, and test through the registered CMake and CTest presets with the platform prerequisites listed in [Build and Verification](Build-and-Verification).
 - Project code should request shutdown through `ProjectRuntimeContext::requestQuit`.
 - Runtime graphics should not parse authored `.nwb`, `.bind`, `.slang`, `.slangi`, `.surface`, or `.bxdf` files.
-- Shared reusable shader/material assets belong under `impl/assets`.
+- Engine-owned renderer shader infrastructure and shared CPU/GPU ABI assets belong under `impl/assets`.
+- Material interfaces, surfaces, and BXDF policy belong to the project asset root that authors them.
 - Project-specific authored assets belong under project trees such as `CoolStuff/Testbed/assets` or `tests/smoke/assets`.
 - The logger server is the sole normal name-symbol resolver; do not move sidecar loading or symbol-table upload ownership back into the logger client.
 
@@ -62,7 +63,9 @@ Several current engine rules matter when changing code:
 
 First-party C and C++ code must not conceal a function-call result merely to silence an unused-result warning. The `nwb_return_value_handling` policy test scans the engine, project, tools, and test source roots and rejects direct or local-result suppression through `static_cast<void>(...)`, C-style `void` casts, `[[maybe_unused]]`, or `std::ignore`.
 
-Handle the result according to the operation's contract instead: propagate it, branch on it, log/report the failure, or otherwise make the outcome observable. The policy scanner has a companion `nwb_return_value_handling_self_test`; both run as normal CTest entries in the full Linux debug verification suite.
+Handle the result according to the operation's contract instead: propagate it, branch on it, log/report the failure, or otherwise make the outcome observable. The policy scanner has a companion `nwb_return_value_handling_self_test`; both run as normal CTest entries in full test builds.
+
+First-party code uses project wrappers from `global/` for standard-library facilities. Representation-preserving casts use `BitCast<To>(value)` from `global/bit.h`; direct `std::bit_cast` belongs only inside that wrapper.
 
 ## Material Invariants
 
@@ -70,7 +73,7 @@ Material metadata fields are defined by `impl/assets_material/metadata.h`, inclu
 
 Material metadata requires a cook-resolved `bxdf`. A material declares exactly one of `surface` or explicit `shaders`: the `surface` path generates the material pixel shader and assigns the shared engine mesh shader, while `shaders` remains the explicit stage map.
 
-`refractive` is a caster classification, not a replacement for `transparent`. Refraction values such as IOR, thickness, and transmission come from the material `.surface` hook.
+`refractive` is a caster classification, not a replacement for `transparent`. The material `.surface` hook returns `refractionIor`, `shadowAbsorptionTint`, and `renderCoverage`.
 
 Material-bind parsing normalizes typed block declarations into structs and instances, clears parser output state between parses, enforces unique symbols, and requires string-only bind-attribute arguments.
 
@@ -78,13 +81,13 @@ Authored `.bind` files do not need a `material_bind asset;` declaration.
 
 Half typed-layout support is append-only. Half fields are packed as 16-bit values, and typed blocks are padded to 4 bytes.
 
-The material resource slice permits `texture2d` and `sampler` only in `material_constant` blocks. A `texture2d` field may identify the built-in checker fixture or one cooked 2D `Texture` asset through `[texture_asset("project/...")]`; samplers currently identify the built-in linear-clamp fixture. Cooked resource references carry kind, source kind, resource identity, field identity, and a constant-word offset; they must never serialize a device-lifetime descriptor handle. The renderer resolves the built-in or cached texture asset into the global heap and patches a working copy of the constant bytes. Resource fields are not material `parameters` or `MaterialInstanceComponent` overrides.
+The material resource slice permits `texture2d` and `sampler` only in `material_constant` blocks. These fields declare no `.bind` attributes; their block-scoped `asset.parameters` values must be `engine/` or `project/` paths to typed `Texture` or `Sampler` assets. Cooked resource references carry kind/source, block/field identity, asset-name hash, and a constant-byte offset; they never serialize a device-lifetime descriptor handle. The renderer loads and caches the typed asset, resolves its global-heap slot, and patches a working copy of the constant bytes. Resource fields are not `MaterialInstanceComponent` overrides.
 
 ## Renderer Invariants
 
 Renderer shading remains material-driven. AVBOIT transparency stays consistent with opaque helper logic, including close-up aliasing mitigation, per-material occupancy/extinction/accumulate shading for surface-authored transparent materials, and transparent multi-object smoke regression coverage.
 
-Transparent shadow transmittance is material-driven. Hardware RT and software GPU-BVH shadows should both evaluate the cook-generated transmittance dispatch for transparent occluders and write compatible RGB visibility.
+Transparent shadow transmittance is material-driven. Hardware ray queries handle opaque visibility when that path is active; colored transparent transmittance is evaluated through the software GPU-BVH path and its cook-generated material dispatch. Both paths write the same RGB visibility target.
 
 Refractive caustics are material-driven. Hardware RT and software GPU-BVH caustic producers should converge through the same accumulator and resolve target, and skinned refractors should use live repacked normals for trace work.
 
@@ -100,15 +103,15 @@ Cross-command-list resource state may move only through a valid `CommandListReso
 
 Concurrent Graphics/AsyncCompute resources must never receive ownership transfers. An exclusive cross-family resource requires paired release/acquire barriers and the matching accepted token; fan-in must reject incompatible final state, sharing contract, or owner instead of inferring ownership from queue order. If accepted Compute work releases `shadowVisibility`, selected software `causticIrradiance`, or `surfelIrradiance` but the intended Graphics consumer is rejected, recovery must return every released output to Compute before reuse. Failure to accept that recovery suspends rendering until resource or device recreation rather than assuming an owner.
 
-Software shadow, caustic, and surfel-GI traversal share the float `NwbBvhNode` ABI. `NwbBvhNodeQ`, `NwbBvhRefBounds*`, and quantized/dequantized mirror bindings are retired for the current workload and should not be reintroduced as a performance path without new measurements.
+Software shadow, caustic, and surfel-GI traversal share the float `NwbBvhNode` ABI.
 
-Software shadow traversal should keep front-to-back child ranking, near-child inline descent, far-child stack deferral, contiguous triangle-index `Load3` fetches, and root-only scene/mesh slab tests. Re-adding a loop-top slab re-test for every visited node is redundant with the parent child-ranking tests.
+Software shadow traversal uses front-to-back child ranking, near-child inline descent, far-child stack deferral, contiguous triangle-index `Load3` fetches, and root-only scene/mesh slab tests. Parent child-ranking tests provide the per-node bounds decision.
 
-Software scene-BVH construction should keep the binned-SAH split policy with primitive-count leaf weights and the median fallback for degenerate centroid ranges. Reverting to a largest-axis median split is a quality/performance regression for mixed-size scenes.
+Software scene-BVH construction uses a binned-SAH split policy with primitive-count leaf weights and a median split for degenerate centroid ranges.
 
 ## Asset Cook Invariants
 
-Runtime graphics consumes cooked SPIR-V bytecode. Project-specific authored assets live under project trees such as `CoolStuff/Testbed/assets` and `tests/smoke/assets`; shared reusable shader and material-interface assets live under `impl/assets`.
+Runtime graphics consumes cooked SPIR-V bytecode. Project-specific authored assets, including material interfaces, surfaces, and BXDFs, live under project trees such as `CoolStuff/Testbed/assets` and `tests/smoke/assets`. Engine-owned renderer shader infrastructure and shared CPU/GPU ABI assets live under `impl/assets`.
 
 Shader assets validate basic bytecode shape at asset load, while backend shader-module creation validates the SPIR-V instruction stream and stage-specific entry point. Do not replace the backend module check with only magic-word validation or report malformed modules as ordinary missing-entry-point failures.
 

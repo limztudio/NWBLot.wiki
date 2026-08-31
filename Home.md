@@ -1,75 +1,63 @@
 # NWBLot Engine Wiki
 
-NWBLot is a C++ game/rendering engine. The short version is:
+NWBLot is a C++ engine with a cooked-asset runtime, an ECS scene model, and a Vulkan renderer.
 
 ```text
-author assets -> cook assets -> load typed assets -> build an ECS world -> render with Vulkan
+author assets -> cook typed payloads -> mount a volume -> update an ECS world -> execute a GPU task graph
 ```
 
-The engine is easiest to understand in that order. Authored files such as `.nwb`, `.slang`, `.slangi`, `.bind`, `.surface`, and `.bxdf` are not interpreted directly by the runtime. They are cooked first into binary volume data. The loader mounts that cooked data, the asset manager loads typed assets from it, the project creates an ECS world, and renderer systems turn that world into GPU work.
+This wiki documents the contract on `main`: current build commands, file locations, APIs, and feature paths.
 
-## Read In This Order
+## First Run
 
-Start with the plain-language pages, then move into the implementation pages.
+Use these pages first:
 
-### 1. Simple Overview
+1. [Build and Verification](Build-and-Verification) for tool requirements, CMake presets, and test commands.
+2. [Platform and GPU Support](Platform-and-GPU-Support) for Windows ARM64, Vulkan requirements, texture formats, and renderer fallbacks.
+3. [Start Here](Start-Here) for the source-to-runtime mental model.
+4. [Testbed](Testbed) for the interactive engine project and smoke scenes.
+5. [Code Reading Guide](Code-Reading-Guide) for the current implementation entry points.
 
-- [Start Here](Start-Here): the engine explained without subsystem detail.
-- [Glossary](Glossary): common words used across the codebase and wiki.
-- [Engine Concepts](Engine-Concepts): the main moving parts and how they relate.
+Supported build targets are Windows x64, Windows ARM64, and Linux x64. All builds use CMake, Ninja Multi-Config, and Clang/LLVM. Visual Studio can open the repository as a CMake project; CMake target definitions are the source-file and project source of truth.
 
-### 2. End-To-End Walkthroughs
+On Windows ARM64, the renderer selects compute-emulated mesh processing by default. Native mesh shaders are an explicit pre-instance opt-in for a qualified adapter. Texture upload, ray effects, queue routing, and other Vulkan paths are selected from the active device capabilities rather than the CPU architecture.
 
-- [Asset Flow](Asset-Flow): how source content becomes runtime data.
-- [Frame Life Cycle](Frame-Life-Cycle): what happens from startup through one rendered frame.
-- [Code Reading Guide](Code-Reading-Guide): where to start when reading the repository.
+## Architecture And Runtime
 
-### 3. Runtime And Project
+- [Architecture](Architecture): repository domains and ownership boundaries.
+- [Engine Concepts](Engine-Concepts): build-time, runtime, and GPU work.
+- [Runtime Boot](Runtime-Boot): loader startup, resource mounting, and shutdown.
+- [Project API](Project-API): project callbacks and `ProjectRuntimeContext`.
+- [Runtime and ECS](Runtime-and-ECS): world ownership, systems, scene content, skinning, and UI.
+- [Frame Life Cycle](Frame-Life-Cycle): one frame from project update through presentation.
 
-- [Architecture](Architecture): repository layout, layers, core modules, and ownership model.
-- [Runtime Boot](Runtime-Boot): loader startup, resource mounting, shader archive lookup, and frame-loop handoff.
-- [Project API](Project-API): project callbacks, `ProjectRuntimeContext`, world creation, and shutdown.
-- [Runtime and ECS](Runtime-and-ECS): entity/component/system behavior, scene components, model expansion, skinning, and UI runtime behavior.
+## Assets
 
-### 4. Assets
+- [Asset Flow](Asset-Flow): end-to-end authored-to-runtime data flow.
+- [Asset Pipeline](Asset-Pipeline): cooker registration, payload construction, and runtime loading.
+- [Asset Types](Asset-Types): shader, material, texture, sampler, mesh, skin, skeleton, model, and CSG contracts.
+- [Cooked Volumes](Cooked-Volumes): staged publication, mounting, caches, and virtual paths.
+- [Texture Conversion](Texture-Conversion): UASTC authoring and capability-driven ASTC/BC/uncompressed upload.
+- [FBX to NWB Conversion](FBX-to-NWB-Conversion): mesh import and package generation.
+- [Shader and Material System](Shader-and-Material-System): Slang, `.bind`, `.surface`, `.bxdf`, and typed material storage.
+- [Mesh Model and Skinning](Mesh-Model-and-Skinning): meshlets, models, skeletons, and GPU skinning.
 
-- [Asset Pipeline](Asset-Pipeline): the full cook/load path.
-- [Texture Conversion](Texture-Conversion): the `tex_conv` authoring tool plus the cooked 2D, cube, and volume texture-asset contract.
-- [FBX to NWB Conversion](FBX-to-NWB-Conversion): the `nwb_fbx_to_nwb` importer, package layouts, and canonical mesh-refresh workflow.
-- [Asset Types](Asset-Types): shader, material, texture, mesh, skin, skeleton, model, and CSG shape contracts.
-- [Cooked Volumes](Cooked-Volumes): volume segment publishing, loader mounting, and typed binary loading.
-- [Shader and Material System](Shader-and-Material-System): Slang cooking, shader archives, `.bind` files, `.surface` hooks, `.bxdf` lighting models, typed layouts, and material binding.
-- [Mesh Model and Skinning](Mesh-Model-and-Skinning): meshlet payloads, model expansion, skeleton pose data, and GPU skinning.
+## Rendering
 
-### 5. Rendering
+- [Renderer](Renderer): subsystem overview and data flow.
+- [Renderer Frame Flow](Renderer-Frame-Flow): preparation, declaration, recording, submission, and presentation.
+- [Renderer Feature Paths](Renderer-Feature-Paths): mesh, ray, shadow, caustic, and surfel-GI selection.
+- [GPU Task Graph](GPU-Task-Graph): dependency analysis, physical queues, packets, barriers, and recovery.
+- [Bindless Descriptor Heap](Bindless-Descriptor-Heap): the required descriptor-buffer transport and shader ABI.
+- [HDR10 Presentation](HDR10-Presentation): HDR10 opt-in and SDR fallback.
+- [CSG and Transparency](CSG-and-Transparency): interval rendering, AVBOIT, and refraction.
 
-- [Renderer](Renderer): renderer subsystem overview.
-- [HDR10 Presentation](HDR10-Presentation): HDR10/PQ opt-in, SDR fallback, and presentation encoding.
-- [Renderer Frame Flow](Renderer-Frame-Flow): detailed per-frame renderer sequence.
-- [GPU Task Graph](GPU-Task-Graph): declared GPU work, compiler-owned packet/barrier planning, physical queues, and recovery.
-- [Renderer Feature Paths](Renderer-Feature-Paths): mesh shader fallback, ray tracing, software BVH shadows, feature gates, and device policy.
-- [Bindless Descriptor Heap](Bindless-Descriptor-Heap): the global resource-addressing contract, renderer-wide heap migration, and required descriptor-buffer transport.
-- [CSG and Transparency](CSG-and-Transparency): receiver/cutter rendering, interval passes, cap rendering, and AVBOIT transparency.
+## Operations
 
-### 6. Diagnostics
+- [Diagnostics and Invariants](Diagnostics-and-Invariants): rules enforced across engine domains.
+- [Diagnostics and Telemetry](Diagnostics-and-Telemetry): logs, crash packages, timing, and frame-graph capture.
+- [Third-Party Packages](Third-Party-Packages): vendored-package policy and update metadata.
 
-- [Diagnostics and Invariants](Diagnostics-and-Invariants): rules that should stay true as the engine evolves.
-- [Diagnostics and Telemetry](Diagnostics-and-Telemetry): logging, crash packages, GPU crash reports, telemetry, and frame graph capture.
+## Runtime Rule
 
-### 7. Build And Project
-
-- [Build and Verification](Build-and-Verification): CMake presets, Linux verification, tests, smoke runs, and deterministic cook checks.
-- [Third-Party Packages](Third-Party-Packages): vendored package layout, `nwb_update.txt` metadata, and CMake integration rules.
-- [Testbed](Testbed): the current executable project, startup scene, controls, and latest Linux smoke result.
-
-## One Mental Model
-
-If you remember only one thing, remember this:
-
-```text
-cooker creates stable runtime data; loader mounts it; ECS describes the scene; renderer consumes the scene.
-```
-
-Most design choices in NWBLot follow from that separation. The runtime should consume cooked assets and typed engine services. It should not silently fall back to parsing source assets, compiling shader language, or guessing material layouts while the project is running.
-
-The walkthrough and category pages include flow charts inside the relevant sections, so read them next to the prose they explain.
+The runtime consumes cooked, typed data. Shader compilation, material schema validation, source texture conversion, and asset dependency validation belong in authoring or cook tools, not in the frame loop.

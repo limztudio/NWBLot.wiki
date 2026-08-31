@@ -6,6 +6,8 @@ This page explains NWBLot in the simplest order. Other pages go deeper after the
 
 NWBLot is a C++ engine that loads cooked assets, creates an ECS scene, and renders it through a Vulkan graphics backend.
 
+The build supports Windows x64, Windows ARM64, and Linux x64. See [Build and Verification](Build-and-Verification) for the host toolchain and [Platform and GPU Support](Platform-and-GPU-Support) for Vulkan capability requirements and fallback behavior.
+
 The engine is built around one important rule:
 
 ```text
@@ -91,3 +93,5 @@ Read [Glossary](Glossary) if the terms are unfamiliar.
 Read [Engine Concepts](Engine-Concepts) for a simple map of the main engine parts.
 
 Read [Asset Flow](Asset-Flow) and [Frame Life Cycle](Frame-Life-Cycle) when you want the first detailed walkthroughs.
+
+Read [Platform and GPU Support](Platform-and-GPU-Support) before qualifying a new GPU or changing an architecture-sensitive renderer path.

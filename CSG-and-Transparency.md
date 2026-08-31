@@ -1,6 +1,6 @@
 # CSG and Transparency
 
-NWBLot integrates CSG, transparent rendering, and refractive caustics into the material-driven renderer. CSG receivers and cutters are ECS components; shape definitions and shader modules are cooked assets; transparent rendering uses AVBOIT-style passes that share the same scene lighting and material infrastructure as opaque rendering.
+NWBLot integrates CSG, transparent rendering, and refractive caustics into the material-driven renderer. CSG receivers and cutters are ECS components; shape definitions and shader modules are cooked assets; transparent rendering uses AVBOIT-style passes that share the same scene lighting and material infrastructure as opaque rendering. Hardware ray tracing is optional; see [Platform and GPU Support](Platform-and-GPU-Support#ray-effects-and-software-bvhs).
 
 ## CSG Components
 
@@ -67,7 +67,7 @@ Resource validation creates or recreates CSG targets and their heap handles befo
 Opaque CSG work during renderer command recording:
 
 1. gather regular, CSG, and receiver-surface draw partitions
-2. clear deferred targets and CSG interval targets for the affected region
+2. begin the first G-buffer raster segment with attachment clears and clear CSG interval targets for the affected region
 3. upload CSG frame buffers
 4. upload interval sample state
 5. dispatch interval peel
@@ -78,6 +78,8 @@ Opaque CSG work during renderer command recording:
 10. render interval caps
 
 This lets the material pass and CSG system cooperate without moving CSG into a separate renderer unrelated to material state.
+
+G-buffer color and depth initialization uses attachment load operations in the first raster segment. Continuations load the preserved attachments, which avoids standalone full-surface transfer clears and keeps the path friendly to tile-based GPUs without requiring vendor-specific tile extensions.
 
 The opaque CSG path branches out of normal material rendering only when receivers and cutters participate in the current frame:
 
@@ -141,7 +143,7 @@ The dispatches interleave with the material passes (occupancy -> depth warp -> e
 
 Transparent rendering shares scene camera, light, material, and CSG state with the opaque path.
 
-Transparent shadowing is also material-driven. Transparent occluders contribute RGB transmittance from the same surface hook used by the raster paths. The software GPU-BVH traversal consumes the cook-generated transmittance dispatch. On RT hardware, transparent occluders still use the software traversal because the RayQuery path is opaque-only; when soft transparent resources are ready, the colored transparent signal is denoised with the RGB soft-shadow resolve and fold-multiplied onto the soft opaque visibility. If that soft fold is unavailable, the renderer falls back to the older hybrid second pass that multiplies transparent color onto the hardware-written opaque shadow mask.
+Transparent shadowing is also material-driven. Transparent occluders contribute RGB transmittance from the same surface hook used by the raster paths. The software GPU-BVH traversal consumes the cook-generated transmittance dispatch. On RT hardware, transparent occluders still use the software traversal because the RayQuery path is opaque-only; when soft transparent resources are ready, the colored transparent signal is denoised with the RGB soft-shadow resolve and fold-multiplied onto the soft opaque visibility. If that soft fold is unavailable, a full-resolution software traversal multiplies transparent color onto the hardware-written opaque shadow mask.
 
 On the software path, transparent soft shadows can use a separate half-resolution colored trace, the RGB soft-shadow resolve, and a final multiply fold onto the soft opaque visibility. If the soft transparent path is not available, the renderer falls back to the transparent coarse/adaptive/compact path or the uniform transparent multiply.
 
@@ -149,12 +151,12 @@ On the software path, transparent soft shadows can use a separate half-resolutio
 
 Refractive caustics are tied to material authoring, not to a separate hard-coded glass path. A material marked `refractive` is eligible as a caustic caster; its `.surface` hook supplies the shader-side refraction and transmission values. Lights with caustic slots provide the emission source.
 
-The renderer supports both backend paths:
+The renderer supports both capability-selected backend paths:
 
 - hardware ray tracing traces caustic photons through the TLAS
 - software fallback traces caustic photons through the software scene BVH and per-mesh BVHs
 
-Both paths target refractive instance bounds, splat photon flux into the same RGB integer accumulator, and use the same resolve pass. The resolve writes screen-space caustic irradiance that deferred lighting adds before tone mapping. The irradiance target is cleared to black each frame, so absent resolved caustic work contributes nothing. The accumulator is cleared each frame only when temporal decay is disabled; with `NWB_CAUSTIC_TEMPORAL_DECAY` enabled, it persists as splat-space history, decays before each new photon splat, and is normalized in the resolve so static brightness stays stable.
+Both paths target refractive instance bounds, splat photon flux into the same RGB integer accumulator, and use the same resolve pass. The resolve writes screen-space caustic irradiance that deferred lighting adds before tone mapping. The irradiance target is cleared to black each frame, so absent resolved caustic work contributes nothing. The accumulator uses the renderer's internal `0.85` temporal decay, persists as splat-space history, decays before each new photon splat, and is normalized in the resolve so static brightness stays stable.
 
 Both caustic producers use the same two-frame checkerboard emission contract. Each frame traces half of the full photon grid selected by `frameIndex & 1`, and the temporal accumulator combines the complementary phases while preserving energy through the per-frame photon-count normalization.
 
@@ -177,26 +179,6 @@ flowchart TD
 
     Transparent --> Prepare --> Clear --> Csg --> Occupancy --> Warp --> Extinction --> Integration --> Accumulate --> Composite
 ```
-
-## Regression Coverage
-
-Smoke coverage includes:
-
-- transparent multi-object rendering
-- transparent multi-object software shadow fallback
-- material-shaded transparent accumulation and colored shadow transmittance
-- caustic sphere rendering
-- hardware/software caustic producer parity through forced software-emulation smoke targets
-- skinned glass caustics with early/mid/late captures
-- `stress-test` and `flicker-test` launcher scenes with hardware and forced-software variants for shadow and caustic flicker reproduction
-- transparent CSG early/mid/late captures
-- visible CSG capture
-- compute-emulated CSG capture
-- skinned CSG visible captures
-- skinned sphere CSG captures
-- skinned transparent sphere CSG captures
-
-These tests check both rendering output and log constraints such as rejecting unexpected `[ERROR]` messages and shader resolution failures.
 
 ## Editing Invariant
 

@@ -18,7 +18,7 @@ Major source roots:
 - `configuration/`: toolchain and build-configuration support.
 - `3rd_parties/`: flat, offline third-party packages used by the engine; see [Third-Party Packages](Third-Party-Packages) for vendoring metadata and CMake wiring rules.
 
-`global/` and `core/` are separate top-level architectural domains. Keep reusable engine services under `core/`; the retired `global/core/` layout must not be recreated by a move or revert.
+`global/` and `core/` are separate top-level architectural domains. Low-level, engine-independent facilities belong in `global/`, while reusable engine services belong in `core/`.
 
 ## Layering
 
@@ -43,7 +43,8 @@ Important ownership boundaries:
 - shader-language compilation stays in cook targets.
 - runtime graphics consumes cooked shader bytecode and shader archive records.
 - project-authored assets live under project trees such as `CoolStuff/Testbed/assets`.
-- shared reusable shader and material-interface assets live under `impl/assets`.
+- engine-owned renderer shaders and shared CPU/GPU ABI assets live under `impl/assets`.
+- material interfaces, surfaces, and BXDF policy are project-owned and live under project asset roots.
 
 ## Core Systems
 
@@ -60,6 +61,7 @@ Important ownership boundaries:
 - platform blocking I/O helpers for complete file-descriptor or handle reads/writes
 - process and shared-library helpers
 - platform/compiler macros
+- bit operations and representation-preserving `BitCast` in `global/bit.h`
 - smart pointers and refcount helpers
 - synchronization and atomics
 - generic arena base classes and allocation accounting; concrete arena implementations remain under `core/alloc`
@@ -67,6 +69,8 @@ Important ownership boundaries:
 The public math API lives at global scope. `SIMDMatrix` stores row vectors in `v[0..3]`, translation lives in the fourth column, and vector transforms evaluate `result = M * v`. Scene transforms use decomposed position, quaternion rotation, and scale in ECS components, while asset/model transforms use explicit matrix payloads where that better matches authored data.
 
 Generic arena foundations are intentionally part of `global`, so low-level code can use their accounting and allocation interface without taking a dependency on the higher-level `core/alloc` domain. `core/alloc` owns the concrete global, persistent, scratch, and job-related allocator services.
+
+Project code uses focused wrappers from `global/` instead of introducing direct standard-library facilities throughout engine modules. For example, call `BitCast<To>(value)` from `global/bit.h`; the wrapper is the single project boundary around `std::bit_cast`.
 
 ### `core/assets`
 
@@ -137,9 +141,9 @@ The graphics layer is an explicit API abstraction with a Vulkan backend selected
 - GPU crash diagnostics hooks
 - feature queries
 
-Feature queries include meshlets, ray query, ray tracing acceleration structures, ray tracing pipelines, variable rate shading, shader specializations, wave/subgroup lane counts, cooperative vector support, and advanced ray tracing extensions. The sampler-feedback and virtual-resource identifiers remain only as deprecated unsupported compatibility slots with stable ordinals; they are not active backend capabilities. The Vulkan backend reports the lane count from core Vulkan subgroup properties; `Graphics::queryWaveLaneCount()` returns that value or a conservative 64-lane fallback when a backend cannot report one.
+Feature queries expose the active backend capabilities used by the renderer, including meshlets, ray query, ray tracing acceleration structures, ray tracing pipelines, variable rate shading, shader specializations, wave/subgroup lane counts, cooperative vector support, and advanced ray tracing extensions. The Vulkan backend reports the lane count from core Vulkan subgroup properties; `Graphics::queryWaveLaneCount()` returns that value or a conservative 64-lane value when a backend cannot report one.
 
-For loader details, see [Runtime Boot](Runtime-Boot). For project callbacks and world creation, see [Project API](Project-API).
+For target and GPU policy, see [Platform and GPU Support](Platform-and-GPU-Support). For loader details, see [Runtime Boot](Runtime-Boot). For project callbacks and world creation, see [Project API](Project-API).
 
 The device owns a live global descriptor heap addressed by an opaque `GpuDescriptorHandle`. `VK_EXT_descriptor_buffer` is required: its manager owns the mapped resource and sampler segments used by every renderer pipeline, including generation-safe TLAS blocks. Descriptor indexing remains the required shader feature floor for non-uniform heap indexing, but active code has no classic descriptor-set or alternate heap transport. Pipeline-local layouts carry push constants only; all resources are selected through heap slots. The heap supplies traversal geometry, raster mesh/frame data, scene and light buffers, renderer targets, material-authored cooked texture assets and built-in resources, and UI bindings. Its descriptor segments declare Graphics/AsyncCompute sharing and become Vulkan-concurrent only when those effective lanes use distinct queue families. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 

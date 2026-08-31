@@ -8,6 +8,8 @@
 
 It also performs small ECS update work each tick, currently including material instance cache pruning.
 
+This page describes frame sequencing. See [Platform and GPU Support](Platform-and-GPU-Support) for hard Vulkan requirements, Windows ARM64 behavior, texture portability, tile-GPU policy, and temporal convergence constraints.
+
 ## Resource Validation
 
 `validateResources(width, height, sampleCount)` is called before rendering. It ensures frame-size dependent resources exist and match the active dimensions.
@@ -89,7 +91,7 @@ flowchart LR
 
 Tasks request required capabilities and a preference/fallback policy; they do not choose a renderer-wide lane. The compiler selects actual Graphics, Compute, or Transfer queues from the device registry. With no dedicated Compute or Transfer queue, compatible tasks can resolve to Graphics. With multiple physical queues, independent work can overlap only when its declared dependencies and resource contracts allow it.
 
-The compiler owns normal packet-boundary state transitions. For an exclusive resource crossing queue families, it emits the paired ownership transfer and the submitter waits on the accepted producer timeline. Concurrently shared resources remain concurrent. A same-family movement between physical queues still needs a timeline dependency, but not a Vulkan queue-family transfer. `CommandListResourceStateHandoff` survives as a graph state seed and a compatibility boundary; it no longer defines renderer topology.
+The compiler owns normal packet-boundary state transitions. For an exclusive resource crossing queue families, it emits the paired ownership transfer and the submitter waits on the accepted producer timeline. Concurrently shared resources remain concurrent. A same-family movement between physical queues still needs a timeline dependency, but not a Vulkan queue-family transfer. `CommandListResourceStateHandoff` provides graph state seeds at compatibility boundaries; it does not define renderer topology.
 
 ### Recording, submission, and recovery
 
@@ -156,7 +158,7 @@ During render:
 - both caustic producers emit only one checkerboard half of the full photon grid per frame and alternate `frameIndex` phases
 - otherwise the irradiance image remains black after the per-frame clear
 
-Both producers write a shared RGB integer accumulator. With `NWB_CAUSTIC_TEMPORAL_DECAY` enabled, that accumulator persists as splat-space temporal history: it is cleared on the first enabled frame or after resize, then decayed in place before each new photon splat. With temporal decay disabled, it is cleared each frame. The producers halve the per-frame photon work by selecting alternating checkerboard parities of the full grid; per-photon flux is normalized so the two-frame union preserves steady-state brightness. The common resolve path first downsamples receiver world/depth state into a half-resolution geometry cache, then converts accumulator flux into half-resolution irradiance, runs five spatial a-trous wavelet passes through half-resolution ping-pong targets, and edge-aware upsamples into the full-resolution irradiance target. Deferred lighting samples the result before tone mapping and multiplies it by receiver albedo.
+Both producers write a shared RGB integer accumulator. It uses the renderer's internal `0.85` temporal decay and persists as splat-space history: the first active frame or a resized target clears it, then later accepted frames decay it in place before each new photon splat. The producers halve the per-frame photon work by selecting alternating checkerboard parities of the full grid; per-photon flux is normalized so the two-frame union preserves steady-state brightness. The common resolve path first downsamples receiver world/depth state into a half-resolution geometry cache, then converts accumulator flux into half-resolution irradiance, runs five spatial a-trous wavelet passes through half-resolution ping-pong targets, and edge-aware upsamples into the full-resolution irradiance target. Deferred lighting samples the result before tone mapping and multiplies it by receiver albedo.
 
 ## Surfel GI
 
@@ -168,11 +170,13 @@ During render:
 - the world-hash cell-head table is cleared and rebuilt from live surfels
 - screen tiles sample the G-buffer and spawn surfels into empty hash buckets
 - a one-thread build-args pass writes indirect trace dispatch dimensions from the live bump counter and update divisor
-- the trace pass runs 64 rays per live surfel workgroup through the selected backend: software scene BVH or hardware inline RayQuery over the TLAS
+- the trace pass uses a 64-thread workgroup and traces up to 64 rays for a seeding surfel, then 32 fresh rays after its history is established, through the software scene BVH or hardware inline RayQuery backend
 - the resolve pass gathers the surfel hash into a half-resolution irradiance target
 - the upsample pass reconstructs full-resolution `surfelIrradiance` with G-buffer normal and world-position guidance
 
 The persistent surfel field, snapshots, indirect arguments, first-use clear, count-readback staging, and full-resolution `surfelIrradiance` retain their declared graph states across frames. Deferred lighting samples the resolved texture through the compiler-planned consumer handoff; alpha zero falls back to hemi-ambient, so disabled or unprepared surfel GI does not inject stale light.
+
+Surfel GI is progressive. The bootstrap frame updates every selected surfel; steady state updates one quarter per frame and retains a bounded running mean. Stable scenes improve over time, but motion and surfel recycling continue to change the result, and no fixed frame count guarantees convergence. See [Platform and GPU Support](Platform-and-GPU-Support#temporal-surfel-gi).
 
 ## Deferred Lighting and Composite
 
@@ -180,7 +184,7 @@ After material, CSG, shadow, caustic, and surfel GI work, deferred lighting read
 
 The composite pass combines opaque and AVBOIT output into linear `compositeColor`. The graph places deferred lighting, composite, and the terminal presentation task on compatible physical queues while retaining their declared resource and completion dependencies. SDR uses the presentation attachment's sRGB conversion, while HDR10 converts Rec.709 scene color to Rec.2020/PQ before writing the 10-bit surface. The optional lagged-lighting path instead consumes prior accepted ray-effect history; see [Frame-lagged async lighting](#frame-lagged-async-lighting) and [HDR10 Presentation](HDR10-Presentation).
 
-Once the frame's GPU work is recorded and submitted, device garbage collection resolves the global bindless descriptor heap's retired slots with `device->getDescriptorHeap().collectRetired()`. A slot freed during scene mutation returns to the free list only after every earlier command-buffer heap use has either completed on its queue timeline or been discarded, rather than after a fixed frame delay. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
+Once the frame's GPU work is recorded and submitted, device garbage collection resolves the global bindless descriptor heap's retired slots with `device->getDescriptorHeap().collectRetired()`. A slot freed during scene mutation returns to the free list only after every earlier command-buffer heap use has completed on its queue timeline or been discarded. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 
 ## GPU Timing and Telemetry
 

@@ -65,7 +65,7 @@ Camera controls are project-level state:
 - `Shift`: speed boost
 - right mouse drag: mouse look
 
-The Testbed deliberately displays the renderer as a mesh-shader path with compute-emulation fallback because the same authored mesh shader is the source for both hardware and emulated paths.
+The Testbed displays the selected mesh-processing path. The same authored mesh shader supplies both the native mesh pipeline and the compute-emulated compute-plus-raster path.
 
 Project camera input yields to ImGui when the UI system reports keyboard or mouse capture. This prevents fly-camera movement while the user interacts with UI controls.
 
@@ -93,26 +93,16 @@ The output is written to the runtime `res` directory. The runtime loader then mo
 
 The Testbed executable links asset modules with whole-archive linkage for mesh, skeleton, model, material, and shader assets so auto-registration can provide the needed codecs.
 
-## Runtime Feature Check (Example)
+## Platform-Sensitive Feature Selection
 
-A Linux debug Testbed smoke run produced the following. Treat it as an illustrative result; the device and feature selection depend on the GPU and driver.
+Testbed uses the same capability-driven renderer as every project:
 
-Verification context:
+- Windows ARM64 selects compute-emulated mesh processing by default, even when a driver advertises native mesh shaders. A project may explicitly opt in before graphics instance creation.
+- Other supported targets may use native mesh shaders when the device supports them and the project configuration enables them.
+- Ray tracing is optional. Hardware acceleration structures, ray queries, and ray-tracing pipelines are used only by paths whose required capabilities are available; software GPU BVHs cover shadow, GI, and caustic work otherwise.
+- Texture upload chooses ASTC, BC, or an uncompressed format from actual Vulkan format support rather than CPU architecture.
 
-- Build preset: `linux-clang-dbg`
-- Testbed smoke output: `__cmake/build/linux-clang-x64/Testing/smoke/<config>/testbed_window_capture.bmp`
-- Startup log: a timestamped `__exec/linux/x64/full/<config>/testbed_<timestamp>.log` (per-run, untracked)
-- Captured window size: `1280x900`
-- Vulkan device: `AMD BC-250 (RADV GFX1013)`
-
-Observed feature selection:
-
-- Native mesh shaders were not activated on this device. The renderer selected `CS + PS` by compiling mesh shaders for compute emulation because the device does not support mesh shaders.
-- Ray tracing was active. Acceleration structure, ray tracing pipeline, and ray query capability were all reported as `true`.
-- Runtime ray tracing setup completed, including BLAS builds, scene TLAS creation, inline RayQuery opaque shadow trace resources, and the shared soft-shadow resolve path when prepared.
-- Shadow-slot lights carry physical soft-shadow source size through scene light data; the exact softness depends on each light's authored `angularRadius` or `sourceRadius`.
-
-Conclusion: on this Linux debug run, Testbed rendered through compute-emulated mesh processing while the ray tracing path was enabled.
+The startup log records the selected adapter and active feature paths. See [Platform and GPU Support](Platform-and-GPU-Support) and [Renderer Feature Paths](Renderer-Feature-Paths).
 
 ## Smoke Test
 
@@ -122,10 +112,10 @@ CTest target:
 nwb_testbed_window_capture_smoke
 ```
 
-The smoke runner starts the executable, waits for the `NWB Testbed` window, captures the frame, and writes:
+The smoke runner starts the executable, waits for the `NWB Testbed` window, captures the frame, and writes beneath the selected configure preset:
 
 ```text
-__cmake/build/linux-clang-x64/Testing/smoke/dbg/testbed_window_capture.bmp
+__cmake/build/<configure-preset>/Testing/smoke/<config>/testbed_window_capture.bmp
 ```
 
 On Linux, the capture runner requires `DISPLAY` and defaults `NWB_LINUX_BACKEND` to `x11` unless the caller has already selected a backend. In headless environments, or when X11 cannot open the display, the smoke test skips with code `77` rather than failing.

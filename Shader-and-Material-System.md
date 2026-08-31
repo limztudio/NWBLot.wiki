@@ -131,15 +131,15 @@ Material asset metadata supports these fields:
 
 `shader_variant` selects the cooked shader define combination.
 
-`parameters` override defaults from the typed material layout.
+`parameters` supplies block-scoped authored values for the typed material layout, including texture and sampler asset paths.
 
 `transparent` selects the transparent renderer path.
 
 `two_sided` affects material/raster behavior.
 
-`refractive` is a material-level caster classification used by refractive shadow and caustic paths. It is separate from `transparent`; the material flag only classifies the object, while IOR, thickness, transmission, and related refraction values come from the material `.surface` hook.
+`refractive` is a material-level caster classification used by refractive shadow and caustic paths. It is separate from `transparent`; the material flag only classifies the object, while the `.surface` hook returns `refractionIor`, `shadowAbsorptionTint`, and `renderCoverage`.
 
-`transparent`, `two_sided`, and `refractive` are required explicit `0`/`1` authoring fields. Even an opaque, single-sided, non-refractive material must write all three zero values; the cooker does not silently inherit old metadata defaults. `asset.alpha` is not a material-metadata field. Author alpha as a typed material value and/or return it from the surface hook instead.
+`transparent`, `two_sided`, and `refractive` are required explicit `0`/`1` authoring fields. An opaque, single-sided, non-refractive material writes all three zero values. `asset.alpha` is not a material-metadata field. Author alpha as a typed material value and/or return it from the surface hook instead.
 
 Material-authored policy assets use the `project/` virtual root: `interface` names a project-rooted `.bind` file, `surface` names a project-rooted `.surface`, `bxdf` names a project-rooted `.bxdf`, and explicit `shaders` entries name project-rooted shader assets. Shared engine shaders can still be assigned by cook logic; the generated material path, for example, assigns `engine/graphics/mesh/shared_ms` as the mesh stage.
 
@@ -164,27 +164,37 @@ Material constant blocks represent immutable material identity/default data. Mat
 
 ### Static Texture And Sampler References
 
-The material-resource ABI permits `texture2d` and `sampler` fields only in a `material_constant` block. Each resource field carries exactly one supported source:
+The material-resource ABI permits `texture2d` and `sampler` fields only in a `material_constant` block. Resource fields are plain declarations with no attributes:
 
 ```text
 [material_constant]
 struct NwbSurfaceMaterial {
-    [texture_asset("project/textures/pattern")]
     texture2d base_color_map;
-    [fixture("builtin/material_fixture/linear_clamp")]
     sampler base_color_sampler;
+};
+NwbSurfaceMaterial surface;
+```
+
+The material assigns typed assets through the same block and field names in `asset.parameters`:
+
+```nwb
+asset.parameters = {
+    "surface": {
+        "base_color_map": "project/textures/pattern",
+        "base_color_sampler": "engine/samplers/linear_clamp",
+    },
 };
 ```
 
-For `texture2d`, `[fixture("builtin/material_fixture/checker_rgba8")]` selects the shared checker texture and `[texture_asset("project/...")]` selects a cooked 2D `Texture` asset. `texture_asset` names must be valid `project/` virtual paths. The only sampler source today is `[fixture("builtin/material_fixture/linear_clamp")]`.
+Both values are virtual paths to typed assets. `texture2d` currently accepts a 2D `Texture`; `sampler` accepts a `Sampler`. Project and engine roots are both supported.
 
-The cooker records the block/field identity, resource kind, source kind, and four-byte constant-word offset in the cooked material. In memory, each reference owns exactly one typed asset reference selected by its kind: `AssetRef<Texture>` for `texture2d` or `AssetRef<Sampler>` for `sampler`. The serialized payload preserves the stable virtual-path identity and reconstructs that typed reference while loading; it never serializes a `GpuDescriptorHandle`, because descriptor slots are device-lifetime values. Once the global heap is available, the renderer resolves built-ins or loads/caches the typed asset through `AssetManager` and its type-specific loader, then patches a working copy of the constant typed bytes.
+The cooker records the block/field identity, resource kind/source, asset-name hash, and four-byte constant-byte offset in the cooked material. In memory, each reference owns exactly one typed asset reference selected by its kind: `AssetRef<Texture>` for `texture2d` or `AssetRef<Sampler>` for `sampler`. Loading reconstructs that typed reference from the stable virtual-path identity; it never deserializes a `GpuDescriptorHandle`, because descriptor slots are device-lifetime values. Once the global heap is available, the renderer loads/caches the typed asset through `AssetManager`, resolves its heap slot, and patches a working copy of the constant typed bytes.
 
-The built-ins are a shared 2x2 RGBA8 checker texture and a shared linear-clamp sampler. A cooked texture asset receives its own cached sampled-image heap entry. In both cases the patched slot words travel through the existing draw and trace typed-material uploads, so the same surface hook can sample them in normal rasterization, AVBOIT, CSG, transparent-shadow traversal, surfel GI, and caustics without a pipeline-local descriptor.
+The patched slot words travel through the draw and trace typed-material uploads, so the same surface hook can sample them in normal rasterization, AVBOIT, CSG, transparent-shadow traversal, surfel GI, and caustics without a pipeline-local descriptor.
 
 Generated Slang deliberately keeps opaque resource values out of the numeric block struct and loader. Instead it emits standalone `Texture2D<float4>` and `SamplerState` accessors that read the patched word and select the global sampled-image or sampler heap with non-uniform helpers.
 
-Resource fields cannot appear in `material_mutable`, cannot be overridden by `MaterialInstanceComponent`, and cannot use material metadata `parameters`. Resource arrays, custom sampler assets, non-2D material texture fields, and per-instance resource overrides remain follow-up work. The texture runtime itself supports cube and volume assets, but this material ABI deliberately accepts only the 2D descriptor class.
+Resource fields cannot appear in `material_mutable` and cannot be overridden by `MaterialInstanceComponent`. The texture runtime supports cube and volume assets, while the material `texture2d` field accepts only the 2D descriptor class.
 
 The cook-time and runtime handoff for shaders, `.bind` files, and materials looks like this:
 
@@ -251,7 +261,7 @@ Numeric field families include:
 - `half`, `half2`, `half3`, `half4`
 - `float`, `float2`, `float3`, `float4`
 
-The static-resource slice adds `texture2d` and `sampler` as distinct material-constant field kinds, not numeric field families. Each occupies one initially-zero, four-byte slot word in the constant payload; its cooked built-in or texture-asset reference determines how the renderer patches that word. Resource kind and placement participate in layout validation so a numeric `uint` cannot masquerade as a resource field.
+The static-resource slice adds `texture2d` and `sampler` as distinct material-constant field kinds, not numeric field families. Each occupies one initially-zero, four-byte slot word in the constant payload; its cooked typed-asset reference determines how the renderer patches that word. Resource kind and placement participate in layout validation so a numeric `uint` cannot masquerade as a resource field.
 
 Half fields are packed as 16-bit values. Typed blocks are padded to the material word size used by the renderer.
 
@@ -268,7 +278,7 @@ The renderer requires:
 
 In the generated material path, the pixel shader reads typed material data through the `.surface` hook and therefore carries the typed material bind. The shared mesh shader is generic and interface-free.
 
-Legacy binding `5` and string fallback material lookup are not part of the current renderer path.
+Generated typed accessors at binding `6` are the renderer's material-binding path.
 
 ## Material Instances
 

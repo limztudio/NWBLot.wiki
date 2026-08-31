@@ -1,129 +1,96 @@
 # Bindless Descriptor Heap
 
-NWBLot routes every production renderer resource through one **Device-owned global descriptor heap**, addressed by an opaque 32-bit `GpuDescriptorHandle`. `VK_EXT_descriptor_buffer` is a required Vulkan device capability and is the only descriptor transport in the current renderer. Descriptor indexing remains a required shader capability for non-uniform heap indexing, but it is not a fallback transport.
+NWBLot uses one Device-owned global descriptor heap addressed by opaque 32-bit `GpuDescriptorHandle` values. `VK_EXT_descriptor_buffer` is a required Vulkan device capability and is the renderer's sole descriptor transport.
 
-The heap supplies traversal geometry, raster mesh streams and frame buffers, deferred and AVBOIT inputs, scene/light buffers, CSG interval targets, ray-tracing/GI/shadow resources, cooked material texture assets and built-in sampler fixtures, and ImGui texture/sampler bindings. The repository design notes in `docs/design/bindless-phase1-rhi-heap.md` and `docs/design/bindless-phase2-per-mesh-buffers.md` retain rollout history; this page describes the current contract.
+The heap supplies raster mesh and frame data, material textures and samplers, deferred and AVBOIT targets, scene and light buffers, CSG resources, traversal geometry, ray/GI/shadow data, TLAS bindings, and ImGui resources.
 
-## Goal
+## Required Vulkan Contract
 
-Build one global resource-addressing contract. A C++ or shader caller holding a `GpuDescriptorHandle` selects a typed heap slot; it never selects a descriptor-set implementation.
-
-## Required Descriptor-Buffer Transport
-
-Device selection requires `VK_EXT_descriptor_buffer`, its feature and command entry points, plus the descriptor-indexing features needed by the engine:
+Device selection requires the descriptor-buffer feature and command entry points, plus the shader indexing features used by heap access:
 
 - `descriptorIndexing`
 - `runtimeDescriptorArray`
-- `descriptorBindingPartiallyBound`
-- `descriptorBindingVariableCount`
 - `shaderSampledImageArrayNonUniformIndexing`
 - `shaderStorageBufferArrayNonUniformIndexing`
 
-`DescriptorBufferManager` owns coherent, persistently mapped resource and sampler segments. It obtains driver-sized descriptor bytes through `vkGetDescriptorEXT`, suballocates aligned blocks, and command recording binds those segments and their selected offsets with `vkCmdBindDescriptorBuffersEXT` and `vkCmdSetDescriptorBufferOffsetsEXT`. The segments carry Graphics/AsyncCompute sharing intent and become Vulkan-concurrent only when those effective lanes use distinct queue families; otherwise they retain the normal exclusive contract.
+`descriptorBindingPartiallyBound` and `descriptorBindingVariableDescriptorCount` are not part of the required feature floor.
 
-There is no descriptor-indexing implementation, classic descriptor-set path, `VK_EXT_descriptor_heap` backend, descriptor pool, update-after-bind path, or variable-count descriptor fallback in active renderer code. `robustBufferAccess` is deliberately not enabled, so descriptor sizes reported by the driver are authoritative.
+`DescriptorBufferManager` owns persistently mapped resource and sampler segments. It obtains driver-sized bytes through `vkGetDescriptorEXT`, suballocates aligned blocks, binds the segments with `vkCmdBindDescriptorBuffersEXT`, and selects blocks with `vkCmdSetDescriptorBufferOffsetsEXT`.
 
-## Phase 1 — The RHI Primitive
+There is no classic descriptor-set, descriptor-pool, update-after-bind, or variable-count transport in renderer code.
 
-Phase 1 established the device-owned heap and the stable handle contract. `GpuDescriptorHeap` exposes allocation, descriptor writes, deferred frees, and `collectRetired()`. When a command buffer binds the heap, it registers that use before reading descriptor blocks; an accepted submission associates it with a queue timeline token, while an abandoned command buffer discards it. A freed slot is not reused until every earlier tracked heap use completes or is discarded, and collection runs beside device garbage collection.
+## Handles And Lifetime
 
-The original round-trip self-test host and shader were rollout evidence and are no longer part of `main`. The live heap is exercised by production paths and by the descriptor-buffer suite.
+`GpuDescriptorHeap` allocates stable typed slots, writes descriptors, tracks command-buffer use, and collects deferred frees.
 
-## Phase 2 — Per-Mesh Traversal Geometry
+1. The owner creates or validates the backing GPU resource.
+2. It allocates and writes the matching heap slot.
+3. It publishes the valid handle to renderer or shader-visible state.
+4. A command buffer registers heap use before reading the slot.
+5. Accepted submission associates that use with a queue timeline; abandoned recording discards it.
+6. A freed slot returns to the free list only after every earlier registered use completes or is discarded.
 
-The first production migration replaced the 20 bounded per-mesh descriptor arrays shared by software/BVH ray tracing, shadows, caustics, and surfel GI. Those arrays were all `STORAGE_BUFFER` views, so the migration could use one common heap registration path.
+When a backing resource grows or a target is recreated, the owner publishes a new handle before retiring the prior one.
 
-The sequence remains the model for longer-lived resources:
+## Heap Sets And Bindings
 
-1. Register the backing buffer in the heap at the ownership/build boundary.
-2. Store the resulting slot on the instance or frame record.
-3. Fetch through a typed heap accessor in the shader.
-4. Remove the matching local array binding only after every consumer uses the slot.
-
-`rt_swbvh.cpp` owns the HW-TLAS and SW-scene-BVH registration/cache paths. Each cache entry keeps a refcounted buffer pin with its handle, is inserted only after allocation and descriptor write succeed, and is freed through the heap's in-flight quarantine after an unseen-buffer sweep. The shared trace context also carries slots for instance/material and frame inputs. The former fixed 32-mesh (HW) and 64-mesh (SW) caps disappeared because the backing arrays are dynamic; surviving mesh counts remain runtime data, not descriptor-array limits.
-
-The shader reads raw and structured views from the same `STORAGE_BUFFER` descriptor table. Per-mesh lookups use `NonUniformResourceIndex`; the removed `MESH_*` layout slots remain intentional gaps, never slots to renumber.
-
-## Descriptor-Buffer Heap and Renderer Migration
-
-### Heap implementation and TLAS binding
-
-The heap always creates descriptor-buffer layouts and carves one persistent resource block plus one persistent sampler block from the device-owned manager. Heap writes use `vkGetDescriptorEXT`; command recording binds the two segments and selects their blocks after the pipeline state is set and before dispatch or draw. Renderer graph tasks import the backing segments with the same sharing contract used by other common inputs, so the compiler can safely route compatible work to the selected physical queue.
-
-The heap remains at high fixed sets: resource descriptors at set **8** and samplers at set **9**. A fixed, one-descriptor acceleration-structure layout lives at set **10**. Each TLAS generation receives an immutable descriptor-buffer block, so replacing a TLAS never overwrites a descriptor still visible to in-flight command buffers.
-
-Every pipeline layout is descriptor-buffer compatible. Pipeline-local layouts are empty or carry push constants only; resource-bearing layouts belong exclusively to `GpuDescriptorHeap`. The low sets are descriptor-buffer-compatible empty layouts, and `bindCompute()` / `bindRayTracing()` establish the heap slots for each dispatch.
-
-### Current renderer scope
-
-The renderer-wide migration is complete:
-
-| Area | Current heap-backed resources |
-|---|---|
-| Mesh/material raster paths | mesh source streams; instance, typed-material, and mesh-view frame buffers, with typed shader aliases over shared tables and material sampled-image/sampler slots resolved from cooked texture assets or built-in fixtures |
-| Deferred and AVBOIT | G-buffer/fullscreen inputs, presentation and transparency targets, shared scene-shading and light-list buffers |
-| CSG | interval/peel/surface/cap intermediates through storage-image heap slots; one uniform context selects persistent input buffers, deferred target-generation slots, and interval-sample state |
-| Shadows, caustics, and surfel GI | traversal geometry plus the migrated scene, G-buffer, photon, resolve, temporal, and output resources |
-| ImGui | heap-resident sampled image and sampler bindings |
-
-When a backing resource is replaced for growth or target recreation, the renderer acquires and publishes a new heap handle before retiring the old one. The deferred-free quarantine keeps old descriptor blocks alive for in-flight command lists.
-
-Material-authored resource fields do not add a material descriptor layout. The cooker stores a static resource reference—either a built-in fixture or a `project/` texture-asset path—rather than a `GpuDescriptorHandle`. Once the renderer owns a device, it registers the built-in resource or loads/caches the cooked 2D texture asset in the existing set-8/set-9 heap tables and patches the slot into a working copy of the material constant bytes. Generated material accessors use the normal non-uniform sampled-image and sampler helpers, which lets raster, AVBOIT, CSG, and trace surface hooks share exactly the same resource binding contract.
-
-### Verification scope
-
-`nwb_descriptor_buffer_tests` is a headless Vulkan GTest suite. On a usable descriptor-buffer device, it covers manager segments, descriptor bytes, resource/sampler writes, free-list reuse, alignment, migrated layout shapes, the global heap's persistent blocks, immutable TLAS blocks, ImGui bindings, the heap-wide compatibility gate, ordinary final-state handoff, AsyncCompute fallback, and a dedicated-family Compute → Graphics → Compute ownership round trip with concurrent shared input. The dedicated-family cases skip when that family is unavailable; the suite does not validate an alternative descriptor path.
-
-The suite validates descriptor, layout, and command-list state-handoff contracts, not render or pixel parity. Production smoke paths remain the end-to-end confirmation that command recording and shader execution agree with those contracts; a production-style bind/dispatch/readback regression remains the integration-validation follow-up.
-
-## Shader / Host Binding Contract
-
-The following macros in `impl/assets/graphics/bindless/binding_slots.h` are a shared host/shader ABI and must match exactly:
+The shared host/shader ABI is defined in `impl/assets/graphics/bindless/binding_slots.h`.
 
 | Symbol | Value | Meaning |
-|---|---:|---|
-| `NWB_BINDLESS_HEAP_RESOURCE_SET` | 8 | resource descriptor table |
-| `NWB_BINDLESS_HEAP_SAMPLER_SET` | 9 | sampler descriptor table |
-| `NWB_BINDLESS_HEAP_ACCEL_STRUCT_SET` | 10 | fixed per-generation TLAS descriptor table |
-| `NWB_BINDLESS_HEAP_BINDING_SAMPLED_IMAGE` | 0 | `Texture2D` / `SampledImage` |
-| `NWB_BINDLESS_HEAP_BINDING_STORAGE_IMAGE` | 1 | `RWTexture2D` / `StorageImage` |
-| `NWB_BINDLESS_HEAP_BINDING_SAMPLED_BUFFER` | 2 | `Buffer` / `SampledBuffer` |
-| `NWB_BINDLESS_HEAP_BINDING_STORAGE_BUFFER` | 3 | raw, structured, and RW storage-buffer views |
-| `NWB_BINDLESS_HEAP_BINDING_UNIFORM_BUFFER` | 4 | `ConstantBuffer` / `UniformBuffer` |
-| `NWB_BINDLESS_HEAP_BINDING_SAMPLED_IMAGE_2D_ARRAY` | 5 | `Texture2DArray` |
-| `NWB_BINDLESS_HEAP_BINDING_SAMPLED_IMAGE_3D` | 6 | `Texture3D` |
-| `NWB_BINDLESS_HEAP_BINDING_SAMPLED_IMAGE_2D_ARRAY_UINT` | 7 | `Texture2DArray<uint>` |
-| `NWB_BINDLESS_HEAP_BINDING_SAMPLER` | 0 | `SamplerState` in set 9 |
-| `NWB_BINDLESS_HEAP_BINDING_ACCEL_STRUCT` | 0 | `RaytracingAccelerationStructure` in set 10 |
+| --- | ---: | --- |
+| `NWB_BINDLESS_HEAP_RESOURCE_SET` | 8 | resource table |
+| `NWB_BINDLESS_HEAP_SAMPLER_SET` | 9 | sampler table |
+| `NWB_BINDLESS_HEAP_ACCEL_STRUCT_SET` | 10 | generation-specific TLAS block |
+| sampled image binding | 0 | sampled images |
+| storage image binding | 1 | storage images |
+| sampled buffer binding | 2 | sampled buffers |
+| storage buffer binding | 3 | raw, structured, and writable buffers |
+| uniform buffer binding | 4 | constant buffers |
+| sampled 2D-array binding | 5 | 2D-array textures |
+| sampled 3D binding | 6 | 3D textures |
+| sampled uint 2D-array binding | 7 | unsigned 2D-array textures |
+| sampler binding | 0 in set 9 | samplers |
+| acceleration-structure binding | 0 in set 10 | TLAS |
 
-`createBindlessLayout()` uses `item.slot` directly as the Vulkan binding number, with no legacy 128/256/384 offsets. The resource table therefore carries eight flat bindings, the sampler table a separate flat binding, and the acceleration-structure table stays separate so each live TLAS generation can retain an immutable block.
+Every pipeline layout is descriptor-buffer compatible. Pipeline-local layouts carry push constants only. Each TLAS generation owns an immutable descriptor-buffer block so replacing a TLAS cannot overwrite a descriptor visible to in-flight work.
 
-The shader accessors live under `impl/assets/graphics/bindless/`:
+## Material Resources
 
-- `bindless_heap.slangi` provides image, sampler, raw/storage-buffer, uniform-buffer, and TLAS accessors.
-- `bindless_heap_bvh.slangi` provides the structured BVH-node alias over the storage-buffer table.
-- `bindless_heap_mesh.slangi` provides typed raster mesh-stream and frame-buffer views over the same heap tables.
+A material `.bind` file declares plain `texture2d` and `sampler` fields in a `material_constant` block. The matching block/field entries in `asset.parameters` supply `engine/` or `project/` paths.
 
-## File Map
+The cooker stores:
 
-- `core/graphics/rhi/gpu_descriptor_heap.h` — stable handle classes and capacity contract.
-- `core/graphics/vulkan/gpu_descriptor_heap.cpp` — required descriptor-buffer heap implementation and TLAS block lifetime.
-- `core/graphics/rhi/binding.h` and `core/graphics/vulkan/resource_bindings.cpp` — descriptor-buffer layouts, allocation, writes, and command binding.
-- `core/graphics/module.cpp` — per-frame `advanceFrame()` driver.
-- `impl/assets/graphics/bindless/binding_slots.h` and `impl/assets/graphics/bindless/*.slangi` — shared shader ABI and typed accessors.
-- `impl/ecs_render/shared/renderer_frame_types.h` — per-generation target slot records.
-- `impl/ecs_render/raytrace/rt_swbvh.cpp` — per-mesh geometry registration and cache sweeps.
-- `tests/smoke/descriptor_buffer/descriptor_buffer_round_trip_tests.cpp` — descriptor-buffer contract coverage.
+- block and field identity
+- resource kind and source
+- asset-name hash
+- constant-byte offset
 
-## Runtime Invariants
+It does not store a heap handle. Runtime loading reconstructs `AssetRef<Texture>` or `AssetRef<Sampler>`; the renderer loads and caches that typed asset, resolves its heap slot, and patches a working copy of the material constant bytes.
 
-- A device that runs the engine supports the required descriptor-buffer feature and entry points, as well as the descriptor-indexing feature floor used by shader heap indexing.
-- Heap slots are not reused until every earlier tracked command-buffer heap use completes or is discarded; an invalid or failed handle is never published to shader-visible data.
-- Resource and sampler tables stay pinned at sets 8 and 9. TLAS blocks stay at set 10 and are generation-specific.
-- Every pipeline layout is descriptor-buffer compatible; pipeline-local layouts carry no resources and may carry push constants only.
-- Per-mesh traversal geometry is always fetched through the heap; the legacy bounded descriptor arrays and their scene caps are gone.
-- Material resource descriptors are resolved at runtime from cooked built-in or texture-asset references; no cooked material payload may contain a device-lifetime heap handle or introduce a pipeline-local material descriptor.
-- Active renderer code must not introduce descriptor pools, descriptor-set allocation/update/bind calls, update-after-bind, variable-count descriptors, or another non-heap resource transport.
-- Typed shader aliases may share one compatible Vulkan descriptor table, but every alias must preserve the declared class, format, and non-uniform-indexing requirements.
+## Shader Access
 
-For runtime ordering and feature selection, see [Renderer Feature Paths](Renderer-Feature-Paths) and [Renderer Frame Flow](Renderer-Frame-Flow).
+Shader accessors live under `impl/assets/graphics/bindless/`:
+
+- `bindless_heap.slangi`: image, sampler, buffer, uniform, and TLAS accessors
+- `bindless_heap_bvh.slangi`: structured BVH-node access
+- `bindless_heap_mesh.slangi`: typed raster mesh and frame views
+
+Dynamic indexes use non-uniform access helpers and must match the declared descriptor class.
+
+## Queue Sharing
+
+The resource and sampler backing segments declare their Graphics/Compute sharing intent. They become Vulkan-concurrent only when the active physical queues use distinct families. Otherwise they keep an exclusive sharing contract. Graph tasks import those segments so queue routing and lifetime remain visible to the compiler.
+
+## Source Map
+
+- `core/graphics/rhi/gpu_descriptor_heap.h`: handle and heap API
+- `core/graphics/vulkan/gpu_descriptor_heap.cpp`: Device-owned heap and TLAS lifetime
+- `core/graphics/vulkan/gpu_descriptor_heap_descriptor_buffer.cpp`: descriptor-buffer implementation
+- `core/graphics/rhi/binding.h`: resource layout contract
+- `core/graphics/vulkan/resource_bindings*.cpp`: layout, write, and bind commands
+- `impl/assets/graphics/bindless/`: host/shader ABI and typed accessors
+- `impl/ecs_render/shared/renderer_frame_types.h`: renderer slot records
+- `impl/ecs_render/raytrace/rt_swbvh.cpp`: traversal-geometry registration
+- `tests/smoke/descriptor_buffer/`: Vulkan descriptor-buffer coverage
+
+See [GPU Task Graph](GPU-Task-Graph) for ordering and [Shader and Material System](Shader-and-Material-System) for material authoring.

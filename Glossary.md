@@ -88,7 +88,7 @@ Core ECS is content-agnostic. Scene, model, skinning, render, and UI components 
 
 The ECS world owns entities, components, systems, message buffers, and update scheduling.
 
-The project creates the world. The frame loop ticks it.
+The project owns the world and ticks it from its `onUpdate` callback. The frame loop invokes the project callback.
 
 ## Renderer System
 
@@ -159,10 +159,6 @@ A `QueueSubmissionToken` represents an accepted physical-queue submission and it
 ## GPU Task Graph Packet
 
 A compiler-generated native-recording and submission unit containing one or more compatible graph tasks. Packets carry resolved physical-queue identity, dependencies, prologue/epilogue barriers, recording-frontier depth, and optional timing/recovery metadata.
-
-## Render Lane (Compatibility)
-
-`RenderLane` is a narrow RHI compatibility facade for non-graph callers. The renderer no longer uses it as a scheduling policy; graph tasks request capabilities and the compiler selects an actual physical queue.
 
 ## Resource Queue Sharing
 

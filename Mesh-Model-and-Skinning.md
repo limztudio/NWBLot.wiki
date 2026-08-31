@@ -1,6 +1,6 @@
 # Mesh Model and Skinning
 
-NWBLot scene geometry is built around typed mesh, skin, skeleton, and model assets. Runtime systems expand model assets into ECS components, upload mesh resources, and run GPU skinning before rendering.
+NWBLot scene geometry is built around typed mesh, skin, skeleton, and model assets. Runtime systems expand model assets into ECS components, upload mesh resources, and run GPU skinning before rendering. Platform-specific mesh-path policy is documented in [Platform and GPU Support](Platform-and-GPU-Support#windows-arm64-mesh-policy).
 
 ## Mesh Payloads
 
@@ -23,7 +23,7 @@ Meshlet streams:
 - local vertex references
 - primitive indices
 
-The renderer uses these payloads for meshlet-style rendering. The same authored content can feed native mesh shader rendering or compute-emulated mesh processing depending on device support.
+The renderer uses these payloads for meshlet-style rendering. The same authored content can feed native mesh shader rendering or compute-emulated mesh processing. Windows ARM64 selects compute emulation by default; a qualified adapter must opt into native mesh shaders before graphics instance creation.
 
 The position-reference delta, attribute-reference delta, and primitive-index streams are logical raw-byte streams. Their GPU backing buffers are zero-padded through the final 32-bit word because `ByteAddressBuffer::Load` reads an aligned word even for a terminal byte. The logical byte/triangle-corner count remains separate from the padded allocation size; renderer code must not infer meshlet primitive count from the physical buffer length.
 
@@ -61,7 +61,7 @@ python launcher.py fbx-to-nwb -- path/to/mesh.nwb --refresh-nwb -o path/to/mesh.
 
 Refresh mode is meant to keep large authored mesh sources deterministic after importer or canonicalization changes. It is not an FBX import mode; options such as `--list-meshes` are rejected for `.nwb` refresh.
 
-Importer and mesh-cook hot paths keep SIMD loads at explicit helper boundaries. FBX triangle area/normal math uses an AVX2 path when the build target provides it, with scalar and narrower SIMD fallbacks preserving the same result contract. Meshlet scoring similarly loads precomputed triangle positions, centroids, and area normals through shared helpers before the frontier and scoring code consume SIMD vectors.
+Importer and mesh-cook hot paths keep SIMD loads at explicit helper boundaries. FBX triangle area/normal math uses AVX2 only when the build target provides it; scalar and narrower SIMD implementations preserve the same result contract on other targets, including ARM64. Meshlet scoring similarly loads precomputed triangle positions, centroids, and area normals through shared helpers before the frontier and scoring code consume SIMD vectors.
 
 ## Skeleton Assets
 
@@ -184,11 +184,9 @@ Recording a skinning dispatch does not immediately advance CPU-visible runtime s
 
 If submission is rejected, those flags and the selector upload remain pending, so the next frame records a complete retry instead of treating unsubmitted GPU work as current. Applying a commit also requires the runtime mesh and resource generation to match its recorded edit revision; a newer deformable edit therefore cannot be cleared by a stale earlier submission.
 
-### Meshlet Bounds Reduction Variants
+### Meshlet Bounds Reduction
 
-The bounds update uses one 128-thread workgroup per meshlet. Its portable default is a groupshared-tree reduction. `NWB_SKINNED_MESH_BOUNDS_USE_WAVE_REDUCE` exposes an alternate two-stage implementation: each subgroup produces a partial with wave operations, then a small groupshared fold combines the subgroup results. This avoids assuming that one wave spans the whole workgroup.
-
-The alternate was measured as a local improvement on the AMD/RADV capture machine, but it remains disabled by default. Vulkan 1.3 alone does not guarantee the required subgroup arithmetic, so a future production variant must capability-gate it before opting in. Treat the historical local measurement as investigation evidence rather than a portable regression target.
+The bounds update uses one 128-thread workgroup per meshlet. Its portable default is a groupshared-tree reduction and does not assume that one hardware subgroup spans the workgroup. A wave-reduction variant exists but remains disabled; Vulkan 1.3 alone does not guarantee its required subgroup behavior, so enabling it requires an explicit capability-qualified policy.
 
 ## Renderer Consumption
 

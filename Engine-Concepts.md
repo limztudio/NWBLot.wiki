@@ -119,7 +119,7 @@ source assets -> cooked volumes -> typed assets -> ECS state -> renderer state -
 Runtime systems should not silently move backward in that chain. For example:
 
 - runtime graphics should consume cooked SPIR-V bytecode, not compile Slang source
-- renderer material binding should use typed cooked metadata, not legacy string fallback behavior
+- renderer material binding uses typed cooked metadata and generated typed accessors
 - project assets should be loaded through `AssetManager`, not by ad hoc filesystem reads
 - shared shader ABI constants should come from shared headers, not duplicated runtime definitions
 

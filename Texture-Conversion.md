@@ -59,7 +59,7 @@ At Vulkan device initialization, the backend probes each ASTC and BC candidate f
 - Opaque HDR: ASTC HDR 4x4, then BC6H, then `RGBA16_FLOAT`.
 - HDR with constant or variable alpha: `RGBA16_FLOAT`, with the constant or decoded companion mask merged into its alpha channel.
 
-If creating a selected compressed image still fails, the loader retries the next viable fallback. A material `texture2d` field can reference a cooked 2D asset with `[texture_asset("project/...")]`. Cube and volume assets are supported by the loader but need a consumer with the corresponding bindless descriptor class.
+If creating a selected compressed image still fails, the loader retries the next viable fallback. A material declares a plain `texture2d` field in its `material_constant` `.bind` block and supplies the cooked 2D asset's `project/` or `engine/` path through the corresponding block/field entry in `asset.parameters`. Cube and volume assets are supported by the loader but need a consumer with the corresponding bindless descriptor class.
 
 The `nwb_tex_conv_uastc_mips` CTest covers generated metadata, LDR and Radiance/OpenEXR HDR sources, alpha modes, mips, cube/volume layout, overwrite protection, and color-space handling. `nwb_graphics_presentation_tests` also checks ASTC/BC mapping and family classification used by the compressed-format probe. The visible `nwb_texture_capture_smoke` then verifies a cooked texture asset through material binding and rendering.
 

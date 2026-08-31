@@ -105,7 +105,7 @@ Material block classes:
 
 Typed material fields support scalar/vector families for bool, signed/unsigned integer sizes, half, and float. Half values are represented as 16-bit payload data and typed layout blocks are padded to the material word size.
 
-The static-resource slice adds `texture2d` and `sampler` fields only to `material_constant` blocks. Every field has one supported source. A `texture2d` can use `[fixture("builtin/material_fixture/checker_rgba8")]` or `[texture_asset("project/...")]`; the latter names a cooked 2D `Texture` asset. A sampler currently uses `[fixture("builtin/material_fixture/linear_clamp")]`. The payload stores the resource kind, source kind, field identity, resource name, and four-byte constant-word offset, never a device descriptor handle. At runtime the renderer resolves the built-in or loads/caches the named texture asset into the global heap and patches the typed-byte working copy. Resource fields are not numeric material parameters and cannot be overridden per instance.
+The static-resource slice adds `texture2d` and `sampler` fields only to `material_constant` blocks. Resource fields have no `.bind` attributes; the material's matching block/field entry under `asset.parameters` supplies an `engine/` or `project/` path to a typed `Texture` or `Sampler` asset. The payload stores the resource kind/source, block and field identity, asset-name hash, and four-byte constant-byte offset, never a device descriptor handle. At runtime the renderer loads and caches the named asset, resolves its global-heap slot, and patches the typed-byte working copy. Resource fields cannot be overridden per instance.
 
 ## Texture
 
