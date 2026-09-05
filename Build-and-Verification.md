@@ -231,7 +231,7 @@ Use the matching x64 or Linux full build preset on those platforms. Python 3 is 
 
 ## Adding source files
 
-Register each new C or C++ file in the owning target's nearest `CMakeLists.txt` with `target_sources`, then reconfigure the matching preset. Visual Studio can open the repository root directly as a CMake project.
+Register each new C or C++ file in the owning target's nearest `CMakeLists.txt` with `target_sources`, then reconfigure the matching preset. Visual Studio can open the repository root directly as a CMake project, but it is not a second source-list authority: do not add or maintain duplicate Visual Studio project source rules.
 
 Before changing project code, read [`.helper/standard.md`](https://github.com/limztudio/NWBLot/blob/main/.helper/standard.md) and the other applicable `.helper` guides. Use project wrappers from `global/` at engine boundaries; `BitCast` from [`global/bit.h`](https://github.com/limztudio/NWBLot/blob/main/global/bit.h) is the wrapper for `std::bit_cast`.
 

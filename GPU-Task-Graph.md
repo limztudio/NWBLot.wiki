@@ -19,6 +19,8 @@ Typed imports retain the referenced engine objects through recording. Graph-owne
 
 Prepared draw and trace paths declare the exact bindless resource sets they may access. Graph construction fails when a prepared path cannot provide a complete declaration.
 
+Typed payload tasks use `TaskT::record(const Payload&, CommandList&, const GpuTaskRecordContext&) -> bool` and can optionally implement `accepted(Payload&, const QueueSubmissionToken&)` and `discarded(Payload&)`. One payload lifecycle belongs to one graph-owned recording attempt; a retry begins only after the prior unaccepted attempt has discarded. Callback exceptions are contained at the graph boundary: record/accept failures reject the lifecycle path, while discard failures are reported without allowing cleanup to escape the runtime.
+
 ## Compile, Record, Submit
 
 ```mermaid
@@ -42,7 +44,7 @@ flowchart LR
 5. emits paired release/acquire barriers for exclusive cross-family ownership
 6. records the timeline dependencies required between physical queues
 
-Independent packets can record from a ready frontier on worker-affined command-buffer pools. Submission follows the compiled order. Only accepted submissions produce usable completion tokens and commit application-visible state.
+Independent packets can record from a ready frontier on worker-affined command-buffer pools. Ready packet selection still follows the deterministic compiled plan, but ordinary packets for independent native queues may enter Vulkan submission concurrently. The graph serializes only the irreversible CPU publication tail—timing-ticket resolution, lifecycle callbacks, completion tokens, and accepted-frontier updates—so graph state remains coherent while native queue work overlaps. Packets with a pre-submit hook or an accepted-frontier join take an exclusive submission boundary. Only accepted submissions produce usable completion tokens and commit application-visible state.
 
 ## Planning And Import Guarantees
 
@@ -97,7 +99,7 @@ Presentation contributors append final Graphics work before the terminal present
 
 ## Acceptance And Recovery
 
-A graph transaction tracks accepted packets. If a later packet rejects after earlier work was accepted, graph-owned recovery restores resources and timestamp state needed for safe reuse. If required recovery cannot be accepted, rendering remains suspended until resource or device recreation.
+A graph transaction tracks accepted packets. A pre-submit hook or lifecycle callback that fails cannot publish a token or CPU-visible state; exceptions are converted into the same transactional rejection path. If a later packet rejects after earlier work was accepted, graph-owned recovery restores resources and timestamp state needed for safe reuse. If required recovery cannot be accepted, rendering remains suspended until resource or device recreation.
 
 Compiled and recorded graphs are device-generation-bound. Device recreation invalidates their command buffers, pipelines, state seeds, and completion tokens.
 
@@ -111,9 +113,10 @@ Combined depth/stencil uploads select exactly one `Depth` or `Stencil` aspect an
 
 - `core/graphics/task_graph/task_graph.h`: public graph declaration API
 - `core/graphics/task_graph/task_desc.h`: task and resource-use descriptions
+- `core/graphics/task_graph/task_contract.h`: typed payload `record`/`accepted`/`discarded` requirements
 - `core/graphics/task_graph/compiler*.cpp`: analysis, queue policy, packetization, resource versions, and barriers
 - `core/graphics/task_graph/compiled_graph.h`: immutable compile result
-- `core/graphics/task_graph/packet_runtime*.cpp`: preflight, recording, submission, transactions, and rejection
+- `core/graphics/task_graph/packet_runtime*.cpp` and `packet_runtime_internal.h`: preflight, recording, concurrent submission, transactions, and rejection
 - `core/graphics/task_graph/persistent_state.*`: graph state carried across frames
 - `core/graphics/vulkan/backend_context_device.cpp`, `device.cpp`, and `device_queue.cpp`: native and physical queue registration
 - `impl/ecs_render/renderer_frame_pipeline_graph*.cpp`: renderer graph construction

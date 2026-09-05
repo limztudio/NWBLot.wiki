@@ -28,6 +28,12 @@ Get-Content 3rd_parties/<package>/nwb_update.txt
 
 Update the metadata in the same change as any refreshed source, patch, pruned subtree, or integration adjustment.
 
+## Upstream Provenance And Duplicate Resolution
+
+The `source` field names the package’s own official upstream release, repository, or SDK. It must not point at the parent project’s nested `third_party`, `external`, or `imported` snapshot from which the package was first discovered. When lifting a bundled dependency, re-vendor it from its official source and record any retained NWBLot integration patch in `notes`.
+
+If duplicate vendored copies exist, keep one top-level package. When their versions differ, retain the newer version and update consumers to use it rather than preserving an older nested copy for compatibility. This keeps the visible package inventory, security/update path, and CMake target graph unambiguous.
+
 ## CMake Integration
 
 Vendored CMake is adapted to the repository:

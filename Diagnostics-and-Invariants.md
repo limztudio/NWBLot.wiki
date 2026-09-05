@@ -67,6 +67,12 @@ Handle the result according to the operation's contract instead: propagate it, b
 
 First-party code uses project wrappers from `global/` for standard-library facilities. Representation-preserving casts use `BitCast<To>(value)` from `global/bit.h`; direct `std::bit_cast` belongs only inside that wrapper.
 
+## Scheduler Failure Ownership
+
+`Alloc::ThreadPool` and `Alloc::JobSystem` are failure domains. The owning boundary must call `finish()` outside of a task running on that same domain so a worker failure is observed and rethrown there. `wait`, `waitAll`, and new work admission also surface a recorded domain failure; they are not paths for silently continuing after one.
+
+`drain()` is teardown-only: it waits for outstanding work without replacing `finish()` as the owner’s failure-observation point. Destruction rejects an unobserved task failure, and a pool or job system must not wait for, finish, or destroy itself from one of its own executions. The first failure cancels unresolved local work, preserving one explicit owner for the resulting exception.
+
 ## Material Invariants
 
 Material metadata fields are defined by `impl/assets_material/metadata.h`, including `transparent`, `two_sided`, and `refractive`.

@@ -90,12 +90,15 @@ Read:
 
 - `core/graphics/task_graph/task_graph.h`
 - `core/graphics/task_graph/task_desc.h`
+- `core/graphics/task_graph/task_contract.h`
 - `core/graphics/task_graph/compiler.cpp`
 - `core/graphics/task_graph/compiled_graph.h`
 - `core/graphics/task_graph/packet_runtime.h`
+- `core/graphics/task_graph/packet_runtime_internal.h`
 - `core/graphics/task_graph/persistent_state.h`
+- `core/graphics/gpu_timing.h`
 
-Then follow the focused compiler and packet-runtime translation units for queue assignment, resource versions, packetization, recording frontiers, submission, and rejection.
+Then follow the focused compiler and packet-runtime translation units for queue assignment, resource versions, packetization, recording frontiers, concurrent submission, and rejection. `task_contract.h` defines the typed payload `record`/`accepted`/`discarded` shape. The GPU timing implementation is split among `gpu_timing_accumulator.cpp`, `gpu_timing_listener.cpp`, and `gpu_timing_submission.cpp`.
 
 Renderer task definitions are named `task_graph_*.cpp` within their feature domains.
 
@@ -112,12 +115,16 @@ Then enter:
 - `core/graphics/vulkan/backend_context_instance.cpp`
 - `core/graphics/vulkan/backend_context_adapter.cpp`
 - `core/graphics/vulkan/backend_context_device.cpp`
+- `core/graphics/vulkan/backend_context_presentation.cpp`
 - `core/graphics/vulkan/device.cpp`
+- `core/graphics/vulkan/device_submission_lifecycle.cpp`
+- `core/graphics/vulkan/queue_submission.cpp`
+- `core/graphics/vulkan/tracked_command_buffer.cpp`
 - `core/graphics/vulkan/swapchain_presentation.h`
 - `core/graphics/vulkan/gpu_descriptor_heap*.cpp`
 - `core/graphics/vulkan/resource_bindings*.cpp`
 
-Use [Platform and GPU Support](Platform-and-GPU-Support) while reading adapter admission and [Bindless Descriptor Heap](Bindless-Descriptor-Heap) while reading binding code.
+Use [Platform and GPU Support](Platform-and-GPU-Support) while reading adapter admission and [Bindless Descriptor Heap](Bindless-Descriptor-Heap) while reading binding code. Follow the focused backend context, queue, submission, and command-buffer files before treating `device.cpp` as the only Vulkan lifetime owner.
 
 ## 8. Materials And Shader ABI
 
