@@ -28,7 +28,7 @@ Other required adapter features include:
 - fragment and vertex pipeline stores and atomics, dual-source and independent blending, and storage-image reads and writes without a format
 - full 32-bit draw indices, multi-draw indirect, and indirect first-instance support
 
-Windowed presentation images must support color-attachment, transfer-destination, and sampled-image usage. Transfer-source usage is optional and controls application-owned framebuffer readback.
+Windowed presentation images require only color-attachment usage. The engine does not request transfer-destination or sampled-image usage for swapchain images. When readback is enabled before device creation and the surface advertises transfer-source usage, that optional usage is added; otherwise framebuffer capture reports unavailable and normal presentation continues.
 
 ## Required and Optional Paths
 

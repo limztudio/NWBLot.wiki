@@ -74,6 +74,14 @@ Project code supplies callbacks, creates an ECS world, registers systems, and de
 
 `ProjectRuntimeContext` is the bridge from project code to engine services. It gives project code access to graphics, input, asset loading, worker systems, telemetry hooks, shader path resolution, and quit requests.
 
+## ThreadPool
+
+`ThreadPool` runs ordinary queued tasks and caller-participating `parallelFor` ranges. Its queued-task domain retains the exact first exception, cancels work that has not started, and rethrows at `wait()` or `finish()` after active workers quiesce. Same-domain waits are rejected. Callback-free `drain()` is reserved for cleanup during an already active terminal unwind.
+
+## JobSystem
+
+`JobSystem` schedules dependency-linked jobs on an owned or borrowed `ThreadPool`. Handles include the exact system domain and node generation. The first job failure cancels pending dependents and remains observable through job waits or `finish()`; it is distinct from unrelated work in a shared backing pool. See [Runtime and ECS](Runtime-and-ECS#scheduler-domains).
+
 ## ECS
 
 ECS means entity-component-system.
@@ -154,7 +162,7 @@ A `QueueSubmissionToken` represents an accepted physical-queue submission and it
 
 ## GPU Task Graph
 
-`GpuTaskGraph` declares semantic GPU tasks, resource uses, and external completions. Its compiler infers hazards, assigns physical queues, forms packets, and plans barriers and ownership handoffs. Native recording and submission consume that immutable compile result; accepted callbacks commit application-visible state. See [GPU Task Graph](GPU-Task-Graph).
+`GpuTaskGraph` declares semantic GPU tasks, resource uses, and external completions. Its compiler reads one coherent declaration revision, infers hazards, assigns physical queues, forms packets, and plans barriers and ownership handoffs. Recording freezes that declaration for the plan and publishes exact immutable command-list recordings. Submission consumes those publications transactionally; accepted callbacks commit application-visible state, while exception cleanup terminalizes unaccepted work before rethrow. See [GPU Task Graph](GPU-Task-Graph).
 
 ## GPU Task Graph Packet
 

@@ -29,6 +29,7 @@ The loader keeps project code small. Projects supply the window title, preferred
 - graphics
 - input
 - asset manager
+- project `JobSystem` and `ThreadPool`
 - frame graph registry
 - telemetry hooks
 - shader path resolver
@@ -52,13 +53,27 @@ Project code requests shutdown through `ProjectRuntimeContext::requestQuit`.
 
 The frame owns separate graphics and project scheduling resources. This lets renderer work and project work use different scheduling/arena domains while still being coordinated by a single frame loop.
 
-## Thread-Pool Work Coordination
+## Scheduler Domains
 
-`Core::Alloc::ThreadPool` gives each worker two work sources: ordinary queued tasks and the currently published `parallelFor` descriptor. A sleeping worker wakes only when a queued task or an unclaimed parallel chunk is available; a stop request ends the wait.
+`Core::Alloc::ThreadPool` and `Core::Alloc::JobSystem` are separate failure domains. The frame owns project and graphics instances, graphics orchestration uses `JobSystem`, and Vulkan internals use `ThreadPool` directly for fine-grained work. A `JobSystem` may own its backing pool or borrow one whose lifetime is controlled by the enclosing runtime object.
 
-Workers claim work while holding the task mutex, then release it before executing user code. Queued-task completion decrements the pool's pending-task count, which is what `wait()` observes. A `parallelFor` has its own chunk-completion latch and waits for active helpers to leave before clearing the shared descriptor, keeping that descriptor valid for every participating worker.
+### ThreadPool
 
-Nested `parallelFor` work on the same pool runs serially, so a worker already participating in a range does not recursively wait on its own pool. With zero workers, individual queued tasks and parallel ranges run synchronously; `enqueueBatch` intentionally requires a configured worker pool.
+Each worker has two work sources: ordinary queued tasks and the currently published `parallelFor` descriptor. Workers claim work under the task mutex and execute user code after releasing it. A parallel range has its own completion latch and remains published until the caller and every active helper have left it.
+
+Queued work has one exact first-failure result. If a task throws, the pool retains that exception, cancels queued tasks that have not started, destroys their captures, and lets already active workers finish before the domain becomes quiescent. Later enqueue attempts observe the retained failure. `enqueueBatch` prepares the complete batch before publication and rolls back the entire batch if construction or queue publication fails; callers never observe a partially admitted batch.
+
+`parallelFor` failure is local to that range: every participating chunk retires before the captured exception is rethrown to the caller. Nested ranges on the same pool run serially. Cross-pool nesting also follows the pools' stable domain order, serializing a lower-or-equal domain reached from a higher one so two pools cannot form a cyclic nested wait. With zero workers, queued tasks and ranges run synchronously on the caller.
+
+`wait()` and `finish()` quiesce queued work and rethrow the domain failure at an owning boundary. Calling either from an execution in that same pool is rejected instead of self-waiting. `drain()` only quiesces and never observes or rethrows a failure; it is reserved for callback-free cleanup while another exception is already unwinding. Destruction quiesces the domain and requires any retained failure to have been observed, except during that active terminal unwind.
+
+### JobSystem
+
+A job handle carries the exact job-system domain, node index, and generation. Dependencies are published failure-atomically, completed handles are reusable only through a new generation, and ready dependents use work-first execution with bounded inline continuation depth.
+
+The first job exception fails the job domain, cancels pending jobs and dependents, destroys canceled captures, completes their wait signals, and rejects further submission with the same exception. `wait(handle)`, `waitAll()`, and `finish()` expose that exact failure. A failure in a shared backing `ThreadPool` remains independently observable unless it prevents or cancels a JobSystem execution wrapper, in which case the JobSystem imports the matching failure so its jobs cannot remain pending forever.
+
+A backing-pool execution cannot wait for a pending job in that JobSystem, and it cannot call `waitAll()`, `finish()`, or `drain()` for the domain it is currently servicing. Foreign, stale, invalid, and already completed handles are non-blocking. Normal owner teardown calls `finish()` for the JobSystem and then its borrowed pool; if the JobSystem reports a failure, the pool is drained before that original exception is rethrown. During an existing exception unwind, loader, frame, graphics, and tool owners use callback-free `drain()` paths so the original exception reaches the application-entry boundary.
 
 ## ECS Infrastructure
 

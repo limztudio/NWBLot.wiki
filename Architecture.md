@@ -119,7 +119,7 @@ The world also implements `Alloc::ITaskScheduler`, so ECS systems can be schedul
 
 ### `core/frame`
 
-`Frame` owns platform setup, window lifecycle, graphics initialization, input dispatch, project update callbacks, render pass execution, timing, arenas, worker pools, telemetry, and frame graph capture.
+`Frame` owns platform setup, window lifecycle, graphics initialization, input dispatch, project update callbacks, render pass execution, timing, arenas, project/graphics scheduler domains, telemetry, and frame graph capture. Normal teardown finishes each `JobSystem` and borrowed `ThreadPool`; terminal exception unwind drains those domains callback-free so the application-entry exception remains primary.
 
 Project code requests shutdown through `ProjectRuntimeContext::requestQuit`, which maps to `Frame::requestQuit`.
 
@@ -147,7 +147,7 @@ For target and GPU policy, see [Platform and GPU Support](Platform-and-GPU-Suppo
 
 The device owns a live global descriptor heap addressed by an opaque `GpuDescriptorHandle`. `VK_EXT_descriptor_buffer` is required: its manager owns the mapped resource and sampler segments used by every renderer pipeline, including generation-safe TLAS blocks. Descriptor indexing remains the required shader feature floor for non-uniform heap indexing, but active code has no classic descriptor-set or alternate heap transport. Pipeline-local layouts carry push constants only; all resources are selected through heap slots. The heap supplies traversal geometry, raster mesh/frame data, scene and light buffers, renderer targets, material-authored cooked texture assets and built-in resources, and UI bindings. Its descriptor segments declare Graphics/AsyncCompute sharing and become Vulkan-concurrent only when those effective lanes use distinct queue families. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 
-The renderer declares its GPU work through `GpuTaskGraph`. The compiler analyzes semantic dependencies and resource uses, chooses compatible physical queues, forms native packets, and emits packet-boundary state/ownership transitions. Accepted submission tokens establish execution: same-queue dependencies use queue order, while distinct physical queues wait on the producer timeline. Concurrent resources retain their sharing contract; exclusive cross-family resources receive paired release/acquire barriers. `CommandListResourceStateHandoff` remains a state-seed and compatibility mechanism, not the renderer's scheduling source of truth. See [GPU Task Graph](GPU-Task-Graph) and [Renderer Frame Flow](Renderer-Frame-Flow).
+The renderer declares its GPU work through `GpuTaskGraph`. Compiler access observes a coherent declaration revision, and the first recording claim freezes that declaration until the attempt is terminal. The compiler chooses compatible physical queues, forms native packets, and emits packet-boundary state/ownership transitions. Exact command-list recording capabilities publish immutable Recorded lists only after native close and retention; diagnostic reads, submission, and revocation serialize through the publication state. Accepted submission tokens establish execution: same-queue dependencies use queue order, while distinct physical queues wait on the producer timeline. Concurrent resources retain their sharing contract; exclusive cross-family resources receive paired release/acquire barriers. The submission transaction commits irreversible accepted work before observers can propagate an exception and terminalizes unaccepted work callback-free during unwind. `CommandListResourceStateHandoff` remains a state-seed and compatibility mechanism, not the renderer's scheduling source of truth. See [GPU Task Graph](GPU-Task-Graph) and [Renderer Frame Flow](Renderer-Frame-Flow).
 
 ## Memory, Jobs, and Ownership
 
@@ -160,7 +160,7 @@ The engine uses explicit arenas and engine-owned allocators rather than broad pr
 - crash reporting arena
 - domain-specific arena names for diagnostics
 
-`core/alloc` provides global and persistent arenas, scratch allocation, TLSF allocation, thread pools, job system orchestration, and standalone allocation runtime support.
+`core/alloc` provides global and persistent arenas, scratch allocation, TLSF allocation, thread pools, job system orchestration, and standalone allocation runtime support. `ThreadPool` and `JobSystem` retain independent first-failure domains, cancel work that has not started, and require failures to be observed at an owning `finish()` boundary. Self/backing-pool waits are rejected; callback-free `drain()` is only for active terminal unwind.
 
 The frame owns separate graphics and project scheduling resources. The graphics layer uses `Alloc::JobSystem` for orchestration-level async work, while Vulkan internals retain `Alloc::ThreadPool` for fine-grained parallel workloads. The resource cooker also creates a worker thread pool and normally uses one fewer worker than the available core count.
 

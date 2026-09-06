@@ -114,9 +114,9 @@ This phase bridges ECS state and GPU execution.
 
 ## Graphics Submit And Present
 
-After preparation, the renderer declares one bounded `GpuTaskGraph` for setup, G-buffer/normalization, shadows, caustics, surfel GI, AVBOIT, deferred lighting, composite, presentation, and any required history/readback/recovery tails. The compiler derives resource hazards, physical queue assignment, packets, barriers, and timeline waits; native packet recording and submission then follow that compiled result.
+After preparation, the renderer declares one bounded `GpuTaskGraph` for setup, G-buffer/normalization, shadows, caustics, surfel GI, AVBOIT, deferred lighting, composite, presentation, and any required history/readback/recovery tails. The compiler reads one coherent declaration revision. The first packet recording claim freezes that declaration until every packet in the attempt is accepted or rejected. Native packet recording publishes an immutable command list only after close and resource retention, and submission consumes that exact publication.
 
-Queue choice is capability-based. A host without a dedicated Compute or Transfer queue can run compatible tasks on Graphics; a host with dedicated queues can overlap independent declared work while the graph preserves dependency and ownership rules. Accepted packet callbacks publish temporal and CPU-visible state, while rejected work is discarded rather than treated as a completed handoff. See [GPU Task Graph](GPU-Task-Graph) and [Renderer Frame Flow](Renderer-Frame-Flow) for the scheduling and recovery contract.
+Queue choice is capability-based. A host without a dedicated Compute or Transfer queue can run compatible tasks on Graphics; a host with dedicated queues can overlap independent declared work while the graph preserves dependency and ownership rules. Accepted packet callbacks publish temporal and CPU-visible state, while rejected work is discarded rather than treated as a completed handoff. If an observer throws after native acceptance, the transaction commits the accepted token before the exception continues and abandons the remaining attempt callback-free, preventing replay or ambiguous GPU state. See [GPU Task Graph](GPU-Task-Graph) and [Renderer Frame Flow](Renderer-Frame-Flow) for the scheduling and recovery contract.
 
 The graphics backend handles Vulkan objects such as command buffers, barriers, pipelines, buffers, textures, acceleration structures, shader tables, swapchain images, and GPU timing queries.
 
@@ -126,7 +126,9 @@ Presentation displays the final backbuffer image.
 
 Shutdown is ordered because systems reference each other.
 
-The project removes frame graph contributors and render passes, waits for graphics work, idles the device when needed, clears the ECS world, and releases project-owned state. Then loader-owned services leave scope.
+On a normal exit, the project removes frame graph contributors and render passes, waits for graphics work, idles the device when needed, clears the ECS world, runs its shutdown callback, and finishes project and graphics scheduler domains so asynchronous failures remain observable. Then loader-owned services leave scope.
+
+An unexpected exception follows a different terminal path. RAII guards skip new throwing callbacks, drain outstanding scheduler captures without rethrowing a second failure, perform callback-free platform cleanup, and let the original exception reach the common application-entry boundary. The runtime does not catch an unexpected exception in the middle, convert it to a normal frame failure, and continue.
 
 ## Where To Go Deeper
 

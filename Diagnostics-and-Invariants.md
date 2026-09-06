@@ -10,6 +10,14 @@ Tools and non-interactive executables should route output through logger APIs in
 
 Name-symbol decoding is a logger-server responsibility. Build-mode executables may write `.namesym` sidecars, and the server loads them to decode hash tokens in formatted log lines. The logger client must not depend on the `core/common/name_symbols.h` implementation or carry client-side name-symbol upload bookkeeping in normal operation.
 
+## Exception Boundaries
+
+The common application entry point owns the process-wide exception boundary. Expected runtime failures use return values or status objects. Unexpected exceptions unwind to that entry boundary; intermediate code must not catch, log or convert one into an ordinary failure and then continue execution.
+
+A narrower catch is valid only where the boundary is structurally required: transporting failure out of a worker thread or C ABI, restoring an invariant before immediate rethrow, or performing terminal shutdown. Cleanup should be RAII and failure-atomic. Irreversible publication must complete before a potentially throwing observer, and unwind cleanup must avoid callbacks that could replace the original exception.
+
+Scheduler owners call `finish()` during normal teardown so an asynchronous failure is observed and rethrown. They use callback-free `drain()` only while another exception is already unwinding. This keeps task captures alive until their executions finish without hiding or replacing the exception that is already headed for the application-entry boundary.
+
 ## Crash Capture
 
 The loader installs crash capture early, before CLI parsing or logging setup. Crash packages can include:

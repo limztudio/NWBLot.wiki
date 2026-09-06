@@ -53,13 +53,15 @@ Device-lost handling captures the crash before debug-trapping error logs.
 
 ## GPU Crash Markers
 
-The Vulkan backend has marker paths for:
+The Vulkan backend emits one authored nested marker path through:
 
 - NVIDIA diagnostic checkpoints
 - AMD buffer-marker breadcrumbs
 - internal marker tracking
 
-Crash reports bound marker and report data to fixed arenas so one deep or noisy marker sequence cannot exhaust diagnostic memory.
+Each `CommandList` owns only its active marker text and nesting offsets. The `Device` owns the marker dictionary for its complete lifetime. That concurrent dictionary is append-only: an exact repeated path reuses its id, a real hash collision probes to another nonzero id, and a published string never moves or disappears. Resolved string views therefore remain valid while other command lists insert markers and after the command list that authored a marker is destroyed. Resetting a command-list marker stack does not erase device history needed by in-flight crash reports.
+
+Every marker owner receives an exact token containing the command-list recording lease serial, native recording id, and marker serial. Ending or abandoning a stale or mismatched token cannot pop another owner's marker, including after command-list reuse. Command-list exception/destruction cleanup closes native labels where possible and clears active nesting without logging, allocation, callbacks, or GPU polling; the device history remains available to NVIDIA, AMD, and internal report resolution.
 
 ## Telemetry Capture
 
@@ -86,6 +88,14 @@ Perf capture can be enabled independently from telemetry upload. `ProjectRuntime
 Renderer command recording publishes per-pass GPU scopes such as shadow visibility, caustic photons, caustic resolve, surfel GI spawn/age-free/hash-build/trace/resolve/upsample, deferred lighting, material draws, CSG work, and AVBOIT passes. GPU timing is asynchronous: the visible timing window reflects previously collected query results rather than the work submitted later in the same project update.
 
 The compiled GPU task graph owns a timing ticket for every timed packet. Packet count and physical-queue placement are compiler results: compatible work may serialize on Graphics when no dedicated queue exists, while a dedicated topology can expose independent Graphics/Compute work and AVBOIT packet boundaries. The `render.frame` transaction begins with the graph's frame work and publishes only after the terminal presentation packet is accepted, so it measures a critical path rather than a sum of queue durations. The dedicated path also reports `render.async_prefix`, `render.async_shadow`, `render.async_effects`, and `render.async_final`; where timestamp domains support it, `render.async_shadow_effects_overlap` is a measured intersection rather than a schedule estimate.
+
+A timestamp-capable Transfer-only queue can record timestamp writes but cannot perform the engine's inline query reset. Available query pools are reset on a Graphics- or Compute-capable frame-preamble command list outside rendering. Its accepted physical-queue token becomes an exact prerequisite of the timing ticket, is merged with the packet's other waits, and is preserved when the timed packet records on Transfer or another physical queue. This keeps reset and timestamp writes ordered on the Vulkan device timeline without a host reset or an illegal transfer-queue reset command.
+
+`GpuTimingMeasure` owns both its query scope and the exact command-marker token that opened with it. Normal destruction closes the already reserved query claim without growing persistent storage. If recording fails or an exception is unwinding, it abandons the query and exact marker callback-free; it cannot close a foreign top marker or a marker from a reused recording. Submission-attempt unwind similarly abandons unresolved timing tickets without observers, while accepted tickets publish only against their exact accepted queue token.
+
+Submission validates both endpoints of every timing scope: the begin and end command lists must be present in order, must still own the captured recording-lease serials, and must still carry the exact Vulkan query incarnation and generation claimed during recording. A producer-only, reversed, stale, or replaced endpoint is rejected before native submission. Non-terminal ordering mistakes leave the ticket unchanged so the caller can submit the complete ordered batch; stale native ownership is discarded terminally rather than attributed to a different recording.
+
+If a begin endpoint is accepted but the matching end is later discarded, that exact native query is quarantined and can never become Available. The following frame excludes the quarantined slot and allocates or resets a replacement through the normal queue-valid preamble. This avoids publishing an incomplete duration or host-resetting a query that may still be referenced by accepted GPU work.
 
 If a later frame packet is rejected after a frame begin was accepted, a frame-recovery submission retires the begun timestamp without publishing a partial `render.frame` sample. If that recovery cannot be accepted, the renderer requests device recreation rather than reusing incomplete state. This makes timing match the accepted-submission boundary and prevents query leakage.
 

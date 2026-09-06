@@ -19,7 +19,13 @@ Typed imports retain the referenced engine objects through recording. Graph-owne
 
 Prepared draw and trace paths declare the exact bindless resource sets they may access. Graph construction fails when a prepared path cannot provide a complete declaration.
 
-Typed payload tasks use `TaskT::record(const Payload&, CommandList&, const GpuTaskRecordContext&) -> bool` and can optionally implement `accepted(Payload&, const QueueSubmissionToken&)` and `discarded(Payload&)`. One payload lifecycle belongs to one graph-owned recording attempt; a retry begins only after the prior unaccepted attempt has discarded. Callback exceptions are contained at the graph boundary: record/accept failures reject the lifecycle path, while discard failures are reported without allowing cleanup to escape the runtime.
+Typed payload tasks use the exact signature `TaskT::record(const Payload&, CommandList&, const GpuTaskRecordContext&) -> bool` and can optionally implement the exact signatures `accepted(Payload&, const QueueSubmissionToken&) -> void` and `discarded(Payload&) -> void`. Default arguments, implicitly convertible parameters, and differently qualified payloads do not satisfy those contracts. One payload lifecycle belongs to one graph-owned recording attempt; a retry begins only after the prior unaccepted attempt is terminal. An unexpected callback exception terminalizes the exact lifecycle state it reached and then continues toward the application-entry exception boundary.
+
+## Declaration Lifetime
+
+Graph declaration writers and compiler readers use one declaration-admission gate. A compiler entry observes a coherent declaration, while a writer is rejected during compile access, teardown, or an active recording plan. Every successful compile-relevant mutation advances `declarationRevision`, so a compiled graph is valid only for the exact graph generation and declaration revision it analyzed.
+
+The first native recording claim freezes the declaration for that compiled plan. Imports, tasks, built-in operations, uploads, resource sets, pipelines, and presentation endpoints cannot mutate while any packet in the attempt is recording, recorded, submitting, accepting, or awaiting terminal discard. `GpuTaskGraph::tryReset()` likewise refuses concurrent declaration/compile access, discard notification, an unresolved submission binding, or an in-flight packet. A retry or different compiled plan begins only after every task in the prior attempt reaches its required terminal state.
 
 ## Compile, Record, Submit
 
@@ -45,6 +51,18 @@ flowchart LR
 6. records the timeline dependencies required between physical queues
 
 Independent packets can record from a ready frontier on worker-affined command-buffer pools. Ready packet selection still follows the deterministic compiled plan, but ordinary packets for independent native queues may enter Vulkan submission concurrently. The graph serializes only the irreversible CPU publication tail—timing-ticket resolution, lifecycle callbacks, completion tokens, and accepted-frontier updates—so graph state remains coherent while native queue work overlaps. Packets with a pre-submit hook or an accepted-frontier join take an exclusive submission boundary. Only accepted submissions produce usable completion tokens and commit application-visible state.
+
+## Native Command-List Publication
+
+A graph recorder owns an exact `(CommandList*, recording lease serial)` capability on its thread-local capability stack. While that capability is active, ordinary public command-list mutation and foreign-thread inspection are denied. Successful recording closes the native command buffer, completes retained-resource publication, and only then changes the list from Recording to Recorded.
+
+A Recorded graph list is immutable. Diagnostic access takes a temporary exclusive Reading lease; submission and revocation wait for that read to finish. The exact graph submit path moves Recorded to Submitting. Native acceptance consumes that publication and returns the list to Unowned, while a rejected native attempt returns the same publication to Recorded so transaction policy can discard or retry it. Reset/rejection can revoke only the matching still-unsubmitted recording serial; a stale capability cannot revoke a reused command list or consume a later recording.
+
+Command-list destruction is non-throwing and callback-free. It aborts an unfinished native attempt, releases retained recording claims and unsubmitted upload chunks without polling, clears active marker nesting, and removes the exact publication. Device-owned crash-marker history is deliberately not erased.
+
+`GpuRecordedGraph` has a separate TLS-aware shared/exclusive operation gate around its packet storage, timing tickets, state seeds, and retained command lists. Recording and reset take exclusive ownership. Submission takes shared ownership, so independent packet submissions may overlap while reset cannot invalidate their borrowed artifact. Public record and submit operations use non-blocking admission: a conflicting reader or writer makes the operation fail instead of wait. Compatible same-artifact nesting reuses the active TLS lease. An unsafe shared-to-exclusive upgrade refuses, while cross-artifact or transaction reentry requests non-blocking exclusive admission and refuses on conflict. Submission always acquires the recorded-artifact gate before the transaction gate.
+
+`GpuRecordedGraph::tryReset()` is also non-blocking: it returns `false` without mutation when the current thread already borrows the artifact or another live recording/submission owns the gate. The assertion-style `reset()` is only for externally serialized callers. Destruction rejects same-thread destruction from an active artifact operation, then takes the sole blocking exclusive join before revoking retained publications. A successful reset prepares all replacement packet, timing, state-seed, and scratch storage before publication, then revokes only the exact old unsubmitted command-list serials and installs the replacement with non-throwing moves. Allocation failure therefore leaves the recorded artifact and its publications intact.
 
 ## Planning And Import Guarantees
 
@@ -99,7 +117,13 @@ Presentation contributors append final Graphics work before the terminal present
 
 ## Acceptance And Recovery
 
-A graph transaction tracks accepted packets. A pre-submit hook or lifecycle callback that fails cannot publish a token or CPU-visible state; exceptions are converted into the same transactional rejection path. If a later packet rejects after earlier work was accepted, graph-owned recovery restores resources and timestamp state needed for safe reuse. If required recovery cannot be accepted, rendering remains suspended until resource or device recreation.
+A graph transaction binds one exact graph generation, compiled plan, recording-attempt generation, and transaction reset generation. Every packet in that attempt must become terminal as Accepted or Rejected before the binding can resolve or the transaction can reset. Transaction reset builds replacement packet, accepted-frontier, and external-handoff storage off to the side, then publishes it through non-throwing moves and sets validity last; allocation failure therefore leaves the prior transaction intact.
+
+Pre-submit validation failures leave an unaccepted packet available for the caller's declared retry/discard policy. Once Vulkan accepts a packet, its completion token and native effects are irreversible. Typed accepted observers run before that acceptance becomes visible to the rest of the transaction; if an observer throws, the transaction commits the accepted token first and rethrows, so the observer is never replayed as though the packet had not submitted.
+
+Exception cleanup is failure-atomic. A submission-attempt scope promotes the transaction gate to exclusive ownership, abandons every unresolved timing ticket and unaccepted packet without invoking discard observers, resolves the complete binding, and lets the original exception continue to the application-entry boundary. If a discard observer itself throws, its exact packet/lease is consumed before rethrow and the remaining attempt is terminalized callback-free. Exceptions are not converted into ordinary `false` results so that execution can continue with ambiguous GPU state.
+
+If a later packet rejects after earlier work was accepted, graph-owned recovery waits on the latest accepted physical-queue frontiers and restores resources and timestamp state needed for safe reuse. If required recovery cannot be accepted, rendering remains suspended until resource or device recreation.
 
 Compiled and recorded graphs are device-generation-bound. Device recreation invalidates their command buffers, pipelines, state seeds, and completion tokens.
 
