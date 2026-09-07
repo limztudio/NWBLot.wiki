@@ -1,6 +1,6 @@
 # Runtime Boot
 
-The loader is the common runtime shell for NWBLot projects. It owns crash capture, logging, frame initialization, graphics/window setup, resource volume mounting, asset codec registration, shader archive lookup, project callback creation, frame-loop execution, and ordered shutdown.
+The loader is the common runtime shell for NWBLot projects. It owns crash capture, logging, frame initialization, graphics/window setup, project-selectable filesystem mounting, asset codec registration, shader archive lookup, project callback creation, frame-loop execution, and ordered shutdown.
 
 ## Startup Sequence
 
@@ -14,10 +14,10 @@ The runtime startup path is:
 6. Create `Core::Frame`.
 7. Attach telemetry upload callback when a logger client is available.
 8. Set the window title and pipeline cache directory.
-9. Call `ConfigureProjectGraphics`, then apply loader graphics options.
+9. Call `ConfigureProjectRuntime`, copy any project filesystem factory into graphics, then apply loader graphics options.
 10. Initialize frame, graphics, input, window, scheduling, telemetry, and platform state.
 11. Resolve the runtime resource mount directory.
-12. Mount the cooked `graphics` volume from `res`.
+12. Mount the cooked `graphics` volume from `res` through `CreateFilesystem`.
 13. Register auto-collected asset codecs.
 14. Create `AssetManager` over the mounted volume.
 15. Load shader archive records from the cooked shader archive index.
@@ -37,15 +37,16 @@ flowchart TD
     Options["Parse loader options"]
     Logging["Initialize logging"]
     Frame["Create Core::Frame"]
+    Configure["ConfigureProjectRuntime"]
     Services["Initialize frame, graphics, input, jobs, telemetry"]
-    Mount["Resolve resource directory<br/>mount graphics volume"]
+    Mount["Resolve resource directory<br/>mount graphics IFilesystem"]
     Assets["Register codecs<br/>create AssetManager"]
     Shaders["Load shader archive records"]
     Context["Build ProjectRuntimeContext"]
     Project["Create project callbacks<br/>call onStartup"]
     Loop["Show frame<br/>enter frame loop"]
 
-    Crash --> Options --> Logging --> Frame --> Services --> Mount --> Assets --> Shaders --> Context --> Project --> Loop
+    Crash --> Options --> Logging --> Frame --> Configure --> Services --> Mount --> Assets --> Shaders --> Context --> Project --> Loop
 ```
 
 ## Crash Capture Comes First
@@ -80,7 +81,7 @@ Project code does not run the platform loop directly. It supplies callbacks and 
 
 ## Presentation Override
 
-Projects can request HDR10 presentation in `ConfigureProjectGraphics` before the device is initialized. The loader-level `--sdr` flag overrides that request and forces the normal SDR path; for example, use `python launcher.py run testbed -- --sdr`.
+Projects can request HDR10 presentation in `ConfigureProjectRuntime` before the device is initialized. The loader-level `--sdr` flag overrides that request and forces the normal SDR path; for example, use `python launcher.py run testbed -- --sdr`.
 
 The final mode is negotiated against the active Vulkan surface; unsupported HDR10 surfaces fall back to SDR. See [HDR10 Presentation](HDR10-Presentation).
 
@@ -94,25 +95,30 @@ Runtime content is mounted from the `res` directory. The loader resolves the mou
 
 If none of them contains a `graphics` segment, it falls back to the literal `res`. This is why the runtime can find cooked data whether it is launched from the repository root or from the executable output directory.
 
-The loader then creates a `VolumeSession` and calls:
+The loader then mounts through `CreateFilesystem`:
 
 ```text
-graphicsVolume.load("graphics", resourceMountDirectory)
+VolumeMountDesc graphicsMount(frame.projectObjectArena());
+graphicsMount.volumeName = "graphics";
+graphicsMount.mountDirectory = resourceMountDirectory;
+UniquePtr<IFilesystem> graphicsFilesystem = CreateFilesystem(
+    frame.projectObjectArena(), graphicsMount, startupContext.filesystemFactory
+);
 ```
 
-The mounted volume becomes the runtime binary source. A loader-local `VolumeAssetBinarySource` implements `IAssetBinarySource` by forwarding virtual-path reads to `VolumeSession::loadData`.
+The mounted filesystem becomes the runtime binary source. A loader-local `FilesystemAssetBinarySource` implements `IAssetBinarySource` by forwarding virtual-path reads to `IFilesystem::readFile`. See [Filesystem](Filesystem).
 
 Runtime asset loading therefore looks like this:
 
 1. Project or engine system requests a typed asset by virtual path.
 2. `AssetManager` asks the binary source for bytes.
-3. `VolumeSession` reads those bytes from the mounted cooked volume.
+3. `IFilesystem` reads those bytes from the mounted cooked volume.
 4. `AssetRegistry` picks the codec for the requested asset type.
 5. The codec builds a typed asset object from binary payload data.
 
 ## Shader Archive Lookup
 
-Shader source is not compiled at runtime. The cooker writes compiled shader bytecode and a shader archive index. During startup the loader loads shader archive records into memory and installs a resolver callback in `ProjectRuntimeContext`.
+Shader source is not compiled at runtime. The asset pipeline writes compiled shader bytecode and a shader archive index. During startup the loader loads shader archive records into memory and installs a resolver callback in `ProjectRuntimeContext`.
 
 The resolver maps:
 
@@ -132,10 +138,13 @@ The loader builds `ProjectRuntimeContext` after assets and shader archive record
 - `Core::Alloc::ThreadPool& threadPool`
 - `Core::Alloc::JobSystem& jobSystem`
 - `Core::Assets::AssetManager& assetManager`
+- `Core::Filesystem::IFilesystem& filesystem`
 - `Core::Telemetry::FrameGraphRegistry& frameGraphRegistry`
+- `const Core::Perf::Session& perfSession`
 - shader path resolver callback
 - telemetry capture callback
 - telemetry upload flush callback
+- perf capture callback
 - request quit callback
 
 Project code should treat this context as the bridge into engine services. It should not construct its own graphics backend, asset manager, or frame loop.

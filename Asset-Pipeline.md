@@ -1,6 +1,6 @@
 # Asset Pipeline
 
-NWBLot separates authored source assets from runtime binary payloads. Authored files are parsed, validated, compiled, and packed by `nwb_resource_cooker`; runtime systems consume the cooked data through mounted volumes and typed asset codecs.
+NWBLot separates authored source assets from runtime binary payloads. Authored files are parsed, validated, compiled, and packed by the staged asset pipeline (`dependeny_computer`, `asset_builder`, `asset_gatherer`); runtime systems consume the cooked data through mounted volumes and typed asset codecs.
 
 This page is the overview. Detailed asset contracts are split across:
 
@@ -37,7 +37,7 @@ Runtime loading is typed:
 - asset types derive from `TypedAsset<T>`
 - asset codecs are registered by `AssetRegistry`
 - `AssetManager` loads assets from an `IAssetBinarySource`
-- the loader uses a mounted `VolumeSession` as its binary source
+- the loader uses a mounted `IFilesystem` as its binary source
 - cross-asset references use `AssetRef<T>`
 
 This means runtime systems normally ask for typed assets by virtual path and type, not by parsing source files directly.
@@ -45,29 +45,30 @@ This means runtime systems normally ask for typed assets by virtual path and typ
 The most important invariant is direction of dependency:
 
 ```text
-authored source -> cooker -> cooked volume -> typed runtime asset
+authored source -> pipeline -> cooked volume -> typed runtime asset
 ```
 
 Runtime systems should not compile shader source, parse material metadata, or inspect authored `.nwb` files directly.
 
-At system level, that invariant passes through discovery, per-type cookers, staged volume publication, and typed codec loading:
+At system level, that invariant passes through discovery, the three pipeline stages, staged volume publication, and typed codec loading:
 
 ```mermaid
 flowchart TD
     Roots["Asset roots<br/>impl/assets<br/>CoolStuff/Testbed/assets<br/>tests/smoke/assets"]
-    Discover["resource_cooker discovers assets"]
-    TypeCookers["Registered cookers<br/>shader, material, texture, mesh, skeleton, model, CSG, volume"]
+    Discover["pipeline/launch.py discovers .nwb files"]
+    Deps["dependeny_computer<br/>currently echoes inputs"]
+    Builder["asset_builder<br/>shader, material, texture, mesh, skeleton, model, CSG"]
     Validate["Parse and validate<br/>metadata, dependencies, interfaces"]
     CompilePack["Compile and pack<br/>SPIR-V, typed material bytes, meshlets, model data"]
-    Payloads["Per-type cooked payloads"]
-    GraphicsVolume["graphics volume<br/>staged publish"]
+    Artifacts["Standalone .nwba artifacts<br/>plus assets.list"]
+    Gather["asset_gatherer publishes<br/>graphics volume"]
     LoaderMount["loader mounts res/graphics"]
-    BinarySource["VolumeAssetBinarySource"]
+    BinarySource["FilesystemAssetBinarySource"]
     AssetManager["AssetManager + AssetRegistry"]
     TypedAsset["Typed runtime asset"]
 
-    Roots --> Discover --> TypeCookers --> Validate --> CompilePack --> Payloads --> GraphicsVolume
-    GraphicsVolume --> LoaderMount --> BinarySource --> AssetManager --> TypedAsset
+    Roots --> Discover --> Deps --> Builder --> Validate --> CompilePack --> Artifacts --> Gather
+    Gather --> LoaderMount --> BinarySource --> AssetManager --> TypedAsset
 ```
 
 ## Shader Assets
@@ -221,21 +222,27 @@ Built-in authored shape assets currently live under:
 
 CSG shape cooking can emit generated include files so renderer shaders can evaluate the same registered shape set consistently.
 
-## Asset Cook Registration
+## Asset Pipeline Stages
 
-The resource cooker builds an `AssetCookerRegistry` and registers auto-collected asset cookers. Cookers receive `AssetCookOptions`:
+The retired combined cooker executable is gone. Cooking is three independent tools plus `pipeline/launch.py`:
 
-- repository root
-- asset roots
-- output directory
-- cache directory
-- configuration
-- optional asset type filter
-- cook services, including worker thread pool
+1. `dependeny_computer` currently returns exactly its inputs, preserving order and duplicates. Root asset selection and dependency expansion are not implemented. Its `--output` is a UTF-8 file containing one input per line.
+2. `asset_builder` compiles selected `.nwb` assets into standalone `.nwba` artifacts and an `assets.list` manifest. It does not expand dependencies; related assets required by metadata validation must be included in the inputs. `--asset-root` values under `impl` use the `engine/` virtual namespace; other roots use `project/`. The only supported `--asset-type` is `graphics` (an empty type is accepted as graphics).
+3. `asset_gatherer` packages `.nwba` files into the existing `graphics` volume format through `IFilesystem`. Identical duplicate virtual identities and payloads merge. Graphics shader-archive index records can merge through `NWB::Impl::MergeGatheredGraphicsAsset`; other payload conflicts fail. Gathering performs no source parsing or compilation.
 
-Runtime uses a parallel registration concept for codecs: the loader builds an `AssetRegistry` and calls auto-collected codec registration before constructing the `AssetManager`.
+Each `.nwba` artifact has an 88-byte little-endian header (`0x4142574e` magic, version `1`, 64-byte virtual-path `NameHash`, payload size, FNV checksum) followed by the exact runtime codec payload. The gatherer validates that identity before packaging.
 
-Volume cooking also registers prepare steps. A prepare step can append a manifest-cooker callback after it has gathered metadata, generated shader/material/CSG entries, or otherwise prepared payloads. Registry object writing is bucket-parallel through the worker thread pool, then bucket manifests are merged while checking for duplicate virtual paths.
+The builder uses `CookEntryRegistry` / `CookEntryAutoRegistrar` for typed asset entries and `AssetVolumePrepareAutoRegistrar` for graphics/shader prepare steps. Runtime uses a parallel registration concept for codecs: the loader builds an `AssetRegistry` and calls auto-collected codec registration before constructing the `AssetManager`.
+
+`NWB::Pipeline::AssetBuilder::BuildAssets` is the C++ build entry point (`pipeline/asset_builder/build.h`). `NWB::Pipeline::AssetGatherer::GatherAssets` is the gather entry point (`pipeline/asset_gatherer/gather.h`). Shared artifact, cache, manifest, and volume-writing support remains in `core/assets/volume`.
+
+Run the complete pipeline through the repository launcher:
+
+```console
+python launcher.py pipeline --config dbg --asset-root impl/assets CoolStuff/Testbed/assets --output-directory runtime/res
+```
+
+See [Build and Verification](Build-and-Verification) for flags, skip-build tool directories, and Linux cook convergence.
 
 ## Cook-Side Modules
 
@@ -249,9 +256,10 @@ Several modules support asset cooking:
 - `impl/assets_csg` — cooks `csg_shape` metadata and generated shape includes.
 - `core/assets/bunch` — expands one authored `.nwb` bundle into several individual assets.
 - `impl/assets_graphics` — shared graphics cook logic that aggregates shader, material, and CSG entries into the graphics volume metadata. This is the cook-logic module and is distinct from `impl/assets/graphics`, which holds the shared CPU/GPU ABI headers.
-- `core/assets/volume` — shared cooker support for the final `graphics` volume. Registered prepare steps gather per-type payloads, while this module owns the pack manifest, content-addressed registry object cache, staged volume writer, and final publication.
+- `core/assets/volume` — shared cook support for standalone `.nwba` artifacts, the pack manifest, content-addressed object cache, staged volume writer, and final publication.
+- `pipeline/` — the three tool executables and `launch.py` orchestrator.
 
-The concrete `nwb_resource_cooker` command-line flags are listed in [Build and Verification](Build-and-Verification).
+The concrete pipeline flags are listed in [Build and Verification](Build-and-Verification).
 
 ## Determinism Expectations
 

@@ -4,11 +4,11 @@ NWBLot supports HDR10/PQ presentation as an opt-in project preference. It preser
 
 ## Project Opt-in
 
-Projects configure graphics before device creation through `ConfigureProjectGraphics(Core::Graphics&)`. Request HDR10 with:
+Projects configure graphics before device creation through `ConfigureProjectRuntime(ProjectStartupContext&)`. Request HDR10 with:
 
 ```cpp
-bool ConfigureProjectGraphics(Core::Graphics& graphics){
-    return graphics.setHDR10OutputEnabled(true);
+bool ConfigureProjectRuntime(ProjectStartupContext& context){
+    return context.graphics.setHDR10OutputEnabled(true);
 }
 ```
 

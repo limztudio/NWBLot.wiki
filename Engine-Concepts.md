@@ -17,17 +17,17 @@ The build-time workflow turns authored content into stable binary data. The runt
 The asset workflow starts from authored content:
 
 ```text
-.nwb / .slang / .slangi / .bind / .surface / .bxdf -> resource cooker -> cooked volume
+.nwb / .slang / .slangi / .bind / .surface / .bxdf -> asset pipeline -> cooked volume
 ```
 
-The cooker is responsible for validation. That includes asset metadata, shader compilation, material interface binding, typed material layout, material surface and BXDF source resolution, mesh payload packing, dependency tracking, and deterministic output.
+The pipeline is responsible for validation. That includes asset metadata, shader compilation, material interface binding, typed material layout, material surface and BXDF source resolution, mesh payload packing, dependency tracking, and deterministic output.
 
 The runtime benefits from that work because it can load known binary formats instead of re-validating every source format during startup.
 
 ```mermaid
 flowchart LR
     Authored["Authored files"]
-    Cooker["Cooker validation"]
+    Cooker["Pipeline validation"]
     Binary["Cooked binary records"]
     Runtime["Typed runtime loading"]
 
@@ -96,7 +96,7 @@ The source tree has a clear ownership structure:
 - `global` is the low-level utility layer.
 - `core` is reusable engine infrastructure.
 - `impl` is concrete engine content and rendering behavior.
-- `resource_cooker` is the cook executable.
+- `pipeline` is the cook workflow: `dependeny_computer`, `asset_builder`, and `asset_gatherer`.
 - `loader` is the runtime shell.
 - `Testbed` is the current project.
 - `tests` contains regression and smoke coverage.
@@ -104,7 +104,7 @@ The source tree has a clear ownership structure:
 
 The most important split is the core service layer versus `impl`.
 
-The core service layer should stay generic. It lives under `core` and owns asset management, ECS mechanics, graphics abstraction, frame/window control, filesystem volume support, crash handling, telemetry, and logging.
+The core service layer should stay generic. It lives under `core` and owns asset management, ECS mechanics, graphics abstraction, frame/window control, the `IFilesystem` volume interface, crash handling, telemetry, and logging.
 
 `impl` owns concrete engine behavior. It provides asset types, material/shader cooking, scene systems, renderer systems, model/skinning systems, CSG, and UI integration.
 

@@ -30,23 +30,23 @@ Common source asset forms include:
 - mesh/model/skin/skeleton source metadata
 - CSG shape metadata and evaluator shader includes
 
-## Step 2: Register Cookers
+## Step 2: Register Cook Entries
 
 Asset types provide cook logic through engine modules. Cook registration connects an authored asset type to code that knows how to parse, validate, compile, and serialize it.
 
-Concrete asset modules register codec or cooker factories through the core auto-registration helpers. The loader collects codec factories into its `AssetRegistry`; `nwb_resource_cooker` collects cooker factories into its `AssetCookerRegistry` before it processes a cook request. Factory collection is deduplicated, so a linked module contributes each factory once.
+Concrete asset modules register codec factories and cook-entry factories through the core auto-registration helpers. The loader collects codec factories into its `AssetRegistry`. `asset_builder` collects `CookEntryAutoRegistrar` entries into `CookEntryRegistry` and graphics prepare steps through `AssetVolumePrepareAutoRegistrar`. Factory collection is deduplicated, so a linked module contributes each factory once.
 
 Examples of concrete cook ownership:
 
-- `impl/assets_shader` cooks shader assets
+- `impl/assets_shader` cooks shader assets through the graphics volume-prepare path
 - `impl/assets_material` cooks material assets and material binding metadata
 - `impl/assets_texture` cooks typed UASTC texture assets
 - mesh, skeleton, model, and CSG implementation modules cook their own runtime payloads (the `skin` asset is cooked inside `impl/assets_mesh`, not a separate `assets_skin` module)
-- `resource_cooker` orchestrates discovery, dependency handling, and volume publishing
+- `pipeline/` orchestrates discovery, selected-input building, and volume publishing
 
-`core/assets` owns the generic cook plumbing: entry registration, asset-bunch expansion, and staged volume publication. Implementation modules retain each asset type's parsing, validation, compilation, and serialization rules.
+`core/assets` owns the generic cook plumbing: cook-entry registration, input lists, asset-bunch expansion, and staged volume publication. Implementation modules retain each asset type's parsing, validation, compilation, and serialization rules.
 
-The cooker is intentionally the place where expensive or fragile validation belongs.
+The pipeline is intentionally the place where expensive or fragile validation belongs.
 
 ## Step 3: Parse And Validate
 
@@ -96,26 +96,26 @@ Texture cooking validates the metadata/sidecar pair and packs the raw UASTC bloc
 
 ## Step 5: Publish Cooked Volumes
 
-The cooker writes output through the filesystem volume path. Publishing is staged so incomplete output is not promoted as a finished runtime volume. Shared volume writing, cook-cache, and pack-manifest support live in `core/assets/volume`; registered prepare steps gather the per-type payloads into the single mountable `graphics` volume.
+`asset_builder` writes standalone `.nwba` artifacts. `asset_gatherer` then writes the `graphics` volume through `IFilesystem`. Publishing is staged so incomplete output is not promoted as a finished runtime volume. Shared volume writing, cook-cache, `.nwba` artifacts, and pack-manifest support live in `core/assets/volume`; registered prepare steps gather the per-type payloads that the builder serializes.
 
-At runtime, the loader mounts the `graphics` volume from the `res` directory. The mounted volume becomes the binary source for asset loading.
+At runtime, the loader mounts the `graphics` volume from the `res` directory through `CreateFilesystem`. The mounted `IFilesystem` becomes the binary source for asset loading.
 
 The handoff from authored source to runtime asset loading looks like this:
 
 ```mermaid
 flowchart TD
     Authored["Authored asset roots<br/>impl/assets<br/>CoolStuff/Testbed/assets"]
-    Discover["resource_cooker discovers source assets"]
-    Cookers["Registered cookers validate by asset type"]
-    Payloads["Cooked binary payloads"]
-    Volume["Published graphics volume"]
+    Discover["pipeline/launch.py discovers source assets"]
+    Builder["asset_builder validates by asset type"]
+    Artifacts["Standalone .nwba artifacts"]
+    Volume["asset_gatherer publishes graphics volume"]
     Mount["Loader mounts res/graphics"]
-    Source["IAssetBinarySource reads volume bytes"]
+    Source["IAssetBinarySource reads IFilesystem bytes"]
     Registry["AssetRegistry selects codec"]
     Runtime["AssetManager returns typed asset"]
     Systems["ECS and renderer systems consume asset"]
 
-    Authored --> Discover --> Cookers --> Payloads --> Volume --> Mount --> Source --> Registry --> Runtime --> Systems
+    Authored --> Discover --> Builder --> Artifacts --> Volume --> Mount --> Source --> Registry --> Runtime --> Systems
 ```
 
 ## Step 6: Load Typed Assets

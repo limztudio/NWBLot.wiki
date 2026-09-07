@@ -20,7 +20,7 @@ Common tools:
 - LLVM/Clang, including `clang`, `clang++`, `llvm-ar`, and `llvm-ranlib`
 - `lld-link` for Windows
 - Python 3 for `launcher.py` and builds with `NWB_BUILD_TESTS=ON`
-- `slangc` when `NWB_BUILD_RESOURCE_COOKER=ON`, which is the default
+- `slangc` when `NWB_BUILD_PIPELINE=ON`, which is the default
 - A Vulkan loader and compatible Vulkan driver for runtime rendering
 
 Run `git lfs pull` after checkout so the LFS-managed third-party runtime files are present.
@@ -38,7 +38,7 @@ The launcher resolves CMake in this order:
 3. `__cmake/tool-venv/` when that local environment exists.
 4. `cmake` on `PATH`.
 
-The resource cooker resolves `slangc` through `NWB_SLANGC_EXECUTABLE`, `__cmake/slang`, `VULKAN_SDK`, or `PATH`.
+The asset pipeline resolves `slangc` through `NWB_SLANGC_EXECUTABLE`, `__cmake/slang`, `VULKAN_SDK`, or `PATH`. Missing `slangc` is fatal when `NWB_BUILD_PIPELINE=ON`.
 
 ### Windows
 
@@ -118,26 +118,27 @@ ctest --test-dir __cmake/build/linux-clang-x64 -C dbg --output-on-failure
 
 If CMake or CTest is not on `PATH`, use the matching binaries under `__cmake/tool-venv/bin/`. The command above is equivalent to the debug test preset but records the configured build tree and configuration explicitly.
 
-Cook convergence is a separate check. Run `__exec/linux/x64/full/<config>/resource_cooker` twice with independent output and cache roots, both asset roots, and an empty asset-type selector. For example, after a `dbg` full build:
+Cook convergence is a separate check. After a `dbg` full build, run the pipeline twice with independent output and cache roots over both asset roots. Prefer `--skip-build` with the already-built tool directory so the comparison does not start a nested CMake build:
 
 ```bash
-__exec/linux/x64/full/dbg/resource_cooker \
-  --repo-root "$PWD" \
+python pipeline/launch.py --skip-build \
+  --tool-directory __exec/linux/x64/full/dbg \
   --asset-root impl/assets \
   --asset-root CoolStuff/Testbed/assets \
   --output-directory /tmp/nwblot-cook-a/out \
   --cache-directory /tmp/nwblot-cook-a/cache \
-  --configuration dbg \
-  --asset-type ""
+  --configuration dbg
 ```
 
-Repeat the command with independent `nwblot-cook-b` output and cache roots, then compare the two published output directories. Record the result in two stages: each cooker invocation must first succeed; only then is a byte-level difference (for example, from `diff -qr`) a determinism failure. A failed cook and two successful but byte-different cooks are distinct outcomes.
+Repeat the command with independent `nwblot-cook-b` output and cache roots, then compare the two published output directories. Record the result in two stages: each pipeline invocation must first succeed; only then is a byte-level difference (for example, from `diff -qr`) a determinism failure. A failed cook and two successful but byte-different cooks are distinct outcomes.
+
+The pipeline's `--asset-type` defaults to `graphics`. Empty `--asset-type` is accepted as graphics; other values are rejected. The old `resource_cooker` `--asset-type ""` "cook everything" selector is gone.
 
 Build a focused target by appending `--target`:
 
 ```powershell
 cmake --build --preset windows-clang-arm64-dbg --target testbed
-cmake --build --preset windows-clang-engine-arm64-dbg --target nwb_resource_cooker
+cmake --build --preset windows-clang-engine-arm64-dbg --target nwb_pipeline
 ```
 
 ## Build configurations
@@ -152,7 +153,7 @@ cmake --build --preset windows-clang-engine-arm64-dbg --target nwb_resource_cook
 
 The main options default to:
 
-- `NWB_BUILD_RESOURCE_COOKER=ON`
+- `NWB_BUILD_PIPELINE=ON`
 - `NWB_BUILD_UTILITIES=ON`
 - `NWB_BUILD_LOGSERVER=ON` on Windows and Linux
 - `NWB_BUILD_LOADER=ON` on Windows and Linux
@@ -182,11 +183,14 @@ Internal asset caches use `__build_obj/c/<platform>/<arch>/<domain>/`. Test runt
 ```powershell
 python launcher.py testbed --config dbg
 python launcher.py run testbed --config opt
-python launcher.py run nwb_resource_cooker -- --help
+python launcher.py pipeline --help
+python launcher.py pipeline --config dbg --asset-root impl/assets CoolStuff/Testbed/assets --output-directory runtime/res
 python launcher.py smoke --profiles
 python launcher.py smoke gi-test --backend native
 python launcher.py profiles
 ```
+
+The root launcher discovers `pipeline/launch.py` as a normal runnable directory. Build and asset options share one argument list. The pipeline launcher configures when needed with `NWB_BUILD_PIPELINE=ON`, builds `nwb_pipeline`, and runs `dependeny_computer`, `asset_builder`, then `asset_gatherer`. Use `--skip-build` with `--tool-directory` to reuse already-built tools; `--dry-run` prints planned commands without writing artifacts. The three C++ binaries are `dependeny_computer`, `asset_builder`, and `asset_gatherer`.
 
 Use `--with-profile` to build and start `nwb_logserver` with the application. Use `--run-seconds <N>` for a bounded capture. `python launcher.py profiles` is the authoritative list of interactive and A/B workflows; hardware-specific A/B commands keep their reports under `.cozter/out/ab-results/`.
 
@@ -202,9 +206,11 @@ ctest --preset windows-clang-arm64-dbg -R "^nwb_global_tests$"
 The test tree is organized as:
 
 - `tests/unit/`: deterministic subsystem and policy tests.
-- `tests/integration/`: cross-module, asset, process, and tool tests.
+- `tests/integration/`: cross-module, asset, pipeline CLI, process, and tool tests.
 - `tests/smoke/`: Vulkan, runtime, capture, and hardware validation.
 - `tests/ab/`: manually launched performance and behavior comparisons.
+
+Keep test sources focused on one domain within their suite. Oversized mixed suites are split into named sources such as `tests/unit/graphics/task_graph_*.cpp` and `tests/unit/ecs_graphics/task_graph_*_contract_tests.cpp`; CTest executable and case names stay stable.
 
 Window-capture and hardware-dependent tests need a usable display and compatible Vulkan device. Tests that cannot exercise their required environment return the configured skip code instead of reporting hardware coverage. Capture files are written below `__cmake/build/<configure-preset>/Testing/smoke/<config>/`.
 
@@ -212,7 +218,7 @@ The renderer requires `VK_EXT_descriptor_buffer`. Vulkan smoke coverage may skip
 
 ## Testbed assets
 
-Building `testbed` automatically builds the resource cooker and cooks assets from:
+Building `testbed` automatically builds `nwb_pipeline` and cooks assets from:
 
 - `impl/assets`
 - `CoolStuff/Testbed/assets`
@@ -227,7 +233,7 @@ The optional `nwb_namesym` target creates readable sidecars for optimized and fi
 cmake --build --preset windows-clang-arm64-opt --target nwb_namesym
 ```
 
-Use the matching x64 or Linux full build preset on those platforms. Python 3 is required. GUI capture workloads may skip without a display, while the headless resource-cooker capture remains available.
+Use the matching x64 or Linux full build preset on those platforms. Python 3 is required. GUI capture workloads may skip without a display, while the headless pipeline cook capture remains available. Expected sidecars include `dependeny_computer.namesym`, `asset_builder.namesym`, `asset_gatherer.namesym`, and `testbed.namesym`.
 
 ## Adding source files
 

@@ -8,7 +8,7 @@ The project-facing API consists of:
 
 - `QueryProjectFrameClientSize`
 - `QueryProjectWindowTitle`
-- `ConfigureProjectGraphics`
+- `ConfigureProjectRuntime`
 - `CreateProjectEntryCallbacks`
 - `CreateInitialProjectWorld`
 - `DestroyInitialProjectWorld`
@@ -17,7 +17,7 @@ The project-facing API consists of:
 
 `QueryProjectWindowTitle` returns the platform window title. Testbed returns `NWB Testbed`.
 
-`ConfigureProjectGraphics(Core::Graphics&)` runs after the loader creates its `Core::Frame` but before graphics/device initialization. Use it for pre-device policies such as the required bindless heap ABI or an HDR10 request; return false to stop startup. Testbed requests HDR10 through this callback. See [HDR10 Presentation](HDR10-Presentation).
+`ConfigureProjectRuntime(ProjectStartupContext&)` runs after the loader creates its `Core::Frame` but before graphics/device initialization. The context provides `graphics`, the project object arena, and `filesystemFactory`. Use it for pre-device policies such as the required bindless heap ABI, an HDR10 request, or a project-owned `IFilesystem` factory; return false to stop startup. Testbed sets the bindless heap ABI and requests HDR10 through this callback, and leaves `filesystemFactory` empty so every mount uses `VolumeFileSystem`. See [HDR10 Presentation](HDR10-Presentation) and [Filesystem](Filesystem).
 
 `CreateProjectEntryCallbacks` returns an `IProjectEntryCallbacks` implementation. Testbed returns `ProjectTestbed`.
 
@@ -51,16 +51,21 @@ Testbed creates the initial world in the `ProjectTestbed` constructor, verifies 
 - thread pool
 - job system
 - typed asset manager
+- mounted `IFilesystem`
 - frame graph registry
+- read-only perf session
 - shader path resolver
 - telemetry capture setter
 - telemetry upload flush callback
+- perf capture setter
 - request quit callback
 
 Convenience methods:
 
 - `setTelemetryCapture(options)`
 - `flushTelemetryUpload(clearAfterUpload)`
+- `setPerfCapture(options)`
+- `gpuTimingView()`
 
 The context is assembled by the loader after graphics initialization, cooked volume mounting, asset codec registration, asset manager creation, and shader archive loading. Project code can therefore assume those services exist when callbacks are created.
 

@@ -21,16 +21,17 @@ The startup path is:
 3. initialize logging
 4. ask project code for window title and frame size
 5. create `Core::Frame`
-6. initialize frame, window, graphics, input, jobs, and telemetry
-7. resolve the runtime resource directory
-8. mount the cooked `graphics` volume
-9. register asset codecs
-10. load shader archive records
-11. build `ProjectRuntimeContext`
-12. create project callbacks
-13. call project startup
-14. show the frame
-15. enter the frame loop
+6. call `ConfigureProjectRuntime`, then apply loader graphics options
+7. initialize frame, window, graphics, input, jobs, and telemetry
+8. resolve the runtime resource directory
+9. mount the cooked `graphics` volume through `IFilesystem`
+10. register asset codecs
+11. load shader archive records
+12. build `ProjectRuntimeContext`
+13. create project callbacks
+14. call project startup
+15. show the frame
+16. enter the frame loop
 
 Crash capture is installed early so failures during startup can still produce a useful report.
 

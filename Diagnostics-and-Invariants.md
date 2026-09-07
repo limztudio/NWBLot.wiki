@@ -12,11 +12,11 @@ Name-symbol decoding is a logger-server responsibility. Build-mode executables m
 
 ## Exception Boundaries
 
-The common application entry point owns the process-wide exception boundary. Expected runtime failures use return values or status objects. Unexpected exceptions unwind to that entry boundary; intermediate code must not catch, log or convert one into an ordinary failure and then continue execution.
+The common application entry point owns the process-wide exception boundary. Production tools use `InvokeTerminalEntry` from `core/common/terminal_entry.h` so CLI parse errors and unexpected exceptions stay at that boundary. Expected runtime failures use return values or status objects. Unexpected exceptions unwind to that entry boundary; intermediate code must not catch, log or convert one into an ordinary failure and then continue execution. Native worker exceptions terminate at their thread boundary; the helper never transports them.
 
-A narrower catch is valid only where the boundary is structurally required: transporting failure out of a worker thread or C ABI, restoring an invariant before immediate rethrow, or performing terminal shutdown. Cleanup should be RAII and failure-atomic. Irreversible publication must complete before a potentially throwing observer, and unwind cleanup must avoid callbacks that could replace the original exception.
+First-party production C++ `catch` clauses belong only in `core/common/terminal_entry.h`. A source policy rejects local recovery, logging-and-continue, rollback-before-rethrow, and deferred worker-exception delivery. Cleanup should be RAII and failure-atomic. Irreversible publication must complete before a potentially throwing observer, and unwind cleanup must avoid callbacks that could replace the original exception.
 
-Scheduler owners call `finish()` during normal teardown so an asynchronous failure is observed and rethrown. They use callback-free `drain()` only while another exception is already unwinding. This keeps task captures alive until their executions finish without hiding or replacing the exception that is already headed for the application-entry boundary.
+Scheduler owners call `finish()` during normal teardown to quiesce outstanding work. They use callback-free `drain()` while another exception is already unwinding. Native worker exceptions terminate at their thread; they are not stored for later observation at `finish()`.
 
 ## Crash Capture
 
@@ -47,7 +47,8 @@ Telemetry and frame graph capture belong to the frame/runtime layer, while rende
 Several current engine rules matter when changing code:
 
 - Runtime graphics consumes cooked shader bytecode; shader source compilation belongs only to cook targets.
-- Shader-language compilation stays in cook targets, including `impl/assets_shader` and `NWB_COOK`.
+- Shader-language compilation stays in cook targets, including `impl/assets_shader`, `NWB_COOK`, and the `NWB_BUILD_PIPELINE` tools.
+- Runtime asset bytes go through `IFilesystem`. Do not restore `VolumeSession` or mount cooked volumes by scanning source directories.
 - Shared CPU/GPU shader ABI constants live under `impl/assets/graphics` in macro-only headers usable by C++ and Slang.
 - Material parameters are schema-driven by `.bind` files and typed generated accessors.
 - Material and shader parameter binding is typed-only at binding `6`.
@@ -77,9 +78,9 @@ First-party code uses project wrappers from `global/` for standard-library facil
 
 ## Scheduler Failure Ownership
 
-`Alloc::ThreadPool` and `Alloc::JobSystem` are failure domains. The owning boundary must call `finish()` outside of a task running on that same domain so a worker failure is observed and rethrown there. `wait`, `waitAll`, and new work admission also surface a recorded domain failure; they are not paths for silently continuing after one.
+`Alloc::ThreadPool` and `Alloc::JobSystem` no longer capture, store, or defer worker exceptions. Unexpected native-worker failures terminate at the native thread. Inline or caller-thread failures unwind to the application-entry boundary. The owning boundary still calls `finish()` outside of a task running on that same domain so outstanding work quiesces there.
 
-`drain()` is teardown-only: it waits for outstanding work without replacing `finish()` as the owner’s failure-observation point. Destruction rejects an unobserved task failure, and a pool or job system must not wait for, finish, or destroy itself from one of its own executions. The first failure cancels unresolved local work, preserving one explicit owner for the resulting exception.
+`drain()` is `noexcept` teardown: it waits for outstanding work without observers. A pool or job system must not wait for, finish, drain, or destroy itself from one of its own executions; those self-waits throw or terminate. A failed running job publishes cancellation before its capture is destroyed.
 
 ## Material Invariants
 
@@ -137,7 +138,7 @@ CSG shape type ids are a canonical name-derived cooked/runtime ABI. Do not resto
 
 Cook success and byte-level determinism should be tracked separately.
 
-The graphics volume cook uses a pack manifest. Registry-backed typed assets are serialized into content-addressed `.nwbobj` files under the cook cache, and each manifest entry carries the payload size, payload hash, and cook-key hash that the volume writer verifies before staging the bytes. Runtime loading must continue to consume the published volume, not the cook cache.
+The graphics volume cook uses a pack manifest. Registry-backed typed assets are serialized into content-addressed `.nwbobj` files under the cook cache, and each manifest entry carries the payload size, payload hash, and cook-key hash that the volume writer verifies before staging the bytes. `asset_builder` publishes standalone `.nwba` artifacts plus `assets.list`; `asset_gatherer` packages those artifacts through `IFilesystem` and staged volume promotion. Runtime loading must continue to consume the published volume, not the cook cache or `.nwba` directory.
 
 ## Testing Invariants
 

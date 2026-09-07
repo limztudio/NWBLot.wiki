@@ -66,7 +66,7 @@ Shared CPU/GPU ABI and SPIR-V protocol constants are centralized in macro-only h
 
 ## Shader Archive
 
-The cooker emits a shader archive index. At runtime, the loader reads archive records and installs a shader path resolver callback in `ProjectRuntimeContext`.
+The pipeline emits a shader archive index. At runtime, the loader reads archive records and installs a shader path resolver callback in `ProjectRuntimeContext`.
 
 Renderer systems resolve shader assets by:
 

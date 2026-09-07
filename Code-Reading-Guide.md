@@ -9,11 +9,13 @@ Read:
 - `loader/main.cpp`
 - `loader/project_entry.h`
 - `loader/project_entry.cpp`
+- `core/common/terminal_entry.h`
+- `core/common/application_entry.h`
 - `CoolStuff/Testbed/entry.cpp`
 - `CoolStuff/Testbed/project.h`
 - `CoolStuff/Testbed/runtime.cpp`
 
-These files show crash/log setup, graphics initialization, cooked-volume mounting, asset registration, `ProjectRuntimeContext`, project callbacks, world creation, `onUpdate`, and shutdown.
+These files show crash/log setup, `ConfigureProjectRuntime`, graphics initialization, cooked-volume mounting through `IFilesystem`, asset registration, `ProjectRuntimeContext`, project callbacks, world creation, `onUpdate`, and shutdown.
 
 ## 2. Frame Ownership
 
@@ -34,14 +36,18 @@ Read runtime loading first:
 - `core/assets/registry.*`
 - `core/assets/ref.h`
 - `core/assets/auto_registration.*`
-- `core/filesystem/volume_session.h`
+- `core/filesystem/filesystem.h`
+- `core/filesystem/factory.h`
 - `core/filesystem/volume_file_system.h`
 
 Then read cook and publication:
 
-- `resource_cooker/main.cpp`
-- `resource_cooker/module.*`
-- `resource_cooker/command_line.*`
+- `pipeline/readme.md`
+- `pipeline/launch.py`
+- `pipeline/command_line.*`
+- `pipeline/asset_builder/build.cpp`
+- `pipeline/asset_gatherer/gather.cpp`
+- `core/assets/cook_entry_registry.*`
 - `core/assets/volume/`
 - `core/filesystem/volume_build.cpp`
 - `core/filesystem/volume_staging.cpp`
@@ -96,6 +102,8 @@ Read:
 - `core/graphics/task_graph/packet_runtime.h`
 - `core/graphics/task_graph/packet_runtime_internal.h`
 - `core/graphics/task_graph/persistent_state.h`
+- `core/graphics/task_graph/timing_feedback.h`
+- `core/graphics/rhi/resource_state_selection.h`
 - `core/graphics/gpu_timing.h`
 
 Then follow the focused compiler and packet-runtime translation units for queue assignment, resource versions, packetization, recording frontiers, concurrent submission, and rejection. `task_contract.h` defines the typed payload `record`/`accepted`/`discarded` shape. The GPU timing implementation is split among `gpu_timing_accumulator.cpp`, `gpu_timing_listener.cpp`, and `gpu_timing_submission.cpp`.
@@ -123,6 +131,7 @@ Then enter:
 - `core/graphics/vulkan/swapchain_presentation.h`
 - `core/graphics/vulkan/gpu_descriptor_heap*.cpp`
 - `core/graphics/vulkan/resource_bindings*.cpp`
+- `core/graphics/vulkan/command_buffer_resource_references.h`
 
 Use [Platform and GPU Support](Platform-and-GPU-Support) while reading adapter admission and [Bindless Descriptor Heap](Bindless-Descriptor-Heap) while reading binding code. Follow the focused backend context, queue, submission, and command-buffer files before treating `device.cpp` as the only Vulkan lifetime owner.
 
@@ -148,7 +157,9 @@ Project material interfaces, surfaces, and BXDFs are under project asset roots s
 Useful entry points:
 
 - `tests/unit/graphics/`: task graph, resource versions, and presentation policy
-- `tests/unit/ecs_graphics/`: renderer/task-graph ownership
+- `tests/unit/ecs_graphics/task_graph_*_contract_tests.cpp`: renderer/task-graph ownership by domain
+- `tests/unit/filesystem/`: `IFilesystem` and factory mounts
+- `tests/integration/pipeline_cli_tests.py`: pipeline launcher and tool CLI
 - `tests/integration/assets_graphics/`: material, texture, shader, model, and cook contracts
 - `tests/smoke/descriptor_buffer/`: real Vulkan descriptor-buffer behavior
 - `tests/smoke/`: windowed renderer and capture paths
@@ -160,7 +171,7 @@ Useful entry points:
 2. `CoolStuff/Testbed/runtime.cpp`
 3. `core/frame/module.cpp`
 4. `core/assets/manager.cpp`
-5. `resource_cooker/module.cpp`
+5. `pipeline/asset_builder/build.cpp`
 6. `core/ecs/world.cpp`
 7. `impl/ecs_render/module.h`
 8. `impl/ecs_render/renderer_frame_pipeline.cpp`

@@ -28,6 +28,7 @@
 - [FBX to NWB Conversion](FBX-to-NWB-Conversion)
 - [Asset Types](Asset-Types)
 - [Cooked Volumes](Cooked-Volumes)
+- [Filesystem](Filesystem)
 - [Shader and Material System](Shader-and-Material-System)
 - [Mesh Model and Skinning](Mesh-Model-and-Skinning)
 

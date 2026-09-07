@@ -20,7 +20,7 @@ Examples:
 - `CoolStuff/Testbed/assets/shaders/lambert.bxdf`
 - shared engine shader files under `impl/assets/graphics`
 
-Authored assets are inputs to the cooker.
+Authored assets are inputs to the asset pipeline.
 
 ## Cooked Asset
 
@@ -28,11 +28,16 @@ A cooked asset is the runtime version of an asset. It is already parsed, validat
 
 Runtime code should load cooked assets from mounted volumes instead of parsing authored source files.
 
-## Resource Cooker
+## Asset Pipeline
 
-The resource cooker is the tool that converts authored assets into cooked assets. In this repository, that role is handled by `nwb_resource_cooker`.
+The asset pipeline converts authored assets into cooked assets. In this repository that role is three executables plus a Python orchestrator:
 
-It validates metadata, compiles shader language, records dependencies, packs binary payloads, and writes cooked volume data.
+- `dependeny_computer` currently echoes selected inputs
+- `asset_builder` compiles selected `.nwb` files into standalone `.nwba` artifacts
+- `asset_gatherer` packages those artifacts into the published `graphics` volume
+- `pipeline/launch.py`, discovered as the `pipeline` launcher command, runs the three stages in order
+
+The pipeline validates metadata, compiles shader language, packs binary payloads, and writes cooked volume data. The retired `nwb_resource_cooker` executable is gone.
 
 ## Volume
 
@@ -62,7 +67,7 @@ The asset manager is the runtime service that loads assets for project and engin
 
 ## Loader
 
-The loader is the common runtime executable shell. It starts crash capture, logging, frame/window state, graphics, input, telemetry, cooked volume mounting, asset registration, shader archive lookup, project callbacks, and the frame loop.
+The loader is the common runtime executable shell. It starts crash capture, logging, frame/window state, graphics, input, telemetry, cooked volume mounting through `IFilesystem`, asset registration, shader archive lookup, project callbacks, and the frame loop.
 
 ## Project
 
@@ -72,15 +77,15 @@ Project code supplies callbacks, creates an ECS world, registers systems, and de
 
 ## Project Runtime Context
 
-`ProjectRuntimeContext` is the bridge from project code to engine services. It gives project code access to graphics, input, asset loading, worker systems, telemetry hooks, shader path resolution, and quit requests.
+`ProjectRuntimeContext` is the bridge from project code to engine services. It gives project code access to graphics, input, asset loading, the mounted asset filesystem, worker systems, telemetry and perf hooks, shader path resolution, and quit requests.
 
 ## ThreadPool
 
-`ThreadPool` runs ordinary queued tasks and caller-participating `parallelFor` ranges. Its queued-task domain retains the exact first exception, cancels work that has not started, and rethrows at `wait()` or `finish()` after active workers quiesce. Same-domain waits are rejected. Callback-free `drain()` is reserved for cleanup during an already active terminal unwind.
+`ThreadPool` runs ordinary queued tasks and caller-participating `parallelFor` ranges. Unexpected native-worker exceptions terminate at the native thread; the pool does not retain them for later `wait()` or `finish()`. Same-domain waits are rejected. Callback-free `drain()` is `noexcept` teardown and terminates if invoked from an execution on the same domain.
 
 ## JobSystem
 
-`JobSystem` schedules dependency-linked jobs on an owned or borrowed `ThreadPool`. Handles include the exact system domain and node generation. The first job failure cancels pending dependents and remains observable through job waits or `finish()`; it is distinct from unrelated work in a shared backing pool. See [Runtime and ECS](Runtime-and-ECS#scheduler-domains).
+`JobSystem` schedules dependency-linked jobs on an owned or borrowed `ThreadPool`. Handles include the exact system domain and node generation. Native worker failures terminate at the thread boundary; a failed running job publishes cancellation before its capture is destroyed. See [Runtime and ECS](Runtime-and-ECS#scheduler-domains).
 
 ## ECS
 

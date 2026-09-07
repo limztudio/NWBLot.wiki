@@ -17,7 +17,7 @@ Each task declares:
 
 Typed imports retain the referenced engine objects through recording. Graph-owned uploads retain immutable CPU data, so asynchronous recording never depends on caller-owned temporary memory.
 
-Prepared draw and trace paths declare the exact bindless resource sets they may access. Graph construction fails when a prepared path cannot provide a complete declaration.
+Prepared draw and trace paths declare the exact bindless resource sets they may access. Graph construction fails when a prepared path cannot provide a complete declaration. Resource-set membership is validated with reusable owned scratch rather than repeated renderer-side scans; imported resources are indexed by the graph so feature paths resolve the same identity without duplicating lookup tables.
 
 Typed payload tasks use the exact signature `TaskT::record(const Payload&, CommandList&, const GpuTaskRecordContext&) -> bool` and can optionally implement the exact signatures `accepted(Payload&, const QueueSubmissionToken&) -> void` and `discarded(Payload&) -> void`. Default arguments, implicitly convertible parameters, and differently qualified payloads do not satisfy those contracts. One payload lifecycle belongs to one graph-owned recording attempt; a retry begins only after the prior unaccepted attempt is terminal. An unexpected callback exception terminalizes the exact lifecycle state it reached and then continues toward the application-entry exception boundary.
 
@@ -74,6 +74,8 @@ Packetization preserves an explicitly requested merge when it is legal. The opti
 
 Imported exclusive-owner state is validated twice. Compilation verifies that each declared external completion token names the exact source physical queue and reaches the required timeline value. Recording then requires an immutable handoff snapshot that covers the exact texture range, or the full buffer/acceleration-structure backing allocation, with the expected source owner and release destination. A stale, partial, or mismatched handoff fails before native commands are recorded; the graph never guesses an import state from resource creation defaults.
 
+Command-list resource-state selection (`CommandListResourceSelection`) is operation-owned membership for whole-resource filtering. Finish adding identities before any other scratch allocations, and destroy the selection before reusing that scratch for another operation such as state fan-in. Vulkan command buffers retain GPU-visible resources through `CommandBufferResourceReferences`, which indexes membership instead of scanning retained lists on every retain.
+
 Recording telemetry distinguishes the sum of packet recording spans from ready-frontier wall time. It also records observed packet overlap and worker utilization, so parallel-recording reports are not mistaken for operating-system CPU time.
 
 ## Physical Queues And Ownership
@@ -113,7 +115,7 @@ A completion binding may describe sources from only one physical producer queue;
 
 Packet count and queue placement are compiler results. A dedicated topology can overlap independent work, while a single compatible queue executes the same graph serially.
 
-Presentation contributors append final Graphics work before the terminal presentation task. Timing is packet-owned, so telemetry follows the compiled packet identity and actual queue route.
+Presentation contributors append final Graphics work before the terminal presentation task. Timing is packet-owned, so telemetry follows the compiled packet identity and actual queue route. Queue-assignment scoring terms stay independently visible in `timing_feedback.h` so they can be inspected without becoming part of graph correctness. Duration histories remain route-specific, while a Graphics-to-Compute-to-Graphics sequence updates one shared switch timeline.
 
 ## Acceptance And Recovery
 
@@ -142,10 +144,13 @@ Combined depth/stencil uploads select exactly one `Depth` or `Stencil` aspect an
 - `core/graphics/task_graph/compiled_graph.h`: immutable compile result
 - `core/graphics/task_graph/packet_runtime*.cpp` and `packet_runtime_internal.h`: preflight, recording, concurrent submission, transactions, and rejection
 - `core/graphics/task_graph/persistent_state.*`: graph state carried across frames
+- `core/graphics/task_graph/timing_feedback.h`: queue-assignment scores and route-specific timing history
+- `core/graphics/rhi/resource_state_selection.h`: operation-owned resource membership
+- `core/graphics/vulkan/command_buffer_resource_references.h`: retained command-buffer resource indexes
 - `core/graphics/vulkan/backend_context_device.cpp`, `device.cpp`, and `device_queue.cpp`: native and physical queue registration
 - `impl/ecs_render/renderer_frame_pipeline_graph*.cpp`: renderer graph construction
 - `impl/ecs_render/**/task_graph_*.cpp`: subsystem tasks
 - `tests/unit/graphics/task_graph_*.cpp`: graph unit coverage
-- `tests/unit/ecs_graphics/task_graph_contract_tests.cpp`: renderer ownership contracts
+- `tests/unit/ecs_graphics/task_graph_*_contract_tests.cpp`: renderer ownership contracts split by domain
 
 See [Renderer Frame Flow](Renderer-Frame-Flow) for the frame sequence and [Diagnostics and Telemetry](Diagnostics-and-Telemetry) for timing and failure reporting.

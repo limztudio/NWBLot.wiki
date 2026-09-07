@@ -34,7 +34,8 @@ On Windows ARM64, the renderer selects compute-emulated mesh processing by defau
 ## Assets
 
 - [Asset Flow](Asset-Flow): end-to-end authored-to-runtime data flow.
-- [Asset Pipeline](Asset-Pipeline): cooker registration, payload construction, and runtime loading.
+- [Asset Pipeline](Asset-Pipeline): staged pipeline tools, payload construction, and runtime loading.
+- [Filesystem](Filesystem): project-selectable `IFilesystem` mounts and the default volume backend.
 - [Asset Types](Asset-Types): shader, material, texture, sampler, mesh, skin, skeleton, model, and CSG contracts.
 - [Cooked Volumes](Cooked-Volumes): staged publication, mounting, caches, and virtual paths.
 - [Texture Conversion](Texture-Conversion): UASTC authoring and capability-driven ASTC/BC/uncompressed upload.

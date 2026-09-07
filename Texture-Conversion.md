@@ -1,6 +1,6 @@
 # Texture Conversion
 
-`tex_conv` is the offline authoring utility for NWBLot's typed `Texture` assets. It converts LDR and HDR images into a source `.nwb` metadata file plus a raw `.tex` UASTC sidecar; `nwb_resource_cooker` then validates that pair and publishes a cooked texture payload in the graphics volume.
+`tex_conv` is the offline authoring utility for NWBLot's typed `Texture` assets. It converts LDR and HDR images into a source `.nwb` metadata file plus a raw `.tex` UASTC sidecar; `asset_builder` then validates that pair and `asset_gatherer` publishes a cooked texture payload in the graphics volume.
 
 ## Commands
 
@@ -51,7 +51,7 @@ For example, a 7x5 LDR 2D source has 7x5, 3x2, and 1x1 mip records. Its payload 
 
 ## Cook And Runtime
 
-Place the generated pair below an asset root. The resource cooker derives the virtual path from the metadata file, loads the same-directory sidecar, and serializes a typed `Texture` asset into the cooked graphics volume. Runtime consumers load it through `AssetManager`; they never parse the source `.nwb` or read the loose `.tex`.
+Place the generated pair below an asset root. The asset pipeline derives the virtual path from the metadata file, loads the same-directory sidecar, and serializes a typed `Texture` asset into the cooked graphics volume. Runtime consumers load it through `AssetManager`; they never parse the source `.nwb` or read the loose `.tex`.
 
 At Vulkan device initialization, the backend probes each ASTC and BC candidate for 2D sampled-image and upload viability, then caches the usable support. `TextureAssetLoader` creates 2D, cube, and 3D images with global sampled-image heap entries and selects from that cache:
 

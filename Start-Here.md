@@ -21,7 +21,7 @@ That means source files are prepared before the game or Testbed starts. The runt
 The complete engine can be read as five steps:
 
 1. Artists or programmers author source assets.
-2. The resource cooker converts those assets into cooked volume data.
+2. The asset pipeline converts those assets into cooked volume data.
 3. The loader starts the runtime and mounts the cooked volume.
 4. Project code creates an ECS world.
 5. Renderer systems turn that world into GPU commands.
@@ -64,9 +64,9 @@ These files live under shared engine asset roots such as `impl/assets` and proje
 
 ### Cook
 
-The resource cooker validates source assets and writes runtime data. It compiles shader language, checks material metadata, packs typed binary payloads, and publishes cooked volume segments.
+The asset pipeline validates source assets and writes runtime data. `dependeny_computer`, `asset_builder`, and `asset_gatherer` compile shader language, check material metadata, pack typed binary payloads, and publish cooked volume segments.
 
-The important idea is that failures should happen here when possible. If a material layout is wrong, a shader interface does not match, or an asset dependency is invalid, the cooker should catch it before runtime.
+The important idea is that failures should happen here when possible. If a material layout is wrong, a shader interface does not match, or an asset dependency is invalid, the pipeline should catch it before runtime.
 
 ### Load
 

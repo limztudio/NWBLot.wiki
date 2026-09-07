@@ -17,7 +17,7 @@ The loader can attach telemetry upload through the logger client. Smoke tests ma
 
 ## Name Symbols
 
-Optimized and final builds can emit `.namesym` sidecars so hash-style `Name` debug tokens can be decoded back to readable strings. `NWB_BUILDMODE` installs the runtime name-symbol registry and writes a sidecar on normal executable shutdown. The on-demand `nwb_namesym` target drives a separate build-mode preset, runs a headless resource-cooker workload and selected graceful window-capture workloads, then copies sidecars such as `resource_cooker.namesym` and `testbed.namesym` next to the normal configuration outputs.
+Optimized and final builds can emit `.namesym` sidecars so hash-style `Name` debug tokens can be decoded back to readable strings. `NWB_BUILDMODE` installs the runtime name-symbol registry and writes a sidecar on normal executable shutdown. The on-demand `nwb_namesym` target drives a separate build-mode preset, runs a headless pipeline cook (`pipeline/launch.py` over `impl/assets` and `tests/smoke/assets`) and selected graceful window-capture workloads, then copies sidecars such as `dependeny_computer.namesym`, `asset_builder.namesym`, `asset_gatherer.namesym`, and `testbed.namesym` next to the normal configuration outputs. Build-mode symbol export includes retained arena owner names.
 
 Name-symbol resolution is server-owned in the current logger flow. The log server loads sidecars from its executable directory at startup and decodes hash tokens as it formats incoming log lines. The logger client should not load or upload its own name-symbol table in normal operation; if a client cannot see a sidecar, `Name::c_str()` falls back to hash text in optimized/final builds.
 
@@ -77,7 +77,9 @@ Telemetry capture options can include:
 - perf only
 - all events
 
-Telemetry events include text logs, diagnostics, frame graph frames, perf frames, and memory frames depending on capture flags.
+Telemetry events include text logs, diagnostics, frame graph frames, perf frames, and memory frames depending on capture flags. `Telemetry::Recorder` reuses event slots and payload capacity across enabled frames; `clear()` while capture is disabled releases them.
+
+The current memory payload uses version 1 with a 192-byte header. Readers accept only this version. Each memory record names its `source` as `arena`, `heapBacking`, or `explicitScope`, reports reserved/used/peak bytes plus allocation counts, and includes a `peakBasis` of `largestArena`, `sampledHeap`, or `scope`. Arena owners are aggregated by canonical `Name` for the process lifetime; `heapBacking` is the inclusive CoreAlloc total and must not be added to arena usage. Allocation hot paths update per-arena atomics and a thread-local heap shard; they do not format text, walk stacks, or look up the owner registry.
 
 The logger-side telemetry report emits a stable `events` map for the contiguous core event kinds through `memoryFrame`, including zero-count kinds. Unrecognized kinds are bucketed as `unknown`. When adding a telemetry event kind, update the report mapping and its final counted kind so uploaded JSON stays complete and forward-compatible.
 

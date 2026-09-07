@@ -80,11 +80,11 @@ The UI system renders after the scene renderer in the render pass list.
 
 ## Presentation Output
 
-Testbed requests HDR10 presentation from `ConfigureProjectGraphics` before device creation. On a surface that advertises the HDR10/PQ swapchain format, the renderer presents HDR10; otherwise it logs the reason and continues with SDR. Run Testbed with `python launcher.py run testbed -- --sdr` to force the SDR path. See [HDR10 Presentation](HDR10-Presentation).
+Testbed requests HDR10 presentation from `ConfigureProjectRuntime` before device creation. On a surface that advertises the HDR10/PQ swapchain format, the renderer presents HDR10; otherwise it logs the reason and continues with SDR. Run Testbed with `python launcher.py run testbed -- --sdr` to force the SDR path. See [HDR10 Presentation](HDR10-Presentation).
 
 ## Asset Cooking
 
-The Testbed target automatically cooks assets when `nwb_resource_cooker` is available. It scans:
+The Testbed target automatically cooks assets when `nwb_asset_builder` is available. The custom `nwb_testbed_assets` target runs `pipeline/launch.py --skip-build` over:
 
 - `impl/assets`
 - `CoolStuff/Testbed/assets`

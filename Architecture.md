@@ -1,6 +1,6 @@
 # Architecture
 
-NWBLot is not arranged as a single monolithic application. It is organized around reusable engine infrastructure, implementation-specific engine systems, a deterministic asset cooker, a loader/runtime shell, and project code. The current project is the Testbed, but the loader/project boundary is intentionally small enough for other projects to use the same runtime path.
+NWBLot is not arranged as a single monolithic application. It is organized around reusable engine infrastructure, implementation-specific engine systems, a deterministic asset pipeline, a loader/runtime shell, and project code. The current project is the Testbed, but the loader/project boundary is intentionally small enough for other projects to use the same runtime path.
 
 ## Repository Map
 
@@ -8,12 +8,12 @@ Major source roots:
 
 - `global/`: platform-independent utilities, containers, strings, smart pointers, math, filesystem helpers, text helpers, blocking read/write helpers, compile/platform macros, synchronization primitives, process helpers, atomics, and low-level algorithms.
 - `core/`: reusable engine services, including allocation, application/log helpers, crash capture, assets, filesystem volumes, frame/window loop, input, graphics, ECS, mesh utilities, metascript parsing, performance capture, and telemetry.
-- `impl/`: concrete engine implementations built on the core service layer, including authored/cooked asset types, asset cookers, ECS scene/content components, renderer systems, mesh/skinning/model systems, CSG integration, and ImGui integration. The renderer implementation is split by domain under `impl/ecs_render`: `kernel`, `shared`, `shader`, `mesh`, `material`, `deferred`, `csg`, `avboit`, and `raytrace`; the model-renderer adapter is an explicit neighboring module at `impl/ecs_model_renderer`.
-- `resource_cooker/`: the executable that scans authored asset roots and writes cooked runtime volume data.
-- `loader/`: the runtime executable shell. It sets up logging, crash capture, frame/graphics/input, mounts cooked resources, registers assets, and runs project callbacks.
+- `impl/`: concrete engine implementations built on the core service layer, including authored/cooked asset types, asset cook modules, ECS scene/content components, renderer systems, mesh/skinning/model systems, CSG integration, and ImGui integration. The renderer implementation is split by domain under `impl/ecs_render`: `kernel`, `shared`, `shader`, `mesh`, `material`, `deferred`, `csg`, `avboit`, and `raytrace`; the model-renderer adapter is an explicit neighboring module at `impl/ecs_model_renderer`.
+- `pipeline/`: the staged asset tools that scan authored asset roots, build standalone cooked artifacts, and publish the runtime `graphics` volume. The three executables are `dependeny_computer`, `asset_builder`, and `asset_gatherer`; `pipeline/launch.py` is the orchestrator discovered as the `pipeline` launcher command.
+- `loader/`: the runtime executable shell. It sets up logging, crash capture, frame/graphics/input, mounts cooked resources through `IFilesystem`, registers assets, and runs project callbacks.
 - `CoolStuff/Testbed/`: the current project using the engine. It builds a startup scene with a skinned character, ground plane, camera, lights, and ImGui controls.
 - `tests/`: focused GTest suites and smoke executables for core systems, rendering behavior, CSG, transparency, scene components, crash packaging, telemetry, mesh processing, and Testbed/window capture.
-- `utilities/`: standalone helper tools such as `nwb_fbx_to_nwb`.
+- `utilities/`: standalone helper tools such as `nwb_fbx_to_nwb`, plus shared Python helpers under `utilities/python`.
 - `logger/`: the logging client/server system (and standalone logger) used by the loader, tools, and tests.
 - `configuration/`: toolchain and build-configuration support.
 - `3rd_parties/`: flat, offline third-party packages used by the engine; see [Third-Party Packages](Third-Party-Packages) for vendoring metadata and CMake wiring rules.
@@ -27,6 +27,8 @@ Major source roots:
 The core service layer under `core/` owns reusable engine infrastructure. It does not own production scene content. Its systems are content-agnostic: assets, ECS mechanics, frame ownership, graphics abstractions, filesystem volumes, logging, crash handling, telemetry, and common runtime utilities.
 
 `impl` owns concrete engine behavior. Scene components, renderer-facing ECS systems, material/shader/mesh/model assets, CSG support, skinning, and UI integration live there. This keeps the core service layer generic while still letting the engine ship a complete rendering/content stack.
+
+`pipeline` is the cook workflow. It is not part of the runtime process; the loader only consumes published volumes.
 
 `loader` is the runtime shell. Project code supplies callbacks and creates an ECS world, while the loader owns the common startup/shutdown path.
 
@@ -64,11 +66,11 @@ Important ownership boundaries:
 - bit operations and representation-preserving `BitCast` in `global/bit.h`
 - smart pointers and refcount helpers
 - synchronization and atomics
-- generic arena base classes and allocation accounting; concrete arena implementations remain under `core/alloc`
+- generic arena base classes, arena object helpers, and allocation accounting in `global/arena_base.h`, `global/arena_object.h`, and `global/arena_memory.h`; concrete arena implementations remain under `core/alloc`
 
 The public math API lives at global scope. `SIMDMatrix` stores row vectors in `v[0..3]`, translation lives in the fourth column, and vector transforms evaluate `result = M * v`. Scene transforms use decomposed position, quaternion rotation, and scale in ECS components, while asset/model transforms use explicit matrix payloads where that better matches authored data.
 
-Generic arena foundations are intentionally part of `global`, so low-level code can use their accounting and allocation interface without taking a dependency on the higher-level `core/alloc` domain. `core/alloc` owns the concrete global, persistent, scratch, and job-related allocator services.
+Generic arena foundations are intentionally part of `global`, so low-level code can use their accounting, object construction, and container-allocator propagation without taking a dependency on the higher-level `core/alloc` domain. `ArenaAllocator` propagates on container move-assignment and swap so storage keeps the arena that owns it. `core/alloc` owns the concrete global, persistent, scratch, and job-related allocator services. Scratch LIFO reclaim now spans chunk boundaries: emptying the active chunk exposes the previous live chunk and caches the empty one for reuse.
 
 Project code uses focused wrappers from `global/` instead of introducing direct standard-library facilities throughout engine modules. For example, call `BitCast<To>(value)` from `global/bit.h`; the wrapper is the single project boundary around `std::bit_cast`.
 
@@ -83,15 +85,15 @@ Runtime loading goes through:
 - `IAssetBinarySource`: abstracts where cooked binary data comes from.
 - `AssetRef<T>`: stores typed virtual-path references between assets/components.
 
-The loader's runtime binary source is a mounted `VolumeSession`, so assets are loaded from cooked volume records rather than directly from authored source files.
+The loader's runtime binary source is a mounted `IFilesystem`, so assets are loaded from cooked volume records rather than directly from authored source files. The default implementation is `VolumeFileSystem`. Projects may supply a `FilesystemFactory` from `ConfigureProjectRuntime` before device initialization; an empty factory selects the volume backend for every mount. See [Filesystem](Filesystem).
 
 More detail:
 
 - `TypedAsset<T>` binds a C++ type to an asset type name such as `shader`, `material`, `mesh`, `skin`, `skeleton`, or `model`.
 - `AssetCodec<T>` owns binary deserialization for one typed asset class.
 - cook builds can also use codecs for serialization.
-- Asset modules register runtime codecs through `AssetCodecAutoRegistrar`. The generic `AssetVolumeCooker` registers through `AssetCookerAutoRegistrar`; graphics-specific cook preparation and metadata parsing use the volume-preparer and metadata-parser registries. The common `CreateAssetCodec<T>` and `CreateAssetCooker<T>` helpers construct the standard factory products, while collection deduplicates factories before registration.
-- At startup the loader drains the collected codec factories into `AssetRegistry`; the resource cooker similarly drains cooker factories into `AssetCookerRegistry` before parsing command-line options.
+- Asset modules register runtime codecs through `AssetCodecAutoRegistrar`. The asset builder drains `CookEntryAutoRegistrar` entries into `CookEntryRegistry` and graphics-specific cook preparation through `AssetVolumePrepareAutoRegistrar`. The common `CreateAssetCodec<T>` helper constructs the standard codec factory product, while collection deduplicates factories before registration.
+- At startup the loader drains the collected codec factories into `AssetRegistry`. The retired `AssetCookerRegistry` and combined volume-cooker executable are gone; cook registration now lives in the builder's cook-entry and volume-prepare registries.
 - `AssetManager::loadSync` reads bytes from an `IAssetBinarySource`, then asks `AssetRegistry` to deserialize by asset type.
 - async loading is represented by request IDs and `AssetLoadResult`, with optional external async executor support.
 
@@ -99,11 +101,11 @@ Shared cook infrastructure also lives here: `core/assets/bunch` expands generic 
 
 ### `core/filesystem`
 
-The filesystem layer separates volume responsibilities by lifetime. `volume_types.h` carries shared build and mount descriptions; `volume_file_system.h` owns mounted-segment storage, metadata, direct file operations, and compaction; and `volume_session.h` is the narrow runtime/cook entry point used to load, create, push, flush, and read asset data. `volume_build.h` handles whole-map batch builds, while `volume_staging.h` owns stage-directory cleanup and transactional segment promotion.
+The filesystem layer separates interface, factory, and volume-backend responsibilities. `filesystem.h` defines `IFilesystem` and resource-free `FileCursor` helpers. `factory.h` owns `FilesystemFactory` and `CreateFilesystem`, including default-backend selection. `volume_types.h` carries shared mount descriptions; `volume_file_system.h` is the default segmented backend; `volume_build.h` handles whole-map batch builds; and `volume_staging.h` owns stage-directory cleanup and transactional segment promotion. The retired `VolumeSession` wrapper is gone.
 
-Runtime assets are stored in cooked volume segments, and the loader looks for the `graphics` volume in `res` through a read-only `VolumeSession`.
+Runtime assets are stored in cooked volume segments. The loader mounts the `graphics` volume in `res` through `CreateFilesystem` as `RuntimeReadOnly`. Pipeline-cache namespaces use the same factory with `RuntimeReadOnly` or `RuntimeReadWrite`.
 
-Volume publishing is staged. The cooker builds a volume in a staging directory and promotes the finished segments into the output directory. Existing segments can be backed up and restored if promotion fails. The graphics cooker uses the session and staging APIs directly so its pack manifest can feed cached object payloads as well as in-memory bytes.
+Volume publishing is staged. The asset gatherer builds a volume in an empty staging directory through `VolumeFileSystem` with `CookWrite` usage and promotes the finished segments into the output directory. Existing segments can be backed up and restored if promotion fails. Pack-manifest object-cache payloads are written through that same staged volume path.
 
 ### `core/metascript`
 
@@ -160,9 +162,9 @@ The engine uses explicit arenas and engine-owned allocators rather than broad pr
 - crash reporting arena
 - domain-specific arena names for diagnostics
 
-`core/alloc` provides global and persistent arenas, scratch allocation, TLSF allocation, thread pools, job system orchestration, and standalone allocation runtime support. `ThreadPool` and `JobSystem` retain independent first-failure domains, cancel work that has not started, and require failures to be observed at an owning `finish()` boundary. Self/backing-pool waits are rejected; callback-free `drain()` is only for active terminal unwind.
+`core/alloc` provides global and persistent arenas, scratch allocation, TLSF allocation, thread pools, job system orchestration, and standalone allocation runtime support. `ThreadPool` and `JobSystem` are independent scheduling domains. Unexpected native-worker exceptions terminate at the native thread; the schedulers do not capture or defer them. Self/backing-pool waits are rejected; callback-free `drain()` is `noexcept` teardown.
 
-The frame owns separate graphics and project scheduling resources. The graphics layer uses `Alloc::JobSystem` for orchestration-level async work, while Vulkan internals retain `Alloc::ThreadPool` for fine-grained parallel workloads. The resource cooker also creates a worker thread pool and normally uses one fewer worker than the available core count.
+The frame owns separate graphics and project scheduling resources. The graphics layer uses `Alloc::JobSystem` for orchestration-level async work, while Vulkan internals retain `Alloc::ThreadPool` for fine-grained parallel workloads. `asset_builder` also creates a worker thread pool for cook work. Production tools use `InvokeTerminalEntry` from `core/common/terminal_entry.h` so unexpected exceptions reach the application-entry boundary.
 
 ## Runtime Data Direction
 
