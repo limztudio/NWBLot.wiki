@@ -7,7 +7,7 @@ NWBLot is not arranged as a single monolithic application. It is organized aroun
 Major source roots:
 
 - `global/`: platform-independent utilities, containers, strings, smart pointers, math, filesystem helpers, text helpers, blocking read/write helpers, compile/platform macros, synchronization primitives, process helpers, atomics, and low-level algorithms.
-- `core/`: reusable engine services, including allocation, application/log helpers, crash capture, assets, filesystem volumes, frame/window loop, input, graphics, ECS, mesh utilities, metascript parsing, performance capture, and telemetry.
+- `core/`: reusable engine services, including allocation, application/log helpers, crash capture, assets, filesystem volumes, frame/window loop, input, graphics, CPU and GPU task scheduling, ECS, mesh utilities, metascript parsing, performance capture, and telemetry.
 - `impl/`: concrete engine implementations built on the core service layer, including authored/cooked asset types, asset cook modules, ECS scene/content components, renderer systems, mesh/skinning/model systems, CSG integration, and ImGui integration. The renderer implementation is split by domain under `impl/ecs_render`: `kernel`, `shared`, `shader`, `mesh`, `material`, `deferred`, `csg`, `avboit`, and `raytrace`; the model-renderer adapter is an explicit neighboring module at `impl/ecs_model_renderer`.
 - `pipeline/`: the staged asset tools that scan authored asset roots, build standalone cooked artifacts, and publish the runtime `graphics` volume. The three executables are `dependeny_computer`, `asset_builder`, and `asset_gatherer`; `pipeline/launch.py` is the orchestrator discovered as the `pipeline` launcher command.
 - `loader/`: the runtime executable shell. It sets up logging, crash capture, frame/graphics/input, mounts cooked resources through `IFilesystem`, registers assets, and runs project callbacks.
@@ -24,7 +24,7 @@ Major source roots:
 
 `global` is the shared substrate. It provides math, containers, string/storage primitives, filesystem helpers, process helpers, synchronization, and compiler/platform macros.
 
-The core service layer under `core/` owns reusable engine infrastructure. It does not own production scene content. Its systems are content-agnostic: assets, ECS mechanics, frame ownership, graphics abstractions, filesystem volumes, logging, crash handling, telemetry, and common runtime utilities.
+The core service layer under `core/` owns reusable engine infrastructure. It does not own production scene content. Its systems are content-agnostic: assets, ECS mechanics, frame ownership, graphics abstractions, CPU and GPU task scheduling, filesystem volumes, logging, crash handling, telemetry, and common runtime utilities.
 
 `impl` owns concrete engine behavior. Scene components, renderer-facing ECS systems, material/shader/mesh/model assets, CSG support, skinning, and UI integration live there. This keeps the core service layer generic while still letting the engine ship a complete rendering/content stack.
 
@@ -70,7 +70,7 @@ Important ownership boundaries:
 
 The public math API lives at global scope. `SIMDMatrix` stores row vectors in `v[0..3]`, translation lives in the fourth column, and vector transforms evaluate `result = M * v`. Scene transforms use decomposed position, quaternion rotation, and scale in ECS components, while asset/model transforms use explicit matrix payloads where that better matches authored data.
 
-Generic arena foundations are intentionally part of `global`, so low-level code can use their accounting, object construction, and container-allocator propagation without taking a dependency on the higher-level `core/alloc` domain. `ArenaAllocator` propagates on container move-assignment and swap so storage keeps the arena that owns it. `core/alloc` owns the concrete global, persistent, scratch, and job-related allocator services. Scratch LIFO reclaim now spans chunk boundaries: emptying the active chunk exposes the previous live chunk and caches the empty one for reuse.
+Generic arena foundations are intentionally part of `global`, so low-level code can use their accounting, object construction, and container-allocator propagation without taking a dependency on the higher-level `core/alloc` domain. `ArenaAllocator` propagates on container move-assignment and swap so storage keeps the arena that owns it. `core/alloc` owns the concrete global, persistent, and scratch allocator services plus heap backing. Scratch LIFO reclaim spans chunk boundaries: emptying the active chunk exposes the previous live chunk and caches the empty one for reuse. CPU and GPU execution services live in `core/task`, not in `core/alloc`.
 
 Project code uses focused wrappers from `global/` instead of introducing direct standard-library facilities throughout engine modules. For example, call `BitCast<To>(value)` from `global/bit.h`; the wrapper is the single project boundary around `std::bit_cast`.
 
@@ -117,11 +117,30 @@ The ECS owns entity lifetime, component pools, system storage, queries, message 
 
 Core ECS is content-agnostic. Scene/render/model/skinning components live under `impl/`, not in `core/ecs`.
 
-The world also implements `Alloc::ITaskScheduler`, so ECS systems can be scheduled through the world-owned scheduler. Systems declare component access, and the world handles component pool creation, entity component lists, and message buffers.
+The world borrows the frame-owned `CpuTaskScheduler` and owns a `CpuTaskScope` for system updates and `parallelEach` work. Systems declare component access, and the world handles component pool creation, entity component lists, and message buffers. See [CPU Task Scheduler](CPU-Task-Scheduler).
+
+### `core/task`
+
+CPU and GPU execution are peer services with parallel module layouts:
+
+| Domain | Public entry | Target | Work |
+| --- | --- | --- | --- |
+| CPU | `core/task/cpu/scheduler.h` | `nwb_cpu_task` | Callables, `CpuTaskScope`, CPU completion handles |
+| GPU | `core/task/gpu/scheduler.h` | `nwb_gpu_task` | Task graphs, compiled plans, GPU submission tokens |
+
+`Frame::cpuTasks()` and `Frame::gpuTasks()` expose the same instances borrowed by `GraphicsRuntime` and `ProjectRuntimeContext`. GPU `submit()` coordinates recording and submission; `wait()` joins device work. CPU and GPU completion remain distinct.
+
+Dependencies run in one direction:
+
+```text
+nwb_graphics (runtime) -> nwb_gpu_task -> nwb_graphics_backend -> nwb_cpu_task -> nwb_alloc
+```
+
+Backend code cannot include GPU graph or graphics-runtime headers, GPU tasks cannot include the graphics runtime, and CPU tasks cannot include graphics. Tests mirror the layout under `tests/unit/task/cpu` and `tests/unit/task/gpu`; native graphics tests remain under `tests/unit/graphics`.
 
 ### `core/frame`
 
-`Frame` owns platform setup, window lifecycle, graphics initialization, input dispatch, project update callbacks, render pass execution, timing, arenas, project/graphics scheduler domains, telemetry, and frame graph capture. Normal teardown finishes each `JobSystem` and borrowed `ThreadPool`; terminal exception unwind drains those domains callback-free so the application-entry exception remains primary.
+`Frame` owns platform setup, window lifecycle, graphics initialization, input dispatch, project update callbacks, render pass execution, timing, arenas, the shared CPU and GPU task schedulers, telemetry, and frame graph capture. Normal teardown joins outstanding CPU work; terminal exception unwind drains the CPU scheduler callback-free so the application-entry exception remains primary.
 
 Project code requests shutdown through `ProjectRuntimeContext::requestQuit`, which maps to `Frame::requestQuit`.
 
@@ -135,7 +154,7 @@ The graphics layer is an explicit API abstraction with a Vulkan backend selected
 - shader modules and shader libraries
 - graphics, compute, meshlet, and ray tracing pipelines
 - descriptor-buffer-compatible layouts, heap-backed resource tables, and a live global descriptor heap
-- GPU task graphs, physical Graphics/Compute/Transfer queue assignment, accepted submission dependencies, native packet recording, and owner-aware resource-state handoffs
+- GPU task-graph declaration consumed by `GpuTaskScheduler`, physical Graphics/Compute/Transfer queue assignment, accepted submission dependencies, native packet recording, and owner-aware resource-state handoffs
 - barriers and resource state tracking
 - framebuffers and render passes
 - acceleration structures and shader binding tables
@@ -143,15 +162,15 @@ The graphics layer is an explicit API abstraction with a Vulkan backend selected
 - GPU crash diagnostics hooks
 - feature queries
 
-Feature queries expose the active backend capabilities used by the renderer, including meshlets, ray query, ray tracing acceleration structures, ray tracing pipelines, variable rate shading, shader specializations, wave/subgroup lane counts, cooperative vector support, and advanced ray tracing extensions. The Vulkan backend reports the lane count from core Vulkan subgroup properties; `Graphics::queryWaveLaneCount()` returns that value or a conservative 64-lane value when a backend cannot report one.
+Feature queries expose the active backend capabilities used by the renderer, including meshlets, ray query, ray tracing acceleration structures, ray tracing pipelines, variable rate shading, shader specializations, wave/subgroup lane counts, cooperative vector support, and advanced ray tracing extensions. The Vulkan backend reports the lane count from core Vulkan subgroup properties; `GraphicsRuntime::queryWaveLaneCount()` returns that value or a conservative 64-lane value when a backend cannot report one.
 
 For target and GPU policy, see [Platform and GPU Support](Platform-and-GPU-Support). For loader details, see [Runtime Boot](Runtime-Boot). For project callbacks and world creation, see [Project API](Project-API).
 
 The device owns a live global descriptor heap addressed by an opaque `GpuDescriptorHandle`. `VK_EXT_descriptor_buffer` is required: its manager owns the mapped resource and sampler segments used by every renderer pipeline, including generation-safe TLAS blocks. Descriptor indexing remains the required shader feature floor for non-uniform heap indexing, but active code has no classic descriptor-set or alternate heap transport. Pipeline-local layouts carry push constants only; all resources are selected through heap slots. The heap supplies traversal geometry, raster mesh/frame data, scene and light buffers, renderer targets, material-authored cooked texture assets and built-in resources, and UI bindings. Its descriptor segments declare Graphics/AsyncCompute sharing and become Vulkan-concurrent only when those effective lanes use distinct queue families. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 
-The renderer declares its GPU work through `GpuTaskGraph`. Compiler access observes a coherent declaration revision, and the first recording claim freezes that declaration until the attempt is terminal. The compiler chooses compatible physical queues, forms native packets, and emits packet-boundary state/ownership transitions. Exact command-list recording capabilities publish immutable Recorded lists only after native close and retention; diagnostic reads, submission, and revocation serialize through the publication state. Accepted submission tokens establish execution: same-queue dependencies use queue order, while distinct physical queues wait on the producer timeline. Concurrent resources retain their sharing contract; exclusive cross-family resources receive paired release/acquire barriers. The submission transaction commits irreversible accepted work before observers can propagate an exception and terminalizes unaccepted work callback-free during unwind. `CommandListResourceStateHandoff` remains a state-seed and compatibility mechanism, not the renderer's scheduling source of truth. See [GPU Task Graph](GPU-Task-Graph) and [Renderer Frame Flow](Renderer-Frame-Flow).
+`GraphicsRuntime` owns device creation, resources, render passes, and presentation. It borrows the frame-owned CPU and GPU schedulers, attaches the GPU scheduler after device creation, joins GPU work before teardown, and detaches before device destruction. The renderer declares GPU work through `GpuTaskGraph`; `GpuTaskScheduler` records and submits compiled packets. Compiler access observes a coherent declaration revision, and the first recording claim freezes that declaration until the attempt is terminal. The compiler chooses compatible physical queues, forms native packets, and emits packet-boundary state/ownership transitions. Exact command-list recording capabilities publish immutable Recorded lists only after native close and retention; diagnostic reads, submission, and revocation serialize through the publication state. Accepted submission tokens establish execution: same-queue dependencies use queue order, while distinct physical queues wait on the producer timeline. Concurrent resources retain their sharing contract; exclusive cross-family resources receive paired release/acquire barriers. Buffer uses may declare byte ranges; disjoint intervals do not create resource hazards. The submission transaction commits irreversible accepted work before observers can propagate an exception and terminalizes unaccepted work callback-free during unwind. `CommandListResourceStateHandoff` remains a state-seed and compatibility mechanism, not the renderer's scheduling source of truth. See [GPU Task Graph](GPU-Task-Graph), [CPU Task Scheduler](CPU-Task-Scheduler), and [Renderer Frame Flow](Renderer-Frame-Flow).
 
-## Memory, Jobs, and Ownership
+## Memory and Execution Ownership
 
 The engine uses explicit arenas and engine-owned allocators rather than broad process-global allocation. Important runtime ownership areas include:
 
@@ -160,11 +179,11 @@ The engine uses explicit arenas and engine-owned allocators rather than broad pr
 - persistent and scratch arenas
 - asset arena
 - crash reporting arena
-- domain-specific arena names for diagnostics
+- domain-specific arena names for diagnostics, including `core/task/cpu/scheduler` and `core/task/cpu/dependencies`
 
-`core/alloc` provides global and persistent arenas, scratch allocation, TLSF allocation, thread pools, job system orchestration, and standalone allocation runtime support. `ThreadPool` and `JobSystem` are independent scheduling domains. Unexpected native-worker exceptions terminate at the native thread; the schedulers do not capture or defer them. Self/backing-pool waits are rejected; callback-free `drain()` is `noexcept` teardown.
+`core/alloc` provides `GlobalArena`, `PersistentArena`, `ScratchArena`, heap backing, and standalone allocation runtime support. The retired TLSF allocator, `ThreadPool`, and `JobSystem` are gone. `PersistentArena` is a native fixed-capacity block pool for reusable metadata whose size is known up front; converting one-shot `GlobalArena` tables is not automatically faster, and the input-layout trial was discarded because complete creation and destruction became slower. See `docs/persistent_arena_followup_audit.md`.
 
-The frame owns separate graphics and project scheduling resources. The graphics layer uses `Alloc::JobSystem` for orchestration-level async work, while Vulkan internals retain `Alloc::ThreadPool` for fine-grained parallel workloads. `asset_builder` also creates a worker thread pool for cook work. Production tools use `InvokeTerminalEntry` from `core/common/terminal_entry.h` so unexpected exceptions reach the application-entry boundary.
+`Frame` owns one `CpuTaskScheduler` and one `GpuTaskScheduler`. Graphics, ECS, the loader, and tools borrow those services through scopes. `asset_builder` and `nwb_fbx_to_nwb` each construct one process CPU scheduler at entry. Unexpected native-worker exceptions terminate at the native thread; the CPU scheduler does not capture or defer them. Self-waits on a task, ancestor, or required dependent work are rejected; callback-free `drain()` is `noexcept` teardown. Production tools use `InvokeTerminalEntry` from `core/common/terminal_entry.h` so unexpected exceptions reach the application-entry boundary.
 
 ## Runtime Data Direction
 

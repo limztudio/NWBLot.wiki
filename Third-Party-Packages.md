@@ -54,8 +54,13 @@ Architecture support is evaluated package by package.
 
 - NVIDIA Aftermath ships runtime binaries for Windows x64 and Linux x64. Its CMake target remains header-available, while ARM64 builds omit `NWB_WITH_AFTERMATH` and do not copy a runtime.
 - Windows oneTBB builds on x64 and ARM64. ITT notification, RTM, and WAITPKG compile settings are enabled only for x64; ARM64 uses the portable source path.
+- Linux still links the system TBB runtime (`tbb` and `tbbmalloc`), but consumers include the vendored header tree so NWB-local allocator patches apply. Read `3rd_parties/oneTBB/nwb_update.txt` for the current patch notes.
 - Vendor SIMD flags must be gated by `NWB_OUTPUT_ARCH` and the compiler capability. An x64 flag must never leak into an ARM64 target.
 - Optional vendor diagnostics remain optional at runtime and must not make adapter initialization depend on a vendor-specific GPU.
+
+## Logger Transport And Allocators
+
+`curl` is the log-client HTTP transport. `oneTBB` supplies the scalable allocator used by CoreAlloc. Windows compiles the vendored TBB sources; Linux links the system TBB runtime against the vendored headers. Record NWB-local patches in each package's `nwb_update.txt` instead of copying versions into this page.
 
 ## Vulkan Packages
 

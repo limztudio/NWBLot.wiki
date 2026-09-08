@@ -210,7 +210,7 @@ The test tree is organized as:
 - `tests/smoke/`: Vulkan, runtime, capture, and hardware validation.
 - `tests/ab/`: manually launched performance and behavior comparisons.
 
-Keep test sources focused on one domain within their suite. Oversized mixed suites are split into named sources such as `tests/unit/graphics/task_graph_*.cpp` and `tests/unit/ecs_graphics/task_graph_*_contract_tests.cpp`; CTest executable and case names stay stable.
+Keep test sources focused on one domain within their suite. CPU and GPU task coverage lives under `tests/unit/task/cpu` (`nwb_cpu_task_tests`) and `tests/unit/task/gpu` (`nwb_gpu_task_tests`). Native graphics and renderer-ownership suites remain `tests/unit/graphics/` and `tests/unit/ecs_graphics/task_graph_*_contract_tests.cpp`; CTest executable and case names stay stable.
 
 Window-capture and hardware-dependent tests need a usable display and compatible Vulkan device. Tests that cannot exercise their required environment return the configured skip code instead of reporting hardware coverage. Capture files are written below `__cmake/build/<configure-preset>/Testing/smoke/<config>/`.
 

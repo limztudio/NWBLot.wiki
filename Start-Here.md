@@ -94,4 +94,6 @@ Read [Engine Concepts](Engine-Concepts) for a simple map of the main engine part
 
 Read [Asset Flow](Asset-Flow) and [Frame Life Cycle](Frame-Life-Cycle) when you want the first detailed walkthroughs.
 
+Read [CPU Task Scheduler](CPU-Task-Scheduler) and [GPU Task Graph](GPU-Task-Graph) for the frame-owned execution services.
+
 Read [Platform and GPU Support](Platform-and-GPU-Support) before qualifying a new GPU or changing an architecture-sensitive renderer path.

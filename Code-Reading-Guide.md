@@ -26,9 +26,21 @@ Read:
 - `core/frame/win32.cpp`
 - `core/frame/linux.cpp`
 
-Follow platform events into the project update callback and registered render passes. The project owns and ticks its ECS world; the frame owns the platform loop, graphics lifetime, timing, and presentation.
+Follow platform events into the project update callback and registered render passes. The project owns and ticks its ECS world; the frame owns the platform loop, graphics lifetime, the shared CPU and GPU task schedulers, timing, and presentation.
 
-## 3. Runtime Assets And Cooked Volumes
+## 3. CPU And GPU Execution
+
+Read:
+
+- `core/task/README.md`
+- `core/task/cpu/scheduler.h`
+- `core/task/cpu/types.h`
+- `core/task/gpu/scheduler.h`
+- `docs/cpu_task_scheduler.md`
+
+`Frame` owns both schedulers. `GraphicsRuntime` borrows them and attaches the GPU scheduler to the live device. ECS worlds and the loader own `CpuTaskScope` lifetimes. Tests live under `tests/unit/task/cpu` (`nwb_cpu_task_tests`) and `tests/unit/task/gpu` (`nwb_gpu_task_tests`).
+
+## 4. Runtime Assets And Cooked Volumes
 
 Read runtime loading first:
 
@@ -54,7 +66,7 @@ Then read cook and publication:
 
 Concrete codecs and cookers live under `impl/assets_shader`, `impl/assets_material`, `impl/assets_texture`, `impl/assets_mesh`, `impl/assets_skeleton`, and `impl/assets_model`.
 
-## 4. ECS And Project Systems
+## 5. ECS And Project Systems
 
 Read `core/ecs/` for entity lifetime, component pools, systems, queries, message buffers, and scheduling. Then follow the content systems under:
 
@@ -65,7 +77,7 @@ Read `core/ecs/` for entity lifetime, component pools, systems, queries, message
 - `impl/ecs_render/`
 - `impl/ecs_ui/`
 
-## 5. Renderer Entry And Frame Pipeline
+## 6. Renderer Entry And Frame Pipeline
 
 Start with:
 
@@ -90,19 +102,20 @@ Read feature domains next:
 
 `impl/ecs_render/raytrace/raytracing_system.cpp` coordinates ray-effect feature paths.
 
-## 6. GPU Task Graph
+## 7. GPU Task Graph
 
 Read:
 
-- `core/graphics/task_graph/task_graph.h`
-- `core/graphics/task_graph/task_desc.h`
-- `core/graphics/task_graph/task_contract.h`
-- `core/graphics/task_graph/compiler.cpp`
-- `core/graphics/task_graph/compiled_graph.h`
-- `core/graphics/task_graph/packet_runtime.h`
-- `core/graphics/task_graph/packet_runtime_internal.h`
-- `core/graphics/task_graph/persistent_state.h`
-- `core/graphics/task_graph/timing_feedback.h`
+- `core/task/gpu/task_graph.h`
+- `core/task/gpu/task_desc.h`
+- `core/task/gpu/task_contract.h`
+- `core/task/gpu/compiler.cpp`
+- `core/task/gpu/compiled_graph.h`
+- `core/task/gpu/packet_runtime.h`
+- `core/task/gpu/packet_runtime_internal.h`
+- `core/task/gpu/persistent_state.h`
+- `core/task/gpu/timing_feedback.h`
+- `core/task/gpu/scheduler.h`
 - `core/graphics/rhi/resource_state_selection.h`
 - `core/graphics/gpu_timing.h`
 
@@ -110,11 +123,12 @@ Then follow the focused compiler and packet-runtime translation units for queue 
 
 Renderer task definitions are named `task_graph_*.cpp` within their feature domains.
 
-## 7. Graphics API And Vulkan Backend
+## 8. Graphics API And Vulkan Backend
 
 Read the engine-facing API before backend implementation:
 
-- `core/graphics/module.h`
+- `core/graphics/api.h`
+- `core/graphics/runtime/runtime.h`
 - `core/graphics/backend_contract.h`
 - `core/graphics/rhi/`
 
@@ -135,7 +149,7 @@ Then enter:
 
 Use [Platform and GPU Support](Platform-and-GPU-Support) while reading adapter admission and [Bindless Descriptor Heap](Bindless-Descriptor-Heap) while reading binding code. Follow the focused backend context, queue, submission, and command-buffer files before treating `device.cpp` as the only Vulkan lifetime owner.
 
-## 8. Materials And Shader ABI
+## 9. Materials And Shader ABI
 
 For material cooking, read:
 
@@ -152,11 +166,13 @@ Read shared CPU/GPU ABI headers and Slang includes together under `impl/assets/g
 
 Project material interfaces, surfaces, and BXDFs are under project asset roots such as `CoolStuff/Testbed/assets` and `tests/smoke/assets`.
 
-## 9. Tests As Contracts
+## 10. Tests As Contracts
 
 Useful entry points:
 
-- `tests/unit/graphics/`: task graph, resource versions, and presentation policy
+- `tests/unit/task/cpu/`: CPU scheduler, scopes, ranges, waits, cancellation, MPMC submission, and profiling
+- `tests/unit/task/gpu/`: GPU task graph, buffer ranges, packets, and compiler policy
+- `tests/unit/graphics/`: native buffer ranges, presentation, descriptor heap, and GPU timing
 - `tests/unit/ecs_graphics/task_graph_*_contract_tests.cpp`: renderer/task-graph ownership by domain
 - `tests/unit/filesystem/`: `IFilesystem` and factory mounts
 - `tests/integration/pipeline_cli_tests.py`: pipeline launcher and tool CLI
@@ -173,7 +189,8 @@ Useful entry points:
 4. `core/assets/manager.cpp`
 5. `pipeline/asset_builder/build.cpp`
 6. `core/ecs/world.cpp`
-7. `impl/ecs_render/module.h`
-8. `impl/ecs_render/renderer_frame_pipeline.cpp`
-9. `core/graphics/task_graph/compiler.cpp`
-10. `core/graphics/vulkan/device.cpp`
+7. `core/task/cpu/scheduler.h`
+8. `impl/ecs_render/module.h`
+9. `impl/ecs_render/renderer_frame_pipeline.cpp`
+10. `core/task/gpu/compiler.cpp`
+11. `core/graphics/vulkan/device.cpp`

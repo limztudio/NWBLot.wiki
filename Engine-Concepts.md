@@ -104,7 +104,7 @@ The source tree has a clear ownership structure:
 
 The most important split is the core service layer versus `impl`.
 
-The core service layer should stay generic. It lives under `core` and owns asset management, ECS mechanics, graphics abstraction, frame/window control, the `IFilesystem` volume interface, crash handling, telemetry, and logging.
+The core service layer should stay generic. It lives under `core` and owns asset management, ECS mechanics, graphics abstraction, CPU and GPU task scheduling, frame/window control, the `IFilesystem` volume interface, crash handling, telemetry, and logging.
 
 `impl` owns concrete engine behavior. It provides asset types, material/shader cooking, scene systems, renderer systems, model/skinning systems, CSG, and UI integration.
 
@@ -144,8 +144,10 @@ During a frame:
 2. project update callback runs
 3. ECS systems tick
 4. render passes prepare resources
-5. command lists are recorded and submitted
+5. command lists are recorded and submitted through the GPU task scheduler
 6. swapchain presentation finishes the frame
 7. telemetry and frame graph data are collected when enabled
+
+CPU work during those steps uses the frame-owned `CpuTaskScheduler`. GPU recording, submission, and device waits use the peer `GpuTaskScheduler`. See [CPU Task Scheduler](CPU-Task-Scheduler) and [GPU Task Graph](GPU-Task-Graph).
 
 The detailed versions of those two flows are [Runtime Boot](Runtime-Boot) and [Renderer Frame Flow](Renderer-Frame-Flow).

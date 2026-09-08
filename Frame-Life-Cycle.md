@@ -22,7 +22,7 @@ The startup path is:
 4. ask project code for window title and frame size
 5. create `Core::Frame`
 6. call `ConfigureProjectRuntime`, then apply loader graphics options
-7. initialize frame, window, graphics, input, jobs, and telemetry
+7. initialize frame, window, graphics, input, CPU/GPU task schedulers, and telemetry
 8. resolve the runtime resource directory
 9. mount the cooked `graphics` volume through `IFilesystem`
 10. register asset codecs
@@ -127,9 +127,9 @@ Presentation displays the final backbuffer image.
 
 Shutdown is ordered because systems reference each other.
 
-On a normal exit, the project removes frame graph contributors and render passes, waits for graphics work, idles the device when needed, clears the ECS world, runs its shutdown callback, and finishes project and graphics scheduler domains so asynchronous failures remain observable. Then loader-owned services leave scope.
+On a normal exit, the project removes frame graph contributors and render passes, waits for graphics work, idles the device when needed, clears the ECS world, runs its shutdown callback, and joins CPU task scopes so asynchronous failures remain observable. Then loader-owned services leave scope.
 
-An unexpected exception follows a different terminal path. RAII guards skip new throwing callbacks, drain outstanding scheduler captures without rethrowing a second failure, perform callback-free platform cleanup, and let the original exception reach the common application-entry boundary. The runtime does not catch an unexpected exception in the middle, convert it to a normal frame failure, and continue.
+An unexpected exception follows a different terminal path. RAII guards skip new throwing callbacks, drain outstanding CPU scheduler captures without rethrowing a second failure, perform callback-free platform cleanup, and let the original exception reach the common application-entry boundary. The runtime does not catch an unexpected exception in the middle, convert it to a normal frame failure, and continue. See [CPU Task Scheduler](CPU-Task-Scheduler).
 
 ## Where To Go Deeper
 
@@ -138,5 +138,7 @@ Read [Runtime Boot](Runtime-Boot) for loader startup detail.
 Read [Project API](Project-API) for project callbacks and `ProjectRuntimeContext`.
 
 Read [Runtime and ECS](Runtime-and-ECS) for world/system/component detail.
+
+Read [CPU Task Scheduler](CPU-Task-Scheduler) for shared CPU execution and shutdown drain rules.
 
 Read [Renderer Frame Flow](Renderer-Frame-Flow) for the detailed rendering sequence.

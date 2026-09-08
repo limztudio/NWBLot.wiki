@@ -1,6 +1,6 @@
 # GPU Task Graph
 
-`Core::GpuTaskGraph` is the renderer's scheduling and resource-state model. Renderer code declares semantic work and resource use; the graph compiler derives dependencies, physical-queue placement, native packets, barriers, ownership transfers, and submission waits.
+`Core::GpuTaskGraph` is the renderer's scheduling and resource-state model. Renderer code declares semantic work and resource use; the graph compiler derives dependencies, physical-queue placement, native packets, barriers, ownership transfers, and submission waits. `Core::GpuTaskScheduler` records and submits compiled packets. It lives in `core/task/gpu` beside the graph compiler and is a peer of `CpuTaskScheduler`; `GraphicsRuntime` owns the device and presentation lifecycle and borrows both schedulers. See [CPU Task Scheduler](CPU-Task-Scheduler).
 
 ## Task Contract
 
@@ -10,7 +10,7 @@ Each task declares:
 - required queue capabilities and permitted queue preferences
 - explicit task or external-completion dependencies
 - imported textures, buffers, acceleration structures, pipelines, or conservative hazard domains
-- read/write access, required resource state, subresource range, and queue-sharing policy
+- read/write access, required resource state, texture subresource or buffer byte range, and queue-sharing policy
 - immutable resource sets for prepared material and trace work
 - optional overlap, queue-crossing, and packet-boundary hints
 - accepted and discarded outcome callbacks when CPU-visible state depends on submission
@@ -72,7 +72,7 @@ Queue placement is deterministic for the current device topology. Capability req
 
 Packetization preserves an explicitly requested merge when it is legal. The optional frontier-scored policy may merge a cheap immediate same-queue successor only when doing so does not hide a cross-queue consumer signal point. This lets a dependent queue begin after its true producer instead of waiting for unrelated same-queue tail work.
 
-Imported exclusive-owner state is validated twice. Compilation verifies that each declared external completion token names the exact source physical queue and reaches the required timeline value. Recording then requires an immutable handoff snapshot that covers the exact texture range, or the full buffer/acceleration-structure backing allocation, with the expected source owner and release destination. A stale, partial, or mismatched handoff fails before native commands are recorded; the graph never guesses an import state from resource creation defaults.
+Imported exclusive-owner state is validated twice. Compilation verifies that each declared external completion token names the exact source physical queue and reaches the required timeline value. Recording then requires an immutable handoff snapshot that covers the exact texture range or declared buffer byte interval, or the full acceleration-structure backing allocation, with the expected source owner and release destination. A pending queue-family release must be acquired with its original byte interval; handoff subset selection rejects clipping a pending release. A stale, partial, or mismatched handoff fails before native commands are recorded; the graph never guesses an import state from resource creation defaults.
 
 Command-list resource-state selection (`CommandListResourceSelection`) is operation-owned membership for whole-resource filtering. Finish adding identities before any other scratch allocations, and destroy the selection before reusing that scratch for another operation such as state fan-in. Vulkan command buffers retain GPU-visible resources through `CommandBufferResourceReferences`, which indexes membership instead of scanning retained lists on every retain.
 
@@ -129,6 +129,27 @@ If a later packet rejects after earlier work was accepted, graph-owned recovery 
 
 Compiled and recorded graphs are device-generation-bound. Device recreation invalidates their command buffers, pipelines, state seeds, and completion tokens.
 
+## Buffer Byte Ranges
+
+GPU tasks synchronize the byte intervals declared in `GpuTaskResourceUse::range.bufferRange`:
+
+```cpp
+const GpuTaskResourceUse use{
+    .resource = bufferResource,
+    .range = GpuTaskResourceRange{ .bufferRange = BufferRange(256u, 128u) },
+    .requiredState = ResourceStates::UnorderedAccess,
+    .access = GpuTaskResourceAccess::Write,
+};
+```
+
+This declaration covers bytes `[256, 384)`. Disjoint intervals do not create resource hazards; overlapping reads and writes retain the required ordering. State transitions, packet state seeds, terminal exports, and queue-family ownership transfers preserve the affected intervals, including when a consumer spans several producers.
+
+Omitting the range keeps the whole-buffer default. `BufferRange(offset, BufferRange::AllBytes)` covers the remaining bytes from that offset. Empty, overflowing, and out-of-bounds task ranges are rejected. Acceleration structures retain whole-allocation synchronization.
+
+The declaration must cover every byte touched by the task's commands and internal state transitions. For explicit native transitions, pass the same range as the last argument to `CommandList::setBufferState(buffer, state, forceMemoryDependency, range)`. Whole-buffer operations, including implicit vertex/index and graphics/mesh indirect binding state transitions, still require whole-buffer declarations. Compute indirect dispatch transitions only its argument structure at the dispatched offset. Built-in uploads and copies declare and transition their exact transfer intervals; buffer clears cover the whole buffer.
+
+A pending queue-family release must be acquired with its original byte interval. Handoff subset selection rejects clipping a pending release. Release separate intervals on the producer when consumers need independent ownership ranges.
+
 ## Built-In Operations
 
 The graph provides owned helpers for buffer copies, texture transfers, uploads, clears, and packet-lifecycle work. These helpers participate in the same hazard, lifetime, queue, and acceptance model as renderer-defined tasks.
@@ -137,20 +158,24 @@ Combined depth/stencil uploads select exactly one `Depth` or `Stencil` aspect an
 
 ## Source Map
 
-- `core/graphics/task_graph/task_graph.h`: public graph declaration API
-- `core/graphics/task_graph/task_desc.h`: task and resource-use descriptions
-- `core/graphics/task_graph/task_contract.h`: typed payload `record`/`accepted`/`discarded` requirements
-- `core/graphics/task_graph/compiler*.cpp`: analysis, queue policy, packetization, resource versions, and barriers
-- `core/graphics/task_graph/compiled_graph.h`: immutable compile result
-- `core/graphics/task_graph/packet_runtime*.cpp` and `packet_runtime_internal.h`: preflight, recording, concurrent submission, transactions, and rejection
-- `core/graphics/task_graph/persistent_state.*`: graph state carried across frames
-- `core/graphics/task_graph/timing_feedback.h`: queue-assignment scores and route-specific timing history
+- `core/task/gpu/scheduler.h`: GPU scheduler attach, record, submit, and device wait
+- `core/task/gpu/task_graph.h`: public graph declaration API
+- `core/task/gpu/task_desc.h`: task and resource-use descriptions
+- `core/task/gpu/task_contract.h`: typed payload `record`/`accepted`/`discarded` requirements
+- `core/task/gpu/compiler*.cpp`: analysis, queue policy, packetization, resource versions, ranges, and barriers
+- `core/task/gpu/compiled_graph.h`: immutable compile result
+- `core/task/gpu/packet_runtime*.cpp` and `packet_runtime_internal.h`: preflight, recording, concurrent submission, transactions, and rejection
+- `core/task/gpu/persistent_state.*`: graph state carried across frames
+- `core/task/gpu/timing_feedback.h`: queue-assignment scores and route-specific timing history
+- `core/task/gpu/README.md`: buffer byte-range contract
+- `core/graphics/rhi/resource.h`: `BufferRange`
 - `core/graphics/rhi/resource_state_selection.h`: operation-owned resource membership
 - `core/graphics/vulkan/command_buffer_resource_references.h`: retained command-buffer resource indexes
 - `core/graphics/vulkan/backend_context_device.cpp`, `device.cpp`, and `device_queue.cpp`: native and physical queue registration
 - `impl/ecs_render/renderer_frame_pipeline_graph*.cpp`: renderer graph construction
 - `impl/ecs_render/**/task_graph_*.cpp`: subsystem tasks
-- `tests/unit/graphics/task_graph_*.cpp`: graph unit coverage
+- `tests/unit/task/gpu/`: `nwb_gpu_task_tests`, including `task_graph_buffer_range_tests.cpp`
+- `tests/unit/graphics/buffer_range_*_tests.cpp`: native buffer-range state and handoff coverage
 - `tests/unit/ecs_graphics/task_graph_*_contract_tests.cpp`: renderer ownership contracts split by domain
 
 See [Renderer Frame Flow](Renderer-Frame-Flow) for the frame sequence and [Diagnostics and Telemetry](Diagnostics-and-Telemetry) for timing and failure reporting.

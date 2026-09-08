@@ -70,7 +70,7 @@ AVBOIT preparation can grow the shared instance and typed-material buffers used 
 
 ## GPU Task Graph Execution
 
-`render(framebuffer)` builds one bounded `GpuTaskGraph` rather than resolving a renderer-owned packet plan. Each renderer subsystem declares semantic work, resource uses, and external completions. The compiler then infers hazards, chooses compatible physical queues, forms packets, and places the state/ownership barriers and timeline waits needed to execute those declarations.
+`render(framebuffer)` builds one bounded `GpuTaskGraph` rather than resolving a renderer-owned packet plan. Each renderer subsystem declares semantic work, resource uses, and external completions. The compiler then infers hazards, chooses compatible physical queues, forms packets, and places the state/ownership barriers and timeline waits needed to execute those declarations. `GpuTaskScheduler` records and submits the compiled packets; CPU recording work uses the shared `CpuTaskScheduler`. Buffer uses may declare byte ranges so disjoint intervals do not create resource hazards.
 
 The shared deferred graph includes shadow preparation, per-frame uploads, G-buffer and CSG work, post-G-buffer normalization, AVBOIT, shadow visibility, caustics, surfel GI, deferred lighting, composite, presentation, optional history/readback tails, and recovery. The exact packet count is intentionally a compiler result: a task may merge with a compatible neighbor or split at a declared dependency, resource boundary, or explicit submission boundary.
 

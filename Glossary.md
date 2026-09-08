@@ -77,15 +77,15 @@ Project code supplies callbacks, creates an ECS world, registers systems, and de
 
 ## Project Runtime Context
 
-`ProjectRuntimeContext` is the bridge from project code to engine services. It gives project code access to graphics, input, asset loading, the mounted asset filesystem, worker systems, telemetry and perf hooks, shader path resolution, and quit requests.
+`ProjectRuntimeContext` is the bridge from project code to engine services. It gives project code access to graphics, input, asset loading, the mounted asset filesystem, the frame-owned CPU and GPU task schedulers, the loader-owned project task scope, telemetry and perf hooks, shader path resolution, and quit requests.
 
-## ThreadPool
+## CPU Task Scheduler
 
-`ThreadPool` runs ordinary queued tasks and caller-participating `parallelFor` ranges. Unexpected native-worker exceptions terminate at the native thread; the pool does not retain them for later `wait()` or `finish()`. Same-domain waits are rejected. Callback-free `drain()` is `noexcept` teardown and terminates if invoked from an execution on the same domain.
+`CpuTaskScheduler` is the shared CPU execution service owned by `Frame`. Systems own `CpuTaskScope` lifetimes and borrow the scheduler. Cost, priority, and main-thread targeting are independent options. Ready queues accept concurrent producers from any thread. Completion includes descendants and capture retirement. The retired `ThreadPool` and `JobSystem` APIs are gone. See [CPU Task Scheduler](CPU-Task-Scheduler).
 
-## JobSystem
+## GPU Task Scheduler
 
-`JobSystem` schedules dependency-linked jobs on an owned or borrowed `ThreadPool`. Handles include the exact system domain and node generation. Native worker failures terminate at the thread boundary; a failed running job publishes cancellation before its capture is destroyed. See [Runtime and ECS](Runtime-and-ECS#scheduler-domains).
+`GpuTaskScheduler` records and submits compiled GPU task-graph packets. It is a peer of the CPU scheduler: CPU completion does not imply GPU completion. `GraphicsRuntime` attaches it to the live device and detaches it before device destruction. See [GPU Task Graph](GPU-Task-Graph).
 
 ## ECS
 
@@ -167,7 +167,7 @@ A `QueueSubmissionToken` represents an accepted physical-queue submission and it
 
 ## GPU Task Graph
 
-`GpuTaskGraph` declares semantic GPU tasks, resource uses, and external completions. Its compiler reads one coherent declaration revision, infers hazards, assigns physical queues, forms packets, and plans barriers and ownership handoffs. Recording freezes that declaration for the plan and publishes exact immutable command-list recordings. Submission consumes those publications transactionally; accepted callbacks commit application-visible state, while exception cleanup terminalizes unaccepted work before rethrow. See [GPU Task Graph](GPU-Task-Graph).
+`GpuTaskGraph` declares semantic GPU tasks, resource uses, and external completions. Its compiler reads one coherent declaration revision, infers hazards, assigns physical queues, forms packets, and plans barriers and ownership handoffs, including buffer byte ranges. Recording freezes that declaration for the plan and publishes exact immutable command-list recordings. `GpuTaskScheduler` consumes those publications transactionally; accepted callbacks commit application-visible state, while exception cleanup terminalizes unaccepted work before rethrow. See [GPU Task Graph](GPU-Task-Graph).
 
 ## GPU Task Graph Packet
 

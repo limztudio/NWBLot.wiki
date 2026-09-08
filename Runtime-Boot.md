@@ -15,7 +15,7 @@ The runtime startup path is:
 7. Attach telemetry upload callback when a logger client is available.
 8. Set the window title and pipeline cache directory.
 9. Call `ConfigureProjectRuntime`, copy any project filesystem factory into graphics, then apply loader graphics options.
-10. Initialize frame, graphics, input, window, scheduling, telemetry, and platform state.
+10. Initialize frame, graphics, input, window, CPU/GPU task schedulers, telemetry, and platform state.
 11. Resolve the runtime resource mount directory.
 12. Mount the cooked `graphics` volume from `res` through `CreateFilesystem`.
 13. Register auto-collected asset codecs.
@@ -38,7 +38,7 @@ flowchart TD
     Logging["Initialize logging"]
     Frame["Create Core::Frame"]
     Configure["ConfigureProjectRuntime"]
-    Services["Initialize frame, graphics, input, jobs, telemetry"]
+    Services["Initialize frame, graphics, input, CPU/GPU tasks, telemetry"]
     Mount["Resolve resource directory<br/>mount graphics IFilesystem"]
     Assets["Register codecs<br/>create AssetManager"]
     Shaders["Load shader archive records"]
@@ -71,8 +71,7 @@ GPU crash reports are routed through a registered GPU crash sink. The crash pack
 - project update callback
 - project object arena
 - graphics object arena
-- project thread pool and job system
-- graphics scheduling resources
+- `CpuTaskScheduler` and `GpuTaskScheduler`
 - telemetry capture and upload plumbing
 - frame graph registry
 - render pass list
@@ -132,11 +131,12 @@ to a cooked virtual path. Renderer systems use that callback when they need to l
 
 The loader builds `ProjectRuntimeContext` after assets and shader archive records are ready. The context exposes:
 
-- `Core::Graphics& graphics`
+- `Core::GraphicsRuntime& graphics`
 - `Core::InputDispatcher& input`
 - `Core::Alloc::GlobalArena& objectArena`
-- `Core::Alloc::ThreadPool& threadPool`
-- `Core::Alloc::JobSystem& jobSystem`
+- `Core::CpuTaskScheduler& cpuTasks`
+- `Core::GpuTaskScheduler& gpuTasks`
+- `Core::CpuTaskScope& tasks`
 - `Core::Assets::AssetManager& assetManager`
 - `Core::Filesystem::IFilesystem& filesystem`
 - `Core::Telemetry::FrameGraphRegistry& frameGraphRegistry`
@@ -168,4 +168,4 @@ If project update returns failure or requests quit, the frame loop exits through
 
 Shutdown order matters because render passes, ECS systems, asset objects, graphics resources, and backend command work reference each other.
 
-The project world shutdown path removes frame graph contributors and render passes, waits for graphics jobs, waits for the graphics device to idle when available, clears the ECS world, and releases the world. The loader then lets project callbacks and engine-owned objects leave scope in a controlled order.
+The project world shutdown path removes frame graph contributors and render passes, waits for graphics work, waits for the graphics device to idle when available, joins the world CPU task scope while clearing the ECS world, and releases the world. The loader then lets project callbacks and engine-owned objects leave scope in a controlled order.

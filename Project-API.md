@@ -45,11 +45,12 @@ Testbed creates the initial world in the `ProjectTestbed` constructor, verifies 
 
 `ProjectRuntimeContext` provides engine services that project code is allowed to use:
 
-- graphics backend facade
+- graphics runtime
 - input dispatcher
 - project object arena
-- thread pool
-- job system
+- frame-owned `CpuTaskScheduler`
+- frame-owned `GpuTaskScheduler`
+- loader-owned project `CpuTaskScope`
 - typed asset manager
 - mounted `IFilesystem`
 - frame graph registry
@@ -71,7 +72,7 @@ The context is assembled by the loader after graphics initialization, cooked vol
 
 ## Testbed World Wiring
 
-Testbed creates a `Core::ECS::World` using the context object arena and thread pool. It then adds these systems:
+Testbed creates a `Core::ECS::World` using the context object arena and `cpuTasks`. It then adds these systems:
 
 - `MeshSystem`
 - `RendererSystem`
@@ -82,7 +83,7 @@ Testbed creates a `Core::ECS::World` using the context object arena and thread p
 The renderer is constructed with:
 
 - the world
-- `Core::Graphics`
+- `Core::GraphicsRuntime`
 - `AssetManager`
 - shader path resolver
 
@@ -114,7 +115,7 @@ Testbed also registers `RendererSystem` as a frame graph contributor so telemetr
 
 1. unregisters renderer frame graph contribution
 2. removes skinning, renderer, and UI render passes
-3. waits for graphics jobs
+3. waits for graphics work
 4. waits for the graphics device to idle when available
 5. clears the ECS world
 6. releases the world pointer

@@ -31,7 +31,8 @@ The loader keeps project code small. Projects supply the window title, preferred
 - input
 - asset manager
 - mounted `IFilesystem`
-- project `JobSystem` and `ThreadPool`
+- frame-owned `CpuTaskScheduler` and `GpuTaskScheduler`
+- loader-owned project `CpuTaskScope`
 - frame graph registry
 - perf session and perf-capture setter
 - telemetry hooks
@@ -51,30 +52,20 @@ Project code requests shutdown through `ProjectRuntimeContext::requestQuit`.
 - render pass execution
 - frame timing
 - project and graphics arenas
-- project and graphics worker pools
+- `CpuTaskScheduler` and `GpuTaskScheduler`
 - telemetry and frame graph capture
 
-The frame owns separate graphics and project scheduling resources. This lets renderer work and project work use different scheduling/arena domains while still being coordinated by a single frame loop.
+The frame owns one CPU scheduler and one GPU scheduler as peer execution services. Graphics, ECS worlds, and the loader borrow those services through scopes instead of creating private pools. See [CPU Task Scheduler](CPU-Task-Scheduler).
 
 ## Scheduler Domains
 
-`Core::Alloc::ThreadPool` and `Core::Alloc::JobSystem` are separate scheduling domains. The frame owns project and graphics instances, graphics orchestration uses `JobSystem`, and Vulkan internals use `ThreadPool` directly for fine-grained work. A `JobSystem` may own its backing pool or borrow one whose lifetime is controlled by the enclosing runtime object.
+`Core::CpuTaskScheduler` and `Core::GpuTaskScheduler` are the current execution services. The frame owns both. `GraphicsRuntime` borrows them, ECS worlds own a `CpuTaskScope` on the shared CPU scheduler, and the loader owns a project scope joined before callbacks unload.
 
-Unexpected native-worker exceptions terminate at the native thread. The pools do not capture, store, compare, or defer worker exceptions. Inline or caller-thread failures unwind to the shared application-entry boundary. `ScopeExit` owns non-throwing cleanup for prepared nodes, partial queue publication, and loader/frame shutdown.
+CPU cost, priority, and main-thread targeting are independent `CpuTaskOptions`. Ready queues accept concurrent producers from any thread. Completion includes the callback, descendants, and capture retirement. A CPU handle does not imply GPU completion.
 
-### ThreadPool
+Unexpected native-worker exceptions terminate at the native thread. The CPU scheduler does not capture, store, or defer them. Inline or caller-thread failures unwind to the shared application-entry boundary. Normal owner teardown joins outstanding work; during an existing exception unwind, loader, frame, graphics, and tool owners use callback-free `drain()` so the original exception reaches the application-entry boundary.
 
-Each worker has two work sources: ordinary queued tasks and the currently published `parallelFor` descriptor. Workers claim work under the task mutex and execute user code after releasing it. A parallel range has its own completion latch and remains published until the caller and every active helper have left it.
-
-`enqueueBatch` prepares the complete batch before publication and rolls back the entire batch if construction or queue publication fails; callers never observe a partially admitted batch. Nested ranges on the same pool run serially. Cross-pool nesting follows the pools' stable domain order, serializing a lower-or-equal domain reached from a higher one so two pools cannot form a cyclic nested wait. With zero workers, queued tasks and ranges run synchronously on the caller, so those failures unwind on that caller.
-
-`wait()` and `finish()` quiesce queued work. Calling either from an execution in that same pool throws instead of self-waiting. `drain()` is `noexcept` teardown: it quiesces outstanding work, and invoking it from an execution on the same domain terminates. Destruction calls `drain()`.
-
-### JobSystem
-
-A job handle carries the exact job-system domain, node index, and generation. Dependencies are published failure-atomically, completed handles are reusable only through a new generation, and ready dependents use work-first execution with bounded inline continuation depth.
-
-A failed running job publishes cancellation before its capture is destroyed, so reentrant destruction cannot admit replacement work. Queue capture destruction remains outside scheduler locks. A backing-pool execution cannot wait for a pending job in that JobSystem, and it cannot call `waitAll()`, `finish()`, or `drain()` for the domain it is currently servicing. Foreign, stale, invalid, and already completed handles are non-blocking. Normal owner teardown calls `finish()`; during an existing exception unwind, loader, frame, graphics, and tool owners use callback-free `drain()` so the original exception reaches the application-entry boundary.
+The retired `Alloc::ThreadPool` and `Alloc::JobSystem` APIs are gone. Do not restore split graphics/project pools or affinity-mask scheduling.
 
 ## ECS Infrastructure
 
@@ -86,7 +77,7 @@ A failed running job publishes cancellation before its capture is destroyed, so 
 - queries
 - message buffers
 - ticking
-- task scheduling integration
+- CPU task-scope integration
 
 `World` is the ownership source of truth. `Entity` is the component operation facade.
 
@@ -110,9 +101,9 @@ Important world operations:
 
 Component pools are created lazily. Adding the first component of a type creates the pool for that component type. Mutation versions are tracked per component pool, which lets systems observe when component data changed.
 
-`View<T...>` supports serial `each` iteration and thread-pool-backed `parallelEach`. The parallel form can take an explicit grain size and uses the view's anchor pool just like serial iteration, so single-component and multi-component views share the same candidate filtering behavior.
+`View<T...>` supports serial `each` iteration and `parallelEach` over a `CpuTaskScope`. The parallel form can take an explicit grain size and `CpuTaskOptions`, and it uses the view's anchor pool just like serial iteration, so single-component and multi-component views share the same candidate filtering behavior.
 
-Systems derive from `ISystem` and are stored in the world. The world scheduler ticks systems and tracks system access declarations. `RendererSystem` is both an ECS system and an `IRenderPass`; `MeshSkinningSystem` and `UiSystem` also participate in render pass ordering.
+Systems derive from `ISystem` and are stored in the world. World ticking submits system updates as CPU tasks and tracks system access declarations. `RendererSystem` is both an ECS system and an `IRenderPass`; `MeshSkinningSystem` and `UiSystem` also participate in render pass ordering.
 
 The ownership boundary is intentionally narrow: the loader owns shared services and the frame loop, while the project owns the ECS world and ticks it from the update callback.
 

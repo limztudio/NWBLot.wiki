@@ -16,7 +16,7 @@ The common application entry point owns the process-wide exception boundary. Pro
 
 First-party production C++ `catch` clauses belong only in `core/common/terminal_entry.h`. A source policy rejects local recovery, logging-and-continue, rollback-before-rethrow, and deferred worker-exception delivery. Cleanup should be RAII and failure-atomic. Irreversible publication must complete before a potentially throwing observer, and unwind cleanup must avoid callbacks that could replace the original exception.
 
-Scheduler owners call `finish()` during normal teardown to quiesce outstanding work. They use callback-free `drain()` while another exception is already unwinding. Native worker exceptions terminate at their thread; they are not stored for later observation at `finish()`.
+Scheduler owners join outstanding CPU work during normal teardown. They use callback-free `drain()` while another exception is already unwinding. Native worker exceptions terminate at their thread; they are not stored for later observation at `wait()`.
 
 ## Crash Capture
 
@@ -56,7 +56,8 @@ Several current engine rules matter when changing code:
 - Generated typed material accessors at binding `6` are the renderer's material-binding interface.
 - ECS infrastructure stays generic; production scene/content components live in `impl`.
 - Renderer camera state comes from scene camera components, not input/controller components.
-- `Graphics` owns a required backend for its lifetime; required local device access is treated as an invariant.
+- `GraphicsRuntime` owns a required backend for its lifetime; required local device access is treated as an invariant.
+- `Frame` owns one `CpuTaskScheduler` and one `GpuTaskScheduler`. Subsystems borrow those services; do not restore `ThreadPool`, `JobSystem`, or private worker pools.
 - Vulkan feature reporting must reflect enabled feature structs and loaded function pointers, not only extension names.
 - CPU/software Vulkan devices are rejected for windowed runtime initialization.
 - Asset and shader authored text files use CRLF line endings in the repository.
@@ -78,9 +79,9 @@ First-party code uses project wrappers from `global/` for standard-library facil
 
 ## Scheduler Failure Ownership
 
-`Alloc::ThreadPool` and `Alloc::JobSystem` no longer capture, store, or defer worker exceptions. Unexpected native-worker failures terminate at the native thread. Inline or caller-thread failures unwind to the application-entry boundary. The owning boundary still calls `finish()` outside of a task running on that same domain so outstanding work quiesces there.
+`CpuTaskScheduler` does not capture, store, or defer worker exceptions. Unexpected native-worker failures terminate at the native thread. Inline or caller-thread failures unwind to the application-entry boundary. The owning boundary still joins outside of a task whose completion is required by the wait.
 
-`drain()` is `noexcept` teardown: it waits for outstanding work without observers. A pool or job system must not wait for, finish, drain, or destroy itself from one of its own executions; those self-waits throw or terminate. A failed running job publishes cancellation before its capture is destroyed.
+`drain()` is `noexcept` teardown: it stops admission, skips queued callbacks, and waits for outstanding work without observers. A task cannot wait on itself, an ancestor, dependent work that needs its completion, or a scope containing any ancestor. Use `cancel()` plus `wait()` for ordinary scope cancellation; scope `drain()` aborts the shared service because application unwind is terminal. The retired `ThreadPool` and `JobSystem` APIs are gone. See [CPU Task Scheduler](CPU-Task-Scheduler).
 
 ## Material Invariants
 

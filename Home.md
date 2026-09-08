@@ -3,7 +3,7 @@
 NWBLot is a C++ engine with a cooked-asset runtime, an ECS scene model, and a Vulkan renderer.
 
 ```text
-author assets -> cook typed payloads -> mount a volume -> update an ECS world -> execute a GPU task graph
+author assets -> cook typed payloads -> mount a volume -> update an ECS world -> execute CPU and GPU tasks
 ```
 
 This wiki documents the contract on `main`: current build commands, file locations, APIs, and feature paths.
@@ -29,6 +29,7 @@ On Windows ARM64, the renderer selects compute-emulated mesh processing by defau
 - [Runtime Boot](Runtime-Boot): loader startup, resource mounting, and shutdown.
 - [Project API](Project-API): project callbacks and `ProjectRuntimeContext`.
 - [Runtime and ECS](Runtime-and-ECS): world ownership, systems, scene content, skinning, and UI.
+- [CPU Task Scheduler](CPU-Task-Scheduler): shared CPU execution, scopes, heterogeneous placement, and profiling.
 - [Frame Life Cycle](Frame-Life-Cycle): one frame from project update through presentation.
 
 ## Assets
@@ -48,7 +49,7 @@ On Windows ARM64, the renderer selects compute-emulated mesh processing by defau
 - [Renderer](Renderer): subsystem overview and data flow.
 - [Renderer Frame Flow](Renderer-Frame-Flow): preparation, declaration, recording, submission, and presentation.
 - [Renderer Feature Paths](Renderer-Feature-Paths): mesh, ray, shadow, caustic, and surfel-GI selection.
-- [GPU Task Graph](GPU-Task-Graph): dependency analysis, physical queues, packets, barriers, and recovery.
+- [GPU Task Graph](GPU-Task-Graph): GPU scheduler, dependency analysis, physical queues, packets, barriers, byte ranges, and recovery.
 - [Bindless Descriptor Heap](Bindless-Descriptor-Heap): the required descriptor-buffer transport and shader ABI.
 - [HDR10 Presentation](HDR10-Presentation): HDR10 opt-in and SDR fallback.
 - [CSG and Transparency](CSG-and-Transparency): interval rendering, AVBOIT, and refraction.
