@@ -201,6 +201,8 @@ CTest presets belong to full configure presets. A focused test run uses `-R`:
 ```powershell
 cmake --build --preset windows-clang-arm64-dbg --target nwb_global_tests
 ctest --preset windows-clang-arm64-dbg -R "^nwb_global_tests$"
+ctest --preset windows-clang-arm64-dbg -R "^nwb_cpu_task_tests$"
+ctest --preset windows-clang-arm64-dbg -R "^nwb_gpu_task_tests$"
 ```
 
 The test tree is organized as:

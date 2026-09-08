@@ -51,7 +51,7 @@ Once the frame loop is running, each frame looks like this:
 
 1. Update platform state.
 2. Update input state.
-3. Call the project update callback (the project ticks its own ECS world here).
+3. Pump main-thread CPU tasks, then call the project update callback (the project ticks its own ECS world here).
 4. Let registered render passes prepare resources.
 5. Record and submit graphics commands.
 6. Present the swapchain backbuffer.
