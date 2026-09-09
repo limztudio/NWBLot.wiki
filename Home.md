@@ -52,7 +52,8 @@ On Windows ARM64, the renderer selects compute-emulated mesh processing by defau
 - [GPU Task Graph](GPU-Task-Graph): GPU scheduler, dependency analysis, physical queues, packets, barriers, byte ranges, and recovery.
 - [Bindless Descriptor Heap](Bindless-Descriptor-Heap): the required descriptor-buffer transport and shader ABI.
 - [HDR10 Presentation](HDR10-Presentation): HDR10 opt-in and SDR fallback.
-- [CSG and Transparency](CSG-and-Transparency): interval rendering, AVBOIT, and refraction.
+- [CSG and Transparency](CSG-and-Transparency): interval rendering, AVBOIT, and camera refraction.
+- [Reflections](Reflections): hybrid screen-space and hardware reflection routing, filtering, and statistics.
 
 ## Operations
 

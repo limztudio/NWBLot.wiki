@@ -72,6 +72,10 @@ Both use the same Fresnel and Beer-Lambert optical helpers, target refractive in
 
 Photon emission alternates complementary checkerboard halves of the full grid across frames. The shared accumulator and resolve preserve energy while reducing the current-frame photon count. See [CSG and Transparency](CSG-and-Transparency).
 
+## Camera Refraction
+
+Transparent materials with a surface IOR above 1.0001 participate in camera-visible refraction. A depth-tested capture retains one primary refractive instance per pixel and removes it from AVBOIT accumulation; the resolve owns its optical transmission through either the scene TLAS with bounded ray queries or a screen-space depth march. Hardware tracing and the whole feature are project toggles that default to enabled and degrade without changing capability reporting. See [CSG and Transparency](CSG-and-Transparency#camera-refraction).
+
 ## Surfel Global Illumination
 
 Diffuse GI uses one persistent surfel field with two trace backends:
@@ -84,6 +88,12 @@ The field stores world position, normal, directional irradiance, age, and hash l
 The trace is progressive. Bootstrap updates every selected surfel; steady state updates one quarter per frame. History is a bounded running mean, and stale surfels are recycled. A stable scene therefore improves over time, but no fixed number of frames guarantees a complete image. If the selected backend or its resources are unavailable, alpha-zero irradiance falls back to hemi-ambient for that frame; waiting alone does not enable a failed path.
 
 The active reduction uses groupshared memory rather than assuming one 64-lane subgroup. See [Platform and GPU Support](Platform-and-GPU-Support#temporal-surfel-gi) for the current temporal constants.
+
+## Reflections
+
+Reflections combine hierarchical screen-space tracing with a bounded hardware ray queue. `ReflectionTraceMode` selects `Disabled`, `ScreenSpace`, `Hardware`, or the default `Hybrid` route per frame; Hybrid continues unresolved or uncertain screen samples through hardware. A min/max visible-depth pyramid prunes screen traversal, temporal accumulation and separate spatial filtering reuse accepted radiance, and reflected paths that enter authored optical volumes transport bounded secondary transmission.
+
+Material surface hooks supply RGB specular F0 and perceptual roughness through a dedicated G-buffer target, so reflection quality stays material-driven. Reflection radiance for opaque surfaces and primary glass is published by one graph domain and consumed by composite and the refraction resolve. Hardware preparation failure dispatches a prepared fallback pipeline while retaining the declared resource set. See [Reflections](Reflections).
 
 ## Texture Upload Format
 

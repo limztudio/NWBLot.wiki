@@ -178,11 +178,21 @@ The persistent surfel field, snapshots, indirect arguments, first-use clear, cou
 
 Surfel GI is progressive. The bootstrap frame updates every selected surfel; steady state updates one quarter per frame and retains a bounded running mean. Stable scenes improve over time, but motion and surfel recycling continue to change the result, and no fixed frame count guarantees convergence. See [Platform and GPU Support](Platform-and-GPU-Support#temporal-surfel-gi).
 
+## Reflection Radiance
+
+`DeclareReflectionTasks` owns one graph domain that classifies eligible opaque and glass pixels, builds and reduces the min/max visible-depth pyramid, dispatches screen tracing and the bounded hardware continuation through indirect arguments, applies temporal accumulation and separate spatial filtering, and publishes opaque and glass radiance targets. Hardware reads import the frozen scene, material, and lighting declarations from the shared trace sets; when hardware preparation is not ready the domain dispatches its prepared fallback pipeline, logs the substitution once, and keeps the declared resource set conservative.
+
+Resource handles and descriptor slots are copied into a frame snapshot before declaration, so only parameter values vary per frame and no recording callback consults live resource owners. The domain imports feedback state, frozen selectors, and statistics readback; accepted packets publish radiance, feedback, and completed-frame counters, while discarded packets leave prior history untouched. See [Reflections](Reflections).
+
+## Refraction Resolve
+
+When transparent renderers and refraction or reflection work exist, the AVBOIT domain declares the primary-refractor capture after opaque visibility and transparent CSG intervals are ready. The resolve task declares reads on captured identity/depth/normal/IOR, opaque color, reflection radiance, world position, camera depth, AVBOIT accumulations, and the foreground attachments, then writes the resolved transmission target. On ray-query hardware it shares the scene TLAS and material trace sets; otherwise it uses the prepared screen-space fallback. Its dependencies join reflection completion, the AVBOIT final task, and surfel GI, so glass pixels receive transmitted reflection and GI without unordered reads. See [CSG and Transparency](CSG-and-Transparency#camera-refraction).
+
 ## Deferred Lighting and Composite
 
 After material, CSG, shadow, caustic, and surfel GI work, deferred lighting reads scene buffers, G-buffer/deferred targets, shadow visibility, caustic irradiance, and surfel indirect irradiance.
 
-The composite pass combines opaque and AVBOIT output into linear `compositeColor`. The graph places deferred lighting, composite, and the terminal presentation task on compatible physical queues while retaining their declared resource and completion dependencies. SDR uses the presentation attachment's sRGB conversion, while HDR10 converts Rec.709 scene color to Rec.2020/PQ before writing the 10-bit surface. The optional lagged-lighting path instead consumes prior accepted ray-effect history; see [Frame-lagged async lighting](#frame-lagged-async-lighting) and [HDR10 Presentation](HDR10-Presentation).
+The composite pass combines opaque output, reflection radiance, AVBOIT accumulation, and the refraction resolve into linear `compositeColor`. The graph places deferred lighting, composite, and the terminal presentation task on compatible physical queues while retaining their declared resource and completion dependencies. SDR uses the presentation attachment's sRGB conversion, while HDR10 converts Rec.709 scene color to Rec.2020/PQ before writing the 10-bit surface. The optional lagged-lighting path instead consumes prior accepted ray-effect history; see [Frame-lagged async lighting](#frame-lagged-async-lighting) and [HDR10 Presentation](HDR10-Presentation).
 
 Once the frame's GPU work is recorded and submitted, device garbage collection resolves the global bindless descriptor heap's retired slots with `device->getDescriptorHeap().collectRetired()`. A slot freed during scene mutation returns to the free list only after every earlier command-buffer heap use has completed on its queue timeline or been discarded. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 

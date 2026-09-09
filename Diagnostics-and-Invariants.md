@@ -89,7 +89,9 @@ Material metadata fields are defined by `impl/assets_material/metadata.h`, inclu
 
 Material metadata requires a cook-resolved `bxdf`. A material declares exactly one of `surface` or explicit `shaders`: the `surface` path generates the material pixel shader and assigns the shared engine mesh shader, while `shaders` remains the explicit stage map.
 
-`refractive` is a caster classification, not a replacement for `transparent`. The material `.surface` hook returns `refractionIor`, `shadowAbsorptionTint`, and `renderCoverage`.
+`refractive` is a caster classification, not a replacement for `transparent`. The material `.surface` hook returns `refractionIor`, `shadowAbsorptionTint`, and `renderCoverage`. A transparent surface with `refractionIor` above 1.0001 becomes a camera-refraction primary: the renderer retains at most one primary per pixel, omits it from AVBOIT occupancy/extinction/color accumulation, and resolves its transmission separately. `renderCoverage` is the legacy AVBOIT opacity parameter, not an optical transmission mask, so clear glass may report zero coverage.
+
+Reflection and presentation settings are external control boundaries: `ValidateReflectionSettings` and `ValidatePresentationSettings` reject invalid values before they reach shaders, history state, or the display transform.
 
 Material-bind parsing normalizes typed block declarations into structs and instances, clears parser output state between parses, enforces unique symbols, and requires string-only bind-attribute arguments.
 

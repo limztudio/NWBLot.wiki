@@ -218,6 +218,8 @@ Window-capture and hardware-dependent tests need a usable display and compatible
 
 The renderer requires `VK_EXT_descriptor_buffer`. Vulkan smoke coverage may skip on devices that cannot satisfy the renderer's required feature set. Use debug GPU validation for Vulkan correctness checks and inspect the generated logs in addition to the process exit status.
 
+Reflection and refraction coverage runs as capture smokes against the `nwb_reflection_smoke` and `nwb_refraction_smoke` fixtures: `nwb_reflection_capture_smoke` plus per-suite variants (`rough`, `temporal`, `optical`, `feedback`, `feedback-diagnostics-off`), `nwb_reflection_gpudbg_capture_smoke`, and `nwb_refraction_capture_smoke`/`nwb_refraction_gpudbg_capture_smoke`. Suites select route, budget, and filter cases explicitly, validate accepted-route diagnostics and actual framebuffer content, and skip on adapters without the required hardware ray queries. `tests/smoke/REFLECTION.md`, `tests/smoke/REFLECTION_PERFORMANCE.md`, and `docs/refraction.md` document their contracts.
+
 ## Testbed assets
 
 Building `testbed` automatically builds `nwb_pipeline` and cooks assets from:

@@ -127,7 +127,7 @@ Material and shader interface names must match, and stable authored instance ide
 
 ## Material Surface
 
-A material surface is an authored `.surface` hook that defines a material's base color, normal, alpha, BXDF parameters, shadow transmittance, and shader-side refraction values. The cook wraps it with engine authoring code and the material `.bind` interface to generate the G-buffer pixel shader, and may also reuse it for transparent AVBOIT passes, shadow transmittance dispatch, and refractive caustics.
+A material surface is an authored `.surface` hook that defines a material's base color, normal, alpha, BXDF parameters, specular F0, perceptual roughness, shadow transmittance, and shader-side refraction values. The cook wraps it with engine authoring code and the material `.bind` interface to generate the G-buffer pixel shader, and may also reuse it for transparent AVBOIT passes, shadow transmittance dispatch, refractive caustics, and reflection shading.
 
 ## BXDF
 
@@ -144,6 +144,14 @@ CSG means constructive solid geometry. NWBLot includes renderer support for CSG 
 ## AVBOIT
 
 AVBOIT is the renderer's transparency path for order-independent transparency. It is kept consistent with the opaque material helper logic and has dedicated smoke coverage.
+
+## Reflection Trace Mode
+
+The reflection trace mode selects how the renderer produces reflection radiance: `Disabled` writes identity outputs, `ScreenSpace` traces a hierarchical min/max depth pyramid, `Hardware` admits pixels into a bounded ray queue, and the default `Hybrid` continues unresolved or uncertain screen samples through hardware.
+
+## Optical Volume
+
+An optical volume is authored transparent geometry with a surface IOR above 1.0001. Renderer paths transport bounded secondary transmission through it: camera refraction resolves the primary per-pixel volume, and reflections trace entry, exit, and absorption when a reflected path enters one. Coincident volume handling is shared across render paths.
 
 ## Shadow Transmittance
 

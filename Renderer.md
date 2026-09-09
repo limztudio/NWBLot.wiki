@@ -15,10 +15,11 @@ This page is the subsystem overview. For the exact per-frame sequence, see [Rend
 - `RendererDeferredSystem`
 - `RendererAvboitSystem`
 - `RendererRayTracingSystem`
+- `RendererReflectionSystem`
 
 The renderer validates and recreates frame targets when dimensions, sample count, or presentation framebuffer compatibility changes. Pipeline caches must include framebuffer/render-target compatibility, not only material or shader identity.
 
-The implementation is organized by renderer domain under `impl/ecs_render`: `kernel`, `shared`, `shader`, `mesh`, `material`, `deferred`, `csg`, `avboit`, and `raytrace`. Public renderer state is also split into per-concern state groups so the subsystem code keeps ownership local while `RendererSystem` remains the coordinator.
+The implementation is organized by renderer domain under `impl/ecs_render`: `kernel`, `shared`, `shader`, `mesh`, `material`, `deferred`, `csg`, `avboit`, `optics`, `raytrace`, and `reflection`. Public renderer state is also split into per-concern state groups so the subsystem code keeps ownership local while `RendererSystem` remains the coordinator.
 
 State groups owned by `RendererSystem` include:
 
@@ -117,6 +118,12 @@ Transparent rendering stays material-driven and shares scene lighting data with 
 Surface-authored transparent materials carry cook-generated AVBOIT occupancy, extinction, and accumulate pixel shaders. Those shaders evaluate the same material `.surface` hook, and the accumulate shader dispatches the material BXDF for the transparent fragment before applying AVBOIT accumulation. Transparent materials authored with explicit `shaders` use the fixed transparent shaders.
 
 The renderer clears AVBOIT targets when transparent renderers exist or when stale transparent target data needs clearing after a previous transparent frame.
+
+Transparent materials with a surface IOR above 1.0001 also participate in camera-visible refraction. A capture pass retains one primary refractive instance per pixel and removes it from AVBOIT accumulation; a separate resolve owns its transmission through a bounded hardware TLAS trace or a screen-space depth march. See [CSG and Transparency](CSG-and-Transparency#camera-refraction).
+
+## Reflections
+
+Reflections combine hierarchical screen-space tracing with a bounded hardware ray queue under one graph domain. `RendererSystem::setReflectionSettings` applies `ReflectionSettings`: the `Disabled`, `ScreenSpace`, `Hardware`, and `Hybrid` (default) trace modes, temporal and spatial filtering, budgets, and analytic environment colors for exterior misses. The domain publishes opaque and glass radiance targets from accepted packets only, exposes completed-frame traversal counters through `tryGetLatestReflectionStatistics`, and degrades to a prepared fallback pipeline when hardware preparation is not ready. See [Reflections](Reflections).
 
 ## Ray Tracing and Shadows
 

@@ -42,6 +42,7 @@
 - [Renderer Feature Paths](Renderer-Feature-Paths)
 - [Bindless Descriptor Heap](Bindless-Descriptor-Heap)
 - [CSG and Transparency](CSG-and-Transparency)
+- [Reflections](Reflections)
 
 ## Operations
 

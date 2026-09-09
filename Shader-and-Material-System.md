@@ -80,10 +80,10 @@ The resolver returns a cooked virtual path, which is then loaded through `AssetM
 
 Material authoring splits surface description from lighting:
 
-- `.surface` defines `nwbMaterialSurface()`, the per-material hook that reads typed material data and returns base color, normal, alpha, BXDF parameters, shadow transmittance, and shader-side refraction values.
+- `.surface` defines `nwbMaterialSurface()`, the per-material hook that reads typed material data and returns base color, normal, alpha, BXDF parameters, specular F0, perceptual roughness, shadow transmittance, and shader-side refraction values. The engine packs F0 and roughness into a dedicated G-buffer target for deferred lighting and reflection shading, and captures the same values for primary glass.
 - `.bxdf` defines `NWB_DEFERRED_BXDF_FUNCTION(NwbBxdfSurface surface, int2 pixel)`, the lighting model for surfaces using that material.
 
-Shader-side surface color, BXDF color, AVBOIT color, shadow transmittance, caustic transmission, and GI albedo paths use half-precision values where the contract supports it. Color-bearing raster payloads, G-buffer base-color and packed-normal outputs, AVBOIT accumulation, deferred presentation output, and ImGui color interfaces use `half4`; world positions and other geometry-sensitive interfaces remain float. Material `.bind` files can declare `half`, `half2`, `half3`, and `half4` fields; generated shader accessors unpack those from the typed material storage. Hardware ray payloads may keep float lanes for packing stability, then narrow back to the shared half-precision hit contracts at the producer boundary.
+Shader-side surface color, BXDF color, AVBOIT color, specular F0, perceptual roughness, shadow transmittance, caustic transmission, and GI albedo paths use half-precision values where the contract supports it. Color-bearing raster payloads, G-buffer base-color and packed-normal outputs, AVBOIT accumulation, deferred presentation output, and ImGui color interfaces use `half4`; world positions and other geometry-sensitive interfaces remain float. Material `.bind` files can declare `half`, `half2`, `half3`, and `half4` fields; generated shader accessors unpack those from the typed material storage. Hardware ray payloads may keep float lanes for packing stability, then narrow back to the shared half-precision hit contracts at the producer boundary.
 
 For materials that declare `surface`, the cook generates a G-buffer pixel shader from:
 

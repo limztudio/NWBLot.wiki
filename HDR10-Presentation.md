@@ -44,6 +44,16 @@ Scene rendering, deferred composition, and AVBOIT retain linear radiance until t
 
 The SDR path remains the existing sRGB presentation path. HDR-aware opaque and AVBOIT shading preserve linear RGB highlights above one until final presentation; alpha remains bounded coverage. ImGui is encoded separately as sRGB-to-linear Rec.2020/PQ at a 203-nit paper white, so UI is not accidentally interpreted as linear scene radiance.
 
+## Presentation Settings
+
+`PresentationSettings` in `impl/ecs_render/deferred/presentation_settings.h` controls the display transform at the presentation boundary and is applied through `RendererSystem::setPresentationSettings`:
+
+- `toneMap`: `LinearClamp` or `Reinhard` (default).
+- `exposure`: linear multiplier applied at presentation for both output formats (default 1).
+- `shoulder`: SDR curve shoulder (default 0.65).
+
+Scene lighting, transparency, refraction, and reflections always exchange linear radiance; exposure applies at presentation for both output formats. Tone map and shoulder select the SDR display transform only. HDR10 retains its calibrated reference-white/mastering-peak shoulder and PQ encoding instead of applying a second SDR curve. `ValidatePresentationSettings` rejects non-finite or out-of-range values before they reach the presentation pass.
+
 ## Verification
 
 `nwb_graphics_presentation_tests` covers surface-format selection: HDR10 is preferred when available, SDR is selected when HDR10 is unavailable or its colorspace extension was not enabled, and unsupported surfaces are rejected. HDR policy also has ECS/AVBOIT coverage. Run the normal full Linux debug verification described in [Build and Verification](Build-and-Verification).

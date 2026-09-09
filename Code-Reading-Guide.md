@@ -98,9 +98,11 @@ Read feature domains next:
 - `impl/ecs_render/deferred/`: G-buffer, lighting, composite, and presentation
 - `impl/ecs_render/csg/`: CSG resources and interval work
 - `impl/ecs_render/avboit/`: transparency targets and tasks
-- `impl/ecs_render/raytrace/`: shadows, caustics, software BVHs, hardware RT, and surfel GI
+- `impl/ecs_render/raytrace/`: shadows, caustics, software BVHs, hardware RT, refraction resolve, and surfel GI
+- `impl/ecs_render/optics/`: coincident refractive-volume resolution shared by render paths
+- `impl/ecs_render/reflection/`: reflection settings, graph domain, postprocess, feedback, history, sampling, and statistics
 
-`impl/ecs_render/raytrace/raytracing_system.cpp` coordinates ray-effect feature paths.
+`impl/ecs_render/raytrace/raytracing_system.cpp` coordinates ray-effect feature paths; `impl/ecs_render/reflection/reflection_system.cpp` and `task_graph_reflection.cpp` own the reflection domain. The shared shader-side contracts live beside the compute shaders under `impl/assets/graphics/reflection/` and `impl/assets/graphics/raytrace/`.
 
 ## 7. GPU Task Graph
 

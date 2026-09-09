@@ -94,7 +94,7 @@ There is no `asset.alpha` material metadata field in the current schema.
 
 The AVBOIT references are all-or-none: transparent materials require all three pass shaders, and opaque materials require none. That invariant is checked while building, serializing, and loading a material asset.
 
-`refractive` is a caster classification for refractive shadow and caustic work. It is separate from `transparent`; the material `.surface` hook supplies refraction and transmission values.
+`refractive` classifies a material as a refractive caster for shadow and caustic work and, when its surface IOR exceeds 1.0001, as a camera-refraction primary. It is separate from `transparent`; the material `.surface` hook supplies refraction and transmission values.
 
 `interface`, `surface`, `bxdf`, and explicit stage `shaders` are material-authored policy paths and use the `project/` virtual root. Cook-generated engine stages are assigned by the material cook, not authored through those metadata fields.
 

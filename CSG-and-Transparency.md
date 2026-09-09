@@ -180,6 +180,19 @@ flowchart TD
     Transparent --> Prepare --> Clear --> Csg --> Occupancy --> Warp --> Extinction --> Integration --> Accumulate --> Composite
 ```
 
+## Camera Refraction
+
+Transparent materials with a surface IOR above 1.0001 participate in camera-visible refraction. `RendererSystem::setRefractionEnabled(false)` restores ordinary AVBOIT, and `setRefractionHardwareTracingEnabled(false)` selects the screen-space route without changing device capability reporting. Both settings default to enabled.
+
+The renderer retains one primary refractive instance per pixel. A depth-tested raster pass captures its normal, IOR, absorption tint, and transparent-pass instance identity after opaque visibility and transparent CSG intervals are ready. The primary instance is omitted from AVBOIT occupancy, extinction, and color accumulation; the resolve owns its optical transmission. Other transparent fragments accumulate into foreground or background attachments according to the captured primary depth, so foreground particles and panels keep their camera pixels. Clear glass may have zero `renderCoverage`: coverage is the legacy AVBOIT opacity parameter, not an optical transmission mask.
+
+The resolve has two capability-selected forms:
+
+- hardware: the shared scene TLAS associates the raster entry with an instance, finds the volume exit, and traces the transmitted background. The usual path issues three nearest-hit queries; the bounded loop permits at most seven, including internal reflections and additional ordinary transparent background layers. Absorption uses the traveled distance inside the primary volume with Fresnel transmission at entry and exit, and opaque screen color is reused only after validating visibility against the G-buffer.
+- screen: no ray-query work. At most 24 depth-march steps with a straight-through fallback when no usable screen hit is established; without a geometric exit, absorption uses a documented unit-thickness sheet approximation. CSG primaries also use this route because the raw triangle TLAS does not encode boolean-cut exits.
+
+Capture and resolve run at full resolution for sharp glass. The default-format targets add roughly 42 bytes per pixel alongside existing AVBOIT resources. Every resolve thread checks the capture mask first, so pixels without a refractor issue no rays. Resizing replaces the complete target generation; disabling refraction clears captured identity/depth and resolved validity. The current version has no dispersion, rough-transmission sampling, denoising, reflected radiance lobe, or arbitrary nested media stacks; these are deliberate quality limits. See `docs/refraction.md` for the full contract and [Reflections](Reflections) for the reflection radiance the resolve consumes.
+
 ## Editing Invariant
 
 Deformable editing and CSG changes must keep preview and commit viability aligned across sequential cuts. CPU-side rebuild or remesh behavior should be deterministic, and wall/cap handling must preserve attributes needed by rendering.

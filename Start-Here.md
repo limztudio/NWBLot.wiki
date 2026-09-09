@@ -82,7 +82,7 @@ The Testbed project creates a scene with camera state, renderable objects, light
 
 ### Render
 
-The renderer reads ECS state and cooked assets. It prepares frame targets, material pipelines, mesh resources, skinning work, CSG state, transparent passes, shadows, refractive caustics, and composite work.
+The renderer reads ECS state and cooked assets. It prepares frame targets, material pipelines, mesh resources, skinning work, CSG state, transparent passes with camera refraction, shadows, refractive caustics, reflections, and composite work.
 
 The graphics backend then executes command lists through Vulkan.
 
