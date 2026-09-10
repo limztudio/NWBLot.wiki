@@ -193,6 +193,33 @@ The resolve has two capability-selected forms:
 
 Capture and resolve run at full resolution for sharp glass. The default-format targets add roughly 42 bytes per pixel alongside existing AVBOIT resources. Every resolve thread checks the capture mask first, so pixels without a refractor issue no rays. Resizing replaces the complete target generation; disabling refraction clears captured identity/depth and resolved validity. The current version has no dispersion, rough-transmission sampling, denoising, reflected radiance lobe, or arbitrary nested media stacks; these are deliberate quality limits. See `docs/refraction.md` for the full contract and [Reflections](Reflections) for the reflection radiance the resolve consumes.
 
-## Editing Invariant
+## Deformable CSG Editing
 
-Deformable editing and CSG changes must keep preview and commit viability aligned across sequential cuts. CPU-side rebuild or remesh behavior should be deterministic, and wall/cap handling must preserve attributes needed by rendering.
+Deformable editing keeps preview and commit viability aligned across sequential cuts. Both paths run one deterministic CPU-side rebuild (`impl/ecs_csg/deform_*`), so a previewed shape either commits identically or fails with the same viability reason. There is no separate preview mesher: preview rebuilds into scratch storage, commit rebuilds into scratch with the same pipeline and then copies the result into global storage.
+
+Domain split on `main`:
+
+- `deform_types.h` — shared POD and thresholds. `CsgDeformVertex` (position, normal, tangent, `uv0`, color), `CsgDeformTriangle`, `CsgDeformShape` (shape type, world-to-shape transform, packed `parameter0`), `CsgDeformCutDesc` (shape plus active flag), `CsgDeformBuildOptions` (`distanceEpsilon`, `fillCaps`), `CsgDeformViability` plus `CsgDeformViabilityReason`, and `CsgDeformStats`. One threshold table serves every stage (default distance epsilon `0.00001`, normalize/area/denominator epsilons, `1 << 20` vertex/triangle capacity caps, edge-key and loop constants), plus the canonical edge key that keeps `(a, b)` and `(b, a)` identical for walls and caps.
+- `deform_validator` — input gate shared by preview and commit: finite-vertex checks over all attributes, index-topology validation, and option validation. Rejects empty input, non-finite data, bad topology, bad epsilon/options, and oversized meshes before any cutter, wall, or cap work runs.
+- `deform_cutter_field` — cutter classification and per-vertex signed distances for plane, box, sphere, and capsule, mirroring the GPU SDF evals, with the shared epsilon snap (`|distance| <= epsilon` reads as zero). Unknown shape types and non-finite cutter state report `InvalidCutter`.
+- `deform_wall_builder` — seam-safe, attribute-aware wall handling. Splits triangles at the zero crossing through the shared edge cache (source vertices are never welded), interpolates position, normal, tangent, UV, and color for new edge vertices, and emits the kept side (`distance >= 0` after the snap).
+- `deform_cap_builder` — cut-boundary cap fill. Collects boundary edges from the wall output, links them into deterministic loops, validates loop closure and uniqueness, derives the cap normal, enforces the single cap-orientation rule, and emits a deterministic fan. Unclosable or degenerate loops report `CapLoopFailed`.
+- `deform_pipeline` — sequential-cut orchestration (`CsgDeformPipeline::RebuildSequentialCuts`). Copies the input into the output buffers, then applies each active cut in order as one wall rebuild plus one cap fill (when `fillCaps` is set). Enforces capacity caps and non-empty-kept-geometry after every cut, re-checks output finiteness, and publishes viability plus stats.
+- `deform_edit` — stable facade preserving the existing include path: `CheckCsgDeformCutsViability`, `PreviewCsgDeformCuts` (scratch out-buffers), and `CommitCsgDeformCuts` (same scratch rebuild, then copy to global out-buffers).
+
+Cutter shapes pack the same fields as the shader cutters (`parameter0`: plane xyz normal plus w distance; box xyz half extents; sphere x radius; capsule x radius plus y half height).
+
+Viability reasons: `Ok`, `EmptyInput`, `NonFiniteInput`, `InvalidTopology`, `InvalidCutter`, `CapLoopFailed`, `NoKeptGeometry`, `TooLarge`. Stats report input/output vertex and triangle counts plus applied-cut and cap-triangle counts.
+
+```mermaid
+flowchart TD
+    Facade["Check / Preview / Commit facade"]
+    Validate["Validator: finite input, topology, options"]
+    Loop["For each active cut in order"]
+    Wall["Wall builder: epsilon snap, edge-cache split, kept side"]
+    Cap["Cap builder: boundary loops, orientation check, fan fill"]
+    Publish["Publish viability and stats"]
+
+    Facade --> Validate --> Loop --> Wall --> Cap --> Loop
+    Cap --> Publish
+```
