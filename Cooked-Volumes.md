@@ -38,7 +38,7 @@ This avoids leaving partially written runtime assets in the final `res` director
 - `filesystem.h` defines `IFilesystem` and resource-free file cursors.
 - `factory.h` owns `FilesystemFactory` and `CreateFilesystem`.
 - `volume_types.h` defines the shared mount and build descriptions.
-- `volume_file_system.h` is the default segmented backend. It owns the mounted segment list, metadata index, direct file operations, and compaction.
+- `volume_file_system.h` is the default segmented backend. It owns the mounted segment list, metadata index, direct file operations, and compaction (segment-compaction itself lives in `core/filesystem/volume_segment_compact.cpp` with I/O in `core/filesystem/volume_io.cpp`).
 - `volume_build.h` provides `BuildVolume` for the all-in-memory case: write a supplied file map into an isolated staged volume, flush it, then publish it.
 - `volume_staging.h` owns stage-directory cleanup plus staged-segment promotion, backup, and rollback behavior.
 

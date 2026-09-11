@@ -78,4 +78,4 @@ Route and filter controls stay explicit; single-adapter measurements do not chan
 
 - `impl/ecs_render/reflection/`: settings, system, task-graph declaration, postprocess, feedback, history, sampling sequence, and statistics readback.
 - `impl/assets/graphics/reflection/`: Slang compute shaders and shared constants for classify, build args, depth reduce, hardware resolve, temporal, and spatial passes.
-- Frame wiring: `impl/ecs_render/renderer_frame_pipeline_graph.cpp` declares the reflection domain between lighting work and composite, and the refraction resolve depends on its completion.
+- Frame wiring: `impl/ecs_render/renderer_frame_pipeline_graph.cpp` (with the deferred/lighting stage builders under `impl/ecs_render/deferred/`) declares the reflection domain between lighting work and composite, and the refraction resolve depends on its completion.

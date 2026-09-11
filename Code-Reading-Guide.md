@@ -85,8 +85,8 @@ Start with:
 - `impl/ecs_render/module.cpp`
 - `impl/ecs_render/renderer_frame_pipeline.h`
 - `impl/ecs_render/renderer_frame_pipeline.cpp`
-- `impl/ecs_render/renderer_frame_pipeline_resources.cpp`
-- `impl/ecs_render/renderer_frame_pipeline_graph.cpp`
+- `impl/ecs_render/renderer_frame_pipeline_resources.cpp` (`resetFrameTaskState` lives here)
+- `impl/ecs_render/renderer_frame_pipeline_graph.cpp` plus the focused stage builders (`impl/ecs_render/deferred/*_builder.*`, `impl/ecs_render/csg/transparent_csg_interval_builder.*`, `impl/ecs_render/avboit/clear_chain_builder.*` and `avboit_pass_upload_helper.*`, `impl/ecs_render/raytrace/hardware_caustics_stage_builder.*`)
 - `impl/ecs_render/renderer_frame_pipeline_execute.cpp`
 
 `RendererSystem` is declared in `impl/ecs_render/module.h`. The frame-pipeline files show validation, immutable frame snapshots, graph declaration, native execution, and accepted-state updates.
@@ -102,7 +102,7 @@ Read feature domains next:
 - `impl/ecs_render/optics/`: coincident refractive-volume resolution shared by render paths
 - `impl/ecs_render/reflection/`: reflection settings, graph domain, postprocess, feedback, history, sampling, and statistics
 
-`impl/ecs_render/raytrace/raytracing_system.cpp` coordinates ray-effect feature paths; `impl/ecs_render/reflection/reflection_system.cpp` and `task_graph_reflection.cpp` own the reflection domain. The shared shader-side contracts live beside the compute shaders under `impl/assets/graphics/reflection/` and `impl/assets/graphics/raytrace/`.
+`impl/ecs_render/raytrace/raytracing_system.cpp` coordinates ray-effect feature paths (frame CPU-state snapshots live on `renderer_raytracing_state.*`; shared snapshot/prepared-build ABIs live in `raytrace/graph_snapshots.h` and `raytrace/prepared_builds.h`); `impl/ecs_render/reflection/reflection_system.cpp` and `task_graph_reflection.cpp` own the reflection domain. The shared shader-side contracts live beside the compute shaders under `impl/assets/graphics/reflection/` and `impl/assets/graphics/raytrace/`.
 
 ## 7. GPU Task Graph
 

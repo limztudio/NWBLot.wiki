@@ -39,7 +39,7 @@ If any required resource cannot be created, validation fails and the frame shoul
 - AVBOIT state
 - ray tracing state
 
-It also clears the current graph compilation, recorded packets, accepted-submission transaction, imported state seeds, prepared CSG frame state, and shadow-visibility readiness flag. Any native compatibility recording state is discarded with that graph generation.
+It also clears the current graph compilation, recorded packets, accepted-submission transaction, imported state seeds, prepared CSG frame state, and shadow-visibility readiness flag. Any native compatibility recording state is discarded with that graph generation. Per-frame task-state reset itself lives in `renderer_frame_pipeline_resources.cpp` (`resetFrameTaskState`), called from the execute path.
 
 ## Prepare Resources
 

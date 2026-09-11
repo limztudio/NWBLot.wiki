@@ -163,16 +163,20 @@ Combined depth/stencil uploads select exactly one `Depth` or `Stencil` aspect an
 - `core/task/gpu/task_desc.h`: task and resource-use descriptions
 - `core/task/gpu/task_contract.h`: typed payload `record`/`accepted`/`discarded` requirements
 - `core/task/gpu/compiler*.cpp`: analysis, queue policy, packetization, resource versions, ranges, and barriers
-- `core/task/gpu/compiled_graph.h`: immutable compile result
-- `core/task/gpu/packet_runtime*.cpp` and `packet_runtime_internal.h`: preflight, recording, concurrent submission, transactions, and rejection
+- `core/task/gpu/compiled_graph.h` plus `compiled_graph.cpp`, `compiled_graph_read_view.cpp`, and `compiled_graph_attempt_binding.cpp`: immutable compile result, read-view queries, and recording-attempt binding
+- `core/task/gpu/task_graph_storage.cpp` plus `task_graph_teardown.cpp`: graph storage with teardown queries in the teardown unit
+- `core/task/gpu/task_graph_state.cpp` plus `task_graph_accessors.cpp` and `task_graph_declaration_view.cpp`: graph state with accessor and declaration-view queries in their focused units
+- `core/task/gpu/task_graph_packet_lifecycle.cpp` plus `task_graph_packet_discard.cpp`: packet lifecycle with discard handling in the discard unit
+- `core/task/gpu/packet_runtime*.cpp` and `packet_runtime_internal.h`: preflight, recording, concurrent submission, transactions, and rejection, with the exception finalizer in `packet_runtime_exception_finalizer.cpp`
 - `core/task/gpu/persistent_state.*`: graph state carried across frames
 - `core/task/gpu/timing_feedback.h`: queue-assignment scores and route-specific timing history
 - `core/task/gpu/README.md`: buffer byte-range contract
 - `core/graphics/rhi/resource.h`: `BufferRange`
 - `core/graphics/rhi/resource_state_selection.h`: operation-owned resource membership
 - `core/graphics/vulkan/command_buffer_resource_references.h`: retained command-buffer resource indexes
-- `core/graphics/vulkan/backend_context_device.cpp`, `device.cpp`, and `device_queue.cpp`: native and physical queue registration
-- `impl/ecs_render/renderer_frame_pipeline_graph*.cpp`: renderer graph construction
+- `core/graphics/vulkan/backend_context_device.cpp`, `device.cpp`, `device_queue.cpp`, and `device_queue_topology.cpp`: native and physical queue registration, with queue-topology getters in the topology unit
+- `core/filesystem/volume_io.cpp` plus `volume_segment_compact.cpp`: segmented volume I/O with segment compaction in the compact unit
+- `impl/ecs_render/renderer_frame_pipeline_graph*.cpp` plus the focused stage builders under `impl/ecs_render/deferred/`, `impl/ecs_render/csg/`, `impl/ecs_render/avboit/`, and `impl/ecs_render/raytrace/`: renderer graph construction
 - `impl/ecs_render/**/task_graph_*.cpp`: subsystem tasks
 - `tests/unit/task/gpu/`: `nwb_gpu_task_tests`, including `task_graph_buffer_range_tests.cpp`
 - `tests/unit/graphics/buffer_range_*_tests.cpp`: native buffer-range state and handoff coverage
