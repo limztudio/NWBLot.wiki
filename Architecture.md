@@ -13,7 +13,7 @@ Major source roots:
 - `loader/`: the runtime executable shell. It sets up logging, crash capture, frame/graphics/input, mounts cooked resources through `IFilesystem`, registers assets, and runs project callbacks.
 - `CoolStuff/Testbed/`: the current project using the engine. It builds a startup scene with a skinned character, ground plane, camera, lights, and ImGui controls.
 - `tests/`: focused GTest suites and smoke executables for core systems, rendering behavior, CSG, transparency, scene components, crash packaging, telemetry, mesh processing, and Testbed/window capture.
-- `utilities/`: standalone helper tools such as `nwb_fbx_to_nwb`, plus shared Python helpers under `utilities/python`.
+- `utilities/`: standalone helper tools such as `nwb_fbx_to_nwb`, plus the `launcher/` package (`python -m launcher`) with shared Windows process helpers under `launcher/repository_windows_process.py`.
 - `logger/`: the logging client/server system (and standalone logger) used by the loader, tools, and tests.
 - `configuration/`: toolchain and build-configuration support.
 - `3rd_parties/`: flat, offline third-party packages used by the engine; see [Third-Party Packages](Third-Party-Packages) for vendoring metadata and CMake wiring rules.

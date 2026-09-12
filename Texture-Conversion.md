@@ -7,15 +7,15 @@
 Build target `nwb_tex_conv` produces `tex_conv`. Use the discovered `tex-conv` repository command; a single input creates a 2D texture:
 
 ```sh
-python launcher.py tex-conv -- --help
-python launcher.py tex-conv -- assets/textures/foobar.png
+python -m launcher tex-conv -- --help
+python -m launcher tex-conv -- assets/textures/foobar.png
 ```
 
 Cubemaps and volumes use explicitly ordered image lists:
 
 ```sh
-python launcher.py tex-conv -- --cube posx.png negx.png posy.png negy.png posz.png negz.png --output sky
-python launcher.py tex-conv -- --volume z0.png z1.png z2.png z3.png --output fog
+python -m launcher tex-conv -- --cube posx.png negx.png posy.png negy.png posz.png negz.png --output sky
+python -m launcher tex-conv -- --volume z0.png z1.png z2.png z3.png --output fog
 ```
 
 `--cube` requires exactly six square faces in `+X, -X, +Y, -Y, +Z, -Z` order. `--volume` accepts one or more equal-sized images in ascending-Z order. All modes accept PNG, JPEG/JFIF, TGA, and QOI LDR images, plus OpenEXR (`.exr`) and Radiance (`.hdr`) HDR images. A conversion's primary images must all be LDR or all be HDR; mixed source classes fail rather than selecting a different texture type.
@@ -25,9 +25,9 @@ The default output is `<first-input-stem>.nwb` plus `<first-input-stem>.tex` bes
 `--alpha` selects an alpha source independently of RGB:
 
 ```sh
-python launcher.py tex-conv -- rgb.png --alpha opacity.png
-python launcher.py tex-conv -- rgb.exr --alpha black
-python launcher.py tex-conv -- rgb.hdr --alpha white
+python -m launcher tex-conv -- rgb.png --alpha opacity.png
+python -m launcher tex-conv -- rgb.exr --alpha black
+python -m launcher tex-conv -- rgb.hdr --alpha white
 ```
 
 An image mask uses its red channel normalized to `[0, 1]` and must match the source width and height. For cube and volume conversions, one explicitly supplied mask is applied to every face or slice. `white` and `black` select constant 1.0 and 0.0 alpha. Without `--alpha`, the converter preserves input alpha when present and otherwise uses opaque alpha.

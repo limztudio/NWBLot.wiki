@@ -80,7 +80,7 @@ Project code does not run the platform loop directly. It supplies callbacks and 
 
 ## Presentation Override
 
-Projects can request HDR10 presentation in `ConfigureProjectRuntime` before the device is initialized. The loader-level `--sdr` flag overrides that request and forces the normal SDR path; for example, use `python launcher.py run testbed -- --sdr`.
+Projects can request HDR10 presentation in `ConfigureProjectRuntime` before the device is initialized. The loader-level `--sdr` flag overrides that request and forces the normal SDR path; for example, use `python -m launcher run testbed -- --sdr`.
 
 The final mode is negotiated against the active Vulkan surface; unsupported HDR10 surfaces fall back to SDR. See [HDR10 Presentation](HDR10-Presentation).
 

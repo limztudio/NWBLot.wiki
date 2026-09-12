@@ -80,7 +80,7 @@ The UI system renders after the scene renderer in the render pass list.
 
 ## Presentation Output
 
-Testbed requests HDR10 presentation from `ConfigureProjectRuntime` before device creation. On a surface that advertises the HDR10/PQ swapchain format, the renderer presents HDR10; otherwise it logs the reason and continues with SDR. Run Testbed with `python launcher.py run testbed -- --sdr` to force the SDR path. See [HDR10 Presentation](HDR10-Presentation).
+Testbed requests HDR10 presentation from `ConfigureProjectRuntime` before device creation. On a surface that advertises the HDR10/PQ swapchain format, the renderer presents HDR10; otherwise it logs the reason and continues with SDR. Run Testbed with `python -m launcher run testbed -- --sdr` to force the SDR path. See [HDR10 Presentation](HDR10-Presentation).
 
 ## Asset Cooking
 

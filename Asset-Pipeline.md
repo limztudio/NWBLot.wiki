@@ -239,7 +239,7 @@ The builder uses `CookEntryRegistry` / `CookEntryAutoRegistrar` for typed asset 
 Run the complete pipeline through the repository launcher:
 
 ```console
-python launcher.py pipeline --config dbg --asset-root impl/assets CoolStuff/Testbed/assets --output-directory runtime/res
+python -m launcher pipeline --config dbg --asset-root impl/assets CoolStuff/Testbed/assets --output-directory runtime/res
 ```
 
 See [Build and Verification](Build-and-Verification) for flags, skip-build tool directories, and Linux cook convergence.

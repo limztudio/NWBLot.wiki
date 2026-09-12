@@ -56,7 +56,7 @@ Runtime validation runs again when loading mesh payloads, so invalid cooked data
 Typical refresh usage:
 
 ```sh
-python launcher.py fbx-to-nwb -- path/to/mesh.nwb --refresh-nwb -o path/to/mesh.nwb --force -y
+python -m launcher fbx-to-nwb -- path/to/mesh.nwb --refresh-nwb -o path/to/mesh.nwb --force -y
 ```
 
 Refresh mode is meant to keep large authored mesh sources deterministic after importer or canonicalization changes. It is not an FBX import mode; options such as `--list-meshes` are rejected for `.nwb` refresh.

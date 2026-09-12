@@ -19,7 +19,7 @@ Common tools:
 - Ninja
 - LLVM/Clang, including `clang`, `clang++`, `llvm-ar`, and `llvm-ranlib`
 - `lld-link` for Windows
-- Python 3 for `launcher.py` and builds with `NWB_BUILD_TESTS=ON`
+- Python 3 for `python -m launcher` and builds with `NWB_BUILD_TESTS=ON`
 - `slangc` when `NWB_BUILD_PIPELINE=ON`, which is the default
 - A Vulkan loader and compatible Vulkan driver for runtime rendering
 
@@ -178,21 +178,21 @@ Internal asset caches use `__build_obj/c/<platform>/<arch>/<domain>/`. Test runt
 
 ## Launcher
 
-`launcher.py` configures when required, builds the selected executable, resolves its CMake artifact, and launches it from the correct working directory. On Windows it selects the native host architecture by default; use `--arch x64` or `--arch arm64` for an explicit target.
+The `launcher/` package (`python -m launcher`) configures when required, builds the selected executable, resolves its CMake artifact, and launches it from the correct working directory. On Windows it selects the native host architecture by default; use `--arch x64` or `--arch arm64` for an explicit target.
 
 ```powershell
-python launcher.py testbed --config dbg
-python launcher.py run testbed --config opt
-python launcher.py pipeline --help
-python launcher.py pipeline --config dbg --asset-root impl/assets CoolStuff/Testbed/assets --output-directory runtime/res
-python launcher.py smoke --profiles
-python launcher.py smoke gi-test --backend native
-python launcher.py profiles
+python -m launcher testbed --config dbg
+python -m launcher run testbed --config opt
+python -m launcher pipeline --help
+python -m launcher pipeline --config dbg --asset-root impl/assets CoolStuff/Testbed/assets --output-directory runtime/res
+python -m launcher smoke --profiles
+python -m launcher smoke gi-test --backend native
+python -m launcher profiles
 ```
 
 The root launcher discovers `pipeline/launch.py` as a normal runnable directory. Build and asset options share one argument list. The pipeline launcher configures when needed with `NWB_BUILD_PIPELINE=ON`, builds `nwb_pipeline`, and runs `dependeny_computer`, `asset_builder`, then `asset_gatherer`. Use `--skip-build` with `--tool-directory` to reuse already-built tools; `--dry-run` prints planned commands without writing artifacts. The three C++ binaries are `dependeny_computer`, `asset_builder`, and `asset_gatherer`.
 
-Use `--with-profile` to build and start `nwb_logserver` with the application. Use `--run-seconds <N>` for a bounded capture. `python launcher.py profiles` is the authoritative list of interactive and A/B workflows; hardware-specific A/B commands keep their reports under `.cozter/out/ab-results/`.
+Use `--with-profile` to build and start `nwb_logserver` with the application. Use `--run-seconds <N>` for a bounded capture. `python -m launcher profiles` is the authoritative list of interactive and A/B workflows; hardware-specific A/B commands keep their reports under `.cozter/out/ab-results/`.
 
 ## Tests
 

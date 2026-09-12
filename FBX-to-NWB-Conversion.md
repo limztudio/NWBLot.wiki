@@ -9,14 +9,14 @@ The source-controlled command reference lives in [`utilities/fbx_to_nwb/README.m
 The executable target is `nwb_fbx_to_nwb`. Use the discovered `fbx-to-nwb` repository command so it builds the target as needed; arguments after `--` are passed to the importer:
 
 ```sh
-python launcher.py fbx-to-nwb -- --help
-python launcher.py fbx-to-nwb -- assets/models/crate.fbx
+python -m launcher fbx-to-nwb -- --help
+python -m launcher fbx-to-nwb -- assets/models/crate.fbx
 ```
 
 The second command starts the interactive workflow. Automated pipelines should pass `--yes`, which accepts defaults for every omitted option and disables prompts:
 
 ```sh
-python launcher.py fbx-to-nwb -- \
+python -m launcher fbx-to-nwb -- \
     assets/models/crate.fbx \
     --output assets/models/crate.nwb \
     --asset-type bunch \
@@ -31,7 +31,7 @@ When `--output` is omitted, the tool replaces the input extension with `.nwb`. I
 Inspect visible mesh instances before exporting a scene:
 
 ```sh
-python launcher.py fbx-to-nwb -- assets/characters/hero.fbx --list-meshes
+python -m launcher fbx-to-nwb -- assets/characters/hero.fbx --list-meshes
 ```
 
 `--mesh` (or `-m`) defaults to `all`. It also accepts `first`, a zero-based instance index, a node name, or a mesh name. Matching is case-insensitive: exact matches win, while partial matches export every matching instance. Hidden mesh nodes are excluded unless `--include-hidden` is present.
@@ -39,7 +39,7 @@ python launcher.py fbx-to-nwb -- assets/characters/hero.fbx --list-meshes
 For a single static mesh from the first instance:
 
 ```sh
-python launcher.py fbx-to-nwb -- \
+python -m launcher fbx-to-nwb -- \
     assets/props/crate.fbx \
     --output assets/meshes/crate.nwb \
     --asset-type mesh \
@@ -97,7 +97,7 @@ Passing a `.nwb` file automatically enters refresh mode; `--refresh-nwb` can for
 Create a canonical copy:
 
 ```sh
-python launcher.py fbx-to-nwb -- \
+python -m launcher fbx-to-nwb -- \
     assets/meshes/crate.nwb \
     --output assets/meshes/crate_canonical.nwb \
     --yes
@@ -106,7 +106,7 @@ python launcher.py fbx-to-nwb -- \
 Replace an input in place only with an explicit overwrite acknowledgement:
 
 ```sh
-python launcher.py fbx-to-nwb -- \
+python -m launcher fbx-to-nwb -- \
     assets/meshes/crate.nwb \
     --yes --force
 ```

@@ -21,7 +21,7 @@ The Testbed requests HDR10 alongside its required bindless heap ABI in `CoolStuf
 The loader accepts `--sdr` to force SDR presentation even when a project requests HDR10:
 
 ```sh
-python launcher.py run testbed -- --sdr
+python -m launcher run testbed -- --sdr
 ```
 
 This is a startup option. It changes the graphics request before the device and swapchain are created.
