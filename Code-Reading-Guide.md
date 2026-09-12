@@ -86,7 +86,7 @@ Start with:
 - `impl/ecs_render/renderer_frame_pipeline.h`
 - `impl/ecs_render/renderer_frame_pipeline.cpp`
 - `impl/ecs_render/renderer_frame_pipeline_resources.cpp` (`resetFrameTaskState` lives here)
-- `impl/ecs_render/renderer_frame_pipeline_graph.cpp` plus the focused stage builders (`impl/ecs_render/deferred/*_builder.*`, `impl/ecs_render/csg/transparent_csg_interval_builder.*`, `impl/ecs_render/avboit/clear_chain_builder.*` and `avboit_pass_upload_helper.*`, `impl/ecs_render/raytrace/hardware_caustics_stage_builder.*`)
+- `impl/ecs_render/renderer_frame_pipeline_graph.cpp` plus the focused stage builders (`impl/ecs_render/deferred/*_builder.*` including the deferred frame-tail builder, `impl/ecs_render/csg/transparent_csg_interval_builder.*`, `impl/ecs_render/avboit/clear_chain_builder.*`, `avboit_pass_upload_helper.*`, material/geometry-preparation builders, and compute-emulation capture helper, `impl/ecs_render/raytrace/hardware_caustics_stage_builder.*` and `task_graph_optical_scene_upload.*`)
 - `impl/ecs_render/renderer_frame_pipeline_execute.cpp`
 
 `RendererSystem` is declared in `impl/ecs_render/module.h`. The frame-pipeline files show validation, immutable frame snapshots, graph declaration, native execution, and accepted-state updates.
@@ -102,7 +102,7 @@ Read feature domains next:
 - `impl/ecs_render/optics/`: coincident refractive-volume resolution shared by render paths
 - `impl/ecs_render/reflection/`: reflection settings, graph domain, postprocess, feedback, history, sampling, and statistics
 
-`impl/ecs_render/raytrace/raytracing_system.cpp` coordinates ray-effect feature paths (frame CPU-state snapshots live on `renderer_raytracing_state.*`; shared snapshot/prepared-build ABIs live in `raytrace/graph_snapshots.h` and `raytrace/prepared_builds.h`); `impl/ecs_render/reflection/reflection_system.cpp` and `task_graph_reflection.cpp` own the reflection domain. The shared shader-side contracts live beside the compute shaders under `impl/assets/graphics/reflection/` and `impl/assets/graphics/raytrace/`.
+`impl/ecs_render/raytrace/raytracing_system.cpp` coordinates ray-effect feature paths (frame CPU-state snapshots live on `renderer_raytracing_state.*`; shared snapshot/prepared-build ABIs live in `raytrace/graph_snapshots.h` and `raytrace/prepared_builds.h`; accepted optical metadata uploads and their residency live in `raytrace/optical_scene_upload.*` with graph wiring in `raytrace/task_graph_optical_scene_upload.*`); `impl/ecs_render/reflection/reflection_system.cpp` and `task_graph_reflection.cpp` own the reflection domain. Reflection snapshots expose `hasHardwareWork()` so zero-budget frames declare no hardware consumer. The shared shader-side contracts live beside the compute shaders under `impl/assets/graphics/reflection/` and `impl/assets/graphics/raytrace/`.
 
 ## 7. GPU Task Graph
 
@@ -175,7 +175,8 @@ Useful entry points:
 - `tests/unit/task/cpu/`: CPU scheduler, scopes, ranges, waits, cancellation, MPMC submission, and profiling
 - `tests/unit/task/gpu/`: GPU task graph, buffer ranges, packets, and compiler policy
 - `tests/unit/graphics/`: native buffer ranges, presentation, descriptor heap, and GPU timing
-- `tests/unit/ecs_graphics/task_graph_*_contract_tests.cpp`: renderer/task-graph ownership by domain
+- `tests/unit/ecs_graphics/task_graph_*_contract_tests.cpp`: renderer/task-graph ownership by domain, including the deferred frame-tail, upload/surfel/caustic merge-validation, shadow-prepare packet-validation, and optical-upload declaration contracts
+- `tests/smoke/REFLECTION_OPTICAL_EXPERIMENT.md`, `tests/smoke/RENDERER_OPTIMIZATION_STEPS.md`, and `tests/RENDERER_VALIDATION.md`: the rejected optical-appearance experiment, the stepwise renderer optimization record (temporal omission, spatial tile eligibility, accepted optical-upload reuse, coverage-atomic rejection, source-frame-bound correction, frozen A/B benchmark), and the September 12 renderer error cleanup
 - `tests/unit/filesystem/`: `IFilesystem` and factory mounts
 - `tests/integration/pipeline_cli_tests.py`: pipeline launcher and tool CLI
 - `tests/integration/assets_graphics/`: material, texture, shader, model, and cook contracts
