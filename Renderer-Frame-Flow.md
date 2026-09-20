@@ -137,10 +137,10 @@ The graph declares shadow work after its required G-buffer and trace-preparation
 During render:
 
 - hardware RayQuery writes opaque visibility through the shared half-resolution soft resolve when soft resources are ready; if not, it falls back to one direct full-resolution opaque visibility sample per shadow-slot light
-- when RT hardware is active and transparent occluders exist, the software transparent path can trace a colored half-resolution signal and fold its RGB resolve onto the soft opaque visibility; if that fold is unavailable, software GPU BVH traversal multiplies colored transparent transmittance onto the hardware opaque mask
+- when RT hardware is active and transparent occluders exist, the staged hardware gather/evaluate/overflow-continuation path traces a colored half-resolution signal, the RGB resolve filters it into `HalfA` while the opaque wavelet output stays in `HalfB`, and one combined upsample resolves both with a shared float4 guided fit; if that fold is unavailable, software GPU BVH traversal multiplies colored transparent transmittance onto the hardware opaque mask
 - when the hardware RayQuery shadow path is unavailable, software GPU BVH traversal writes a full-resolution hard opaque pre-pass when software resources are ready
-- when software soft-shadow resources are ready, the software path overwrites active shadow slots through the same half-resolution cone-jittered trace, optional temporal reproject-merge, one-pass scalar a-trous denoise, and bilateral upsample chain
-- when the soft transparent path is ready, a separate colored half-resolution transparent signal is RGB-denoised and multiplied onto the soft opaque visibility; otherwise transparent shadows use the coarse/adaptive/compact or uniform multiply fallback
+- when software soft-shadow resources are ready, the software path overwrites active shadow slots through the same half-resolution cone-jittered trace, optional temporal reproject-merge, one-pass scalar a-trous denoise, and bilateral upsample chain (resolve pipelines are specialized per filtering stage: scalar/RGB wavelet plus upsample, with a combined-upsample variant)
+- when the soft transparent path is ready, a separate colored half-resolution transparent signal is RGB-denoised into `HalfA` and combined with the retained opaque `HalfB` output in one upsample; otherwise transparent shadows use the coarse/adaptive/compact or uniform multiply fallback
 - otherwise the visibility image is cleared to all-lit white
 
 Deferred lighting always samples the visibility image, so it must never contain stale data.
@@ -155,7 +155,7 @@ During render:
 
 - hardware ray tracing writes caustic photons when acceleration structure support is active and caustic resources are ready
 - software GPU BVH traversal writes caustic photons when hardware ray tracing is unavailable but software resources are ready
-- both caustic producers emit only one checkerboard half of the full photon grid per frame and alternate `frameIndex` phases
+- both caustic producers emit only one checkerboard half of the full photon grid per frame and alternate `frameIndex` phases (resolve uses separate prepare/wavelet/upsample pipelines with constant stage variants, plus a direct-texture wavelet for dilations 8 and 16)
 - otherwise the irradiance image remains black after the per-frame clear
 
 Both producers write a shared RGB integer accumulator. It uses the renderer's internal `0.85` temporal decay and persists as splat-space history: the first active frame or a resized target clears it, then later accepted frames decay it in place before each new photon splat. The producers halve the per-frame photon work by selecting alternating checkerboard parities of the full grid; per-photon flux is normalized so the two-frame union preserves steady-state brightness. The common resolve path first downsamples receiver world/depth state into a half-resolution geometry cache, then converts accumulator flux into half-resolution irradiance, runs five spatial a-trous wavelet passes through half-resolution ping-pong targets, and edge-aware upsamples into the full-resolution irradiance target. Deferred lighting samples the result before tone mapping and multiplies it by receiver albedo.
@@ -198,7 +198,7 @@ Once the frame's GPU work is recorded and submitted, device garbage collection r
 
 ## GPU Timing and Telemetry
 
-Renderer command recording includes GPU timing scopes such as frame, opaque regular, opaque CSG receiver surface, opaque CSG, shadow visibility, caustic photons, caustic resolve, surfel spawn, surfel age-free, surfel hash-build, surfel trace, surfel resolve, surfel upsample, deferred lighting, and AVBOIT passes. `RendererSystem` reserves query storage for the common scope set during resource validation so first-use timing does not depend on render-pass allocation. Shadow visibility timing covers the selected hardware/software shadow work, including the hybrid transparent software multiply pass when it runs.
+Renderer command recording includes GPU timing scopes such as frame, opaque regular, opaque CSG receiver surface, opaque CSG, shadow visibility, caustic photons, caustic resolve, surfel spawn, surfel age-free, surfel hash-build, surfel trace, surfel resolve, surfel upsample, deferred lighting, and AVBOIT passes. `RendererSystem` reserves query storage for the common scope set during resource validation so first-use timing does not depend on render-pass allocation. Shadow visibility timing covers the selected hardware/software shadow work, including the staged hardware transparent gather/evaluate/continuation passes or the software transparent multiply fallback when they run.
 
 Every timed compiled packet receives a timing ticket. Packet identity is the timing key, so queue assignment and compatible packet merging cannot leave a separate renderer timing-routing table behind; optional history/readback tails can remain execution-only. The `render.frame` transaction begins with the graph's frame work and is published only when the terminal presentation packet accepts, so it measures the critical path rather than summing concurrent queue durations. Where distinct queue timestamp domains are supported, `render.async_shadow_effects_overlap` reports a measured intersection; it is absent when the compiled graph serializes the work on one queue.
 

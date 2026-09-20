@@ -31,7 +31,7 @@ The position-reference delta, attribute-reference delta, and primitive-index str
 
 Native mesh shaders and compute emulation share one generated-vertex contract. The compute-emulation transport is a 64-byte vertex record: `float4` position at byte 0, `half4` normal at 16, `half4` tangent at 24, `float2` UV0 at 32, `half4` color at 40, and `float4` world position at 48. Its input layout reads normal, tangent, and color as `RGBA16_FLOAT`.
 
-The compute shader stores each half4 as two packed `uint` words rather than relying on native-half fields in a storage buffer. That retains the 64-byte FP16 transport while avoiding a requirement for `UniformAndStorageBuffer16BitAccess`; the mesh-shader path keeps the same values as native halves in registers and raster varyings. The shared byte offsets and stride are defined by `NWB_MESH_EMULATION_VERTEX_*` macros in `impl/assets/graphics/mesh/runtime_constants.h` and checked against the C++ record layout.
+The shared compute-emulation output now uses indexed output (`emulation_output.slangi`) shared across material passes. The compute shader stores each half4 as two packed `uint` words rather than relying on native-half fields in a storage buffer. That retains the 64-byte FP16 transport while avoiding a requirement for `UniformAndStorageBuffer16BitAccess`; the mesh-shader path keeps the same values as native halves in registers and raster varyings. The shared byte offsets and stride are defined by `NWB_MESH_EMULATION_VERTEX_*` macros in `impl/assets/graphics/mesh/runtime_constants.h` and checked against the C++ record layout.
 
 ## Mesh Cook Steps
 
@@ -184,9 +184,17 @@ Recording a skinning dispatch does not immediately advance CPU-visible runtime s
 
 If submission is rejected, those flags and the selector upload remain pending, so the next frame records a complete retry instead of treating unsubmitted GPU work as current. Applying a commit also requires the runtime mesh and resource generation to match its recorded edit revision; a newer deformable edit therefore cannot be cleared by a stale earlier submission.
 
+### Accepted Geometry Reuse
+
+`MeshSkinningDeformationState` owns exact accepted and pending GPU joint palettes and compares the resolved palette, edit revision, skinning mode, and resource generation. Accepted unchanged output skips skinning, bounds, and attribute repacking; world-transform changes do not invalidate object-space geometry. The runtime mesh descriptor publishes an accepted geometry content revision (zero means unknown or pending and forces conservative work), and the ray-tracing domain keeps independently accepted revisions for the hardware BLAS and software mesh BVH. Only submission-acceptance callbacks publish reusable acceleration contents; rejection, resource replacement, and topology changes invalidate them.
+
+The material path caches accepted object-space mesh attributes across draws (`object_geometry_pass.cpp`, `task_graph_object_geometry_cache.*`): ordinary instance/view changes reuse decoded vertices, and unfinished cache fixtures stay out of the culling test step. On devices without native mesh shaders, the fixed engine program additionally uses the persistent indexed raster route (`RenderPath::VertexIndexed`), retaining cached object-space vertices plus a trailing u32 index region from a single decode so steady frames issue indexed draws with no decode or triangle-index work, while custom authored geometry and CSG keep compute emulation.
+
 ### Meshlet Bounds Reduction
 
 The bounds update uses one 128-thread workgroup per meshlet. Its portable default is a groupshared-tree reduction and does not assume that one hardware subgroup spans the workgroup. A wave-reduction variant exists but remains disabled; Vulkan 1.3 alone does not guarantee its required subgroup behavior, so enabling it requires an explicit capability-qualified policy.
+
+Skinning also emits finite-valid AABB partials from per-meshlet position extrema and reduces them into a skinning-owned bounds resource tied to accepted deformation identity (`local_bounds.cpp`, `optical_bounds_finalize_cs.slang`). Unchanged accepted poses reuse local bounds. Raytracing transforms those bounds with the exact TLAS snapshot into GPU-resolved optical metadata for hardware optical traversal, without CPU readback and without substituting bind-pose bounds for arbitrary deformation.
 
 ## Renderer Consumption
 

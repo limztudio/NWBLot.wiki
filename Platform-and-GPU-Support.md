@@ -108,7 +108,7 @@ The renderer selects the hardware shadow backend only when acceleration structur
 
 When acceleration structures plus RayQuery are unavailable, the renderer builds or refits per-mesh GPU triangle BVHs and a scene BVH from live geometry, then traverses them in compute shaders. These structures are runtime-built and device-local; they are not cooked assets. The software route provides shadow visibility, refractive caustic photons, and surfel GI without hardware ray tracing.
 
-Transparent colored shadows use software BVH traversal on both backends. On a hardware frame, the software result multiplies transparent RGB transmittance onto hardware opaque visibility. Opaque-only hardware scenes skip that software shadow tail.
+Transparent colored shadows use staged hardware ray queries (gather/evaluate/overflow-continuation) when acceleration structures plus RayQuery are usable, and software BVH traversal otherwise. On a hardware frame, the staged path evaluates transparent RGB transmittance; opaque-only hardware scenes skip that transparent tail.
 
 Hardware and software caustic producers share the same optical model and accumulator/resolve targets. A missing optional caustic pipeline is non-fatal and leaves the cleared black irradiance target as an additive no-op for that frame. See [Renderer Feature Paths](Renderer-Feature-Paths) and [CSG and Transparency](CSG-and-Transparency).
 

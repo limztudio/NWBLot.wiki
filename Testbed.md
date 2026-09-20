@@ -120,4 +120,4 @@ __cmake/build/<configure-preset>/Testing/smoke/<config>/testbed_window_capture.b
 
 On Linux, the capture runner requires `DISPLAY` and defaults `NWB_LINUX_BACKEND` to `x11` unless the caller has already selected a backend. In headless environments, or when X11 cannot open the display, the smoke test skips with code `77` rather than failing.
 
-On X11, the window search accepts either an exact requested title or the requested title followed by a space and runtime suffix, while still checking the process id when the window publishes one. This lets smoke projects share the same capture runner even when they append live diagnostic state to the title bar.
+On X11, the window search accepts either an exact requested title or the requested title followed by a space and runtime suffix, while still checking the process id when the window publishes one. This lets smoke projects share the same capture runner even when they append live diagnostic state to the title bar. Top-level X11 windows are tagged with `_NET_WM_PID` so headless XWayland teardown can find the exact window for a graceful `WM_DELETE_WINDOW` close even when the window is never mapped.

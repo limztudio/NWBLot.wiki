@@ -71,7 +71,7 @@ Concrete codecs and cookers live under `impl/assets_shader`, `impl/assets_materi
 Read `core/ecs/` for entity lifetime, component pools, systems, queries, message buffers, and scheduling. Then follow the content systems under:
 
 - `impl/ecs_scene/`
-- `impl/ecs_mesh/`
+- `impl/ecs_mesh/` (skinning accepted-geometry reuse and current-pose local/optical bounds in `skinning/deformation_state.*` and `skinning/local_bounds.*`)
 - `impl/ecs_model/`
 - `impl/ecs_model_renderer/`
 - `impl/ecs_render/`
@@ -93,12 +93,12 @@ Start with:
 
 Read feature domains next:
 
-- `impl/ecs_render/material/`: material assets, typed bytes, resource resolution, pipelines, and draws
+- `impl/ecs_render/material/`: material assets, typed bytes, resource resolution, pipelines, and draws (persistent indexed raster and accepted object-space geometry cache in `object_geometry_pass.cpp` / `task_graph_object_geometry_cache.*`)
 - `impl/ecs_render/mesh/`: mesh resources and compute-emulated/native mesh work
 - `impl/ecs_render/deferred/`: G-buffer, lighting, composite, and presentation
 - `impl/ecs_render/csg/`: CSG resources and interval work
-- `impl/ecs_render/avboit/`: transparency targets and tasks
-- `impl/ecs_render/raytrace/`: shadows, caustics, software BVHs, hardware RT, refraction resolve, and surfel GI
+- `impl/ecs_render/avboit/`: transparency targets and tasks (generated-geometry reuse across compatible passes in `generated_geometry_reuse.*`)
+- `impl/ecs_render/raytrace/`: shadows, caustics, software BVHs, hardware RT, refraction resolve, and surfel GI (staged hardware transparent shadows in `hardware_transparent_shadow.*`, per-stage shadow resolve in `soft_shadow_resolve_state.h`, staged caustic resolve in `caustic_resolve_state.h`)
 - `impl/ecs_render/optics/`: coincident refractive-volume resolution shared by render paths
 - `impl/ecs_render/reflection/`: reflection settings, graph domain, postprocess, feedback, history, sampling, and statistics
 

@@ -143,7 +143,7 @@ The dispatches interleave with the material passes (occupancy -> depth warp -> e
 
 Transparent rendering shares scene camera, light, material, and CSG state with the opaque path.
 
-Transparent shadowing is also material-driven. Transparent occluders contribute RGB transmittance from the same surface hook used by the raster paths. The software GPU-BVH traversal consumes the cook-generated transmittance dispatch. On RT hardware, transparent occluders still use the software traversal because the RayQuery path is opaque-only; when soft transparent resources are ready, the colored transparent signal is denoised with the RGB soft-shadow resolve and fold-multiplied onto the soft opaque visibility. If that soft fold is unavailable, a full-resolution software traversal multiplies transparent color onto the hardware-written opaque shadow mask.
+Transparent shadowing is also material-driven. Transparent occluders contribute RGB transmittance from the same surface hook used by the raster paths. The software GPU-BVH traversal consumes the cook-generated transmittance dispatch. On RT hardware, transparent occluders use staged hardware ray queries (gather/evaluate/overflow-continuation passes collecting per-pixel crossings and evaluating RGB transmittance); when the staged path cannot run, the software traversal applies because the direct RayQuery path is opaque-only; when soft transparent resources are ready, the colored transparent signal is denoised with the RGB soft-shadow resolve into `HalfA` while the opaque wavelet output stays in `HalfB`, and one combined upsample resolves both with a shared float4 guided fit. Transparent-stage failure still resolves the retained opaque buffer through the original scalar upsample. If that soft fold is unavailable, a full-resolution software traversal multiplies transparent color onto the hardware-written opaque shadow mask.
 
 On the software path, transparent soft shadows can use a separate half-resolution colored trace, the RGB soft-shadow resolve, and a final multiply fold onto the soft opaque visibility. If the soft transparent path is not available, the renderer falls back to the transparent coarse/adaptive/compact path or the uniform transparent multiply.
 
@@ -160,7 +160,11 @@ Both paths target refractive instance bounds, splat photon flux into the same RG
 
 Both caustic producers use the same two-frame checkerboard emission contract. Each frame traces half of the full photon grid selected by `frameIndex & 1`, and the temporal accumulator combines the complementary phases while preserving energy through the per-frame photon-count normalization.
 
+Caustic resolve owns separate prepare, wavelet, and upsample pipelines: preparation keeps the dynamic program while wavelet and upsample use constant stage variants, so upsample threads no longer reserve the wavelet shared-memory tile. Dilations 8 and 16 use a direct-texture wavelet variant without the small-dilation shared tile. All five dilations, all seven dispatches, the 56-byte push layout, and the filtering equations are unchanged.
+
 Skinned refractive meshes use a per-frame normal repack before trace work so shadows and caustics bend from the live deformed normals.
+
+Generated geometry is reused across compatible transparent passes (`AvboitGeneratedGeometryReuse`): occupancy, extinction, accumulation, and refraction capture share one compute-emulation expansion when their programs agree, instead of expanding per pass.
 
 The transparent path uses the same renderer state, then runs the AVBOIT sequence before final composition:
 

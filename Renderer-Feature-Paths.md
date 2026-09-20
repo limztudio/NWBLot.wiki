@@ -29,7 +29,7 @@ native:   MeshShader + PS
 portable: derived CS -> expanded vertex buffer -> VS + PS
 ```
 
-The native path requires `VK_EXT_mesh_shader`, the enabled `meshShader` feature, and the native draw entry point. Task shaders are optional. If those requirements are not effective, the cooker-derived compute stage expands the same mesh payload into the renderer-owned emulation vertex buffer and the internal vertex shader bridges it to rasterization.
+The native path requires `VK_EXT_mesh_shader`, the enabled `meshShader` feature, and the native draw entry point. Task shaders are optional. If those requirements are not effective, the renderer uses either the cooker-derived compute stage, which expands the same mesh payload into the renderer-owned emulation vertex buffer bridged to rasterization by the internal vertex shader, or the persistent indexed raster route (`RenderPath::VertexIndexed`): a single decoder writes cached 48-byte object-space vertices plus a trailing u32 index region, and steady frames issue indexed draws with no decode or view-dependent triangle-index work while raster applies the current transforms with hardware clipping and culling. Mixed indexed/custom draw sets keep the ordinary raster callback where the shared-output replacement cannot represent them. Custom authored geometry and CSG retain compute emulation.
 
 Windows ARM64 disables native mesh shaders by default even if the driver advertises the extension. A qualified adapter can opt in with `Graphics::setNativeMeshShadersEnabled(true)` before `Graphics::createInstance`. The setting cannot change after instance creation. CPU Vulkan devices admitted for headless validation also use compute emulation; windowed runtime selection rejects CPU adapters.
 
@@ -55,9 +55,9 @@ The software path can also feed the shared half-resolution soft-shadow resolve. 
 
 ### Transparent colored shadows
 
-Transparent occluders use software BVH traversal on both backends. The material surface hook supplies optical values, and traversal accumulates RGB transmittance through the volume.
+Transparent occluders use staged hardware ray queries when acceleration structures and RayQuery are usable, and software BVH traversal otherwise. The material surface hook supplies optical values, and traversal accumulates RGB transmittance through the volume.
 
-On a hardware frame, the software transparent result multiplies onto hardware opaque visibility. When the colored half-resolution soft path is ready, it uses the RGB resolve and folds during upsample; otherwise the renderer uses its full-resolution transparent multiply path. Opaque-only hardware scenes skip the software shadow tail.
+On a hardware frame, a gather pass collects per-pixel transparent crossings into a crossings buffer, an evaluate pass computes RGB transmittance, and an indirect-argument overflow continuation pass drains pixels whose crossing list overflowed the per-pixel batch. Larger crossing batches keep continuation work small. When the colored half-resolution soft path is ready, the transparent RGB signal filters into `HalfA` while the opaque wavelet output is retained in `HalfB`, and one combined full-resolution upsample resolves both with a shared float4 guided fit. Fusion requires exactly one wavelet pass per channel and all prepared pipelines; if transparent work fails, the retained opaque buffer resolves through the original scalar upsample. If the staged path cannot run, a full-resolution software traversal multiplies colored transparent transmittance onto the hardware opaque mask. Opaque-only hardware scenes skip the transparent tail.
 
 ## Refractive Caustics
 
@@ -69,6 +69,8 @@ The renderer has two photon producers:
 - a compute producer over the software scene and mesh BVHs when the renderer is on the software ray backend
 
 Both use the same Fresnel and Beer-Lambert optical helpers, target refractive instance bounds, and splat RGB flux into the same integer accumulator. The common resolve writes screen-space caustic irradiance that deferred lighting adds before tone mapping. If no producer is ready, the cleared black irradiance target is an additive no-op.
+
+Caustic resolve owns separate prepare, wavelet, and upsample pipelines (`caustic_resolve_state.h`): preparation keeps the dynamic program while wavelet and upsample use constant stage variants, so upsample threads no longer reserve the wavelet shared-memory tile. Dilations 8 and 16 additionally use a direct-texture wavelet variant without the small-dilation shared tile. All five dilations, all seven dispatches, the 56-byte push layout, and the filtering equations are unchanged.
 
 Photon emission alternates complementary checkerboard halves of the full grid across frames. The shared accumulator and resolve preserve energy while reducing the current-frame photon count. See [CSG and Transparency](CSG-and-Transparency).
 
