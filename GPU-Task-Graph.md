@@ -41,7 +41,7 @@ flowchart LR
     Declare --> Analyze --> Compile --> Record --> Submit --> Commit
 ```
 
-`GpuTaskGraphCompiler` performs deterministic analysis and produces an immutable compiled graph. It:
+`GpuTaskScheduler::scheduleGraph` (in `core/task/gpu/scheduler_compilation.cpp`) is the single execution-admission entry: it runs deterministic analysis, freezes queue assignment against a current physical-queue pressure snapshot, and initializes the caller-owned runtime artifacts for the resulting immutable plan. Explicit queue loads in `GpuTaskGraphCompileOptions` override automatic timeline sampling for deterministic tooling and tests. The renderer calls it once per frame from `renderer_frame_pipeline_graph_schedule.cpp` with `FrontierSafe` packetization and a packet-timing envelope spanning the shadow-prepare task through the frame-timing-end task. `GpuTaskGraphCompiler` performs the deterministic analysis step and produces the immutable compiled graph. It:
 
 1. combines explicit dependencies with resource hazards
 2. assigns compatible physical Graphics, Compute, or Transfer queues
@@ -158,7 +158,7 @@ Combined depth/stencil uploads select exactly one `Depth` or `Stencil` aspect an
 
 ## Source Map
 
-- `core/task/gpu/scheduler.h`: GPU scheduler attach, record, submit, and device wait
+- `core/task/gpu/scheduler.h` plus `scheduler_compilation.cpp`: GPU scheduler attach, centralized execution admission (`scheduleGraph`/`compileGraph`), record, submit, and device wait
 - `core/task/gpu/task_graph.h`: public graph declaration API
 - `core/task/gpu/task_desc.h`: task and resource-use descriptions
 - `core/task/gpu/task_contract.h`: typed payload `record`/`accepted`/`discarded` requirements

@@ -179,7 +179,7 @@ The engine uses explicit arenas and engine-owned allocators rather than broad pr
 - persistent and scratch arenas
 - asset arena
 - crash reporting arena
-- domain-specific arena names for diagnostics, including `core/task/cpu/scheduler` and `core/task/cpu/dependencies`
+- domain-specific arena names for diagnostics, including core/task/cpu/scheduler (the core/task/cpu/dependencies arena identity is gone at current `main`)
 
 `core/alloc` provides `GlobalArena`, `PersistentArena`, `ScratchArena`, heap backing, and standalone allocation runtime support. The retired TLSF allocator, `ThreadPool`, and `JobSystem` are gone. `PersistentArena` is a native fixed-capacity block pool for reusable metadata whose size is known up front; converting one-shot `GlobalArena` tables is not automatically faster, and the input-layout trial was discarded because complete creation and destruction became slower. See `docs/persistent_arena_followup_audit.md`.
 

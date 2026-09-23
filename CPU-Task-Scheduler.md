@@ -10,8 +10,7 @@ The retired `Alloc::ThreadPool`, `Alloc::JobSystem`, scheduler facades, and 64-b
 
 Include `<core/task/cpu/scheduler.h>` and link `nwb_cpu_task`. Allocator primitives remain in `core/alloc`. Scheduler arena identities live in `core/task/cpu/arena_names.h`:
 
-- `core/task/cpu/scheduler`
-- `core/task/cpu/dependencies`
+- core/task/cpu/scheduler (the former core/task/cpu/dependencies arena identity is gone; `core/task/cpu/arena_names.h` now exposes only `TaskArenaScope::s_CpuTaskScheduler`)
 
 `CpuTaskOptions` declare cost, priority, and execution target independently:
 

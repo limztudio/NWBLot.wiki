@@ -37,7 +37,7 @@ Windowed presentation images require only color-attachment usage. The engine doe
 | Descriptor buffers | Required | Device creation fails; there is no alternate descriptor transport. |
 | Dynamic rendering and synchronization2 | Required | Device creation fails if neither the core nor extension route supplies the feature. |
 | Native mesh shaders | Optional | Mesh expansion runs in compute before ordinary rasterization. |
-| Acceleration structures and RayQuery | Optional | Shadows, caustics, and surfel GI use GPU-built software triangle BVHs. |
+| Acceleration structures and RayQuery | Optional | Shadows, caustics, and surfel GI use GPU-built software triangle BVHs. Loader applications can force this route on an RT-capable adapter with `--disable-hardware-ray-tracing` (`Core::HardwareRayTracingPolicy::Disabled`, before instance/device creation, immutable afterwards): the backend omits optional RT feature extensions, rejects conflicting required RT extensions, creates the logical device without RayQuery, ray-tracing pipelines, acceleration structures, or an AS descriptor layout, and reports `Vulkan: hardware ray tracing policy=disabled; RayQuery=0 RayTracingPipeline=0 RayTracingAccelStruct=0 AccelStructDescriptors=0 AccelStructLayout=0`. The no-RT matrix is `ctest -L software_raytracing` (see `tests/smoke/software_raytracing.md`); it proves the real no-RT logical-device route, not image identity with hardware RT or hardware-path frame rates. |
 | ASTC or BC texture compression | Optional | Texture upload falls back to an uncompressed sampled format. |
 | Dedicated Compute or Transfer queue | Optional | Compatible task-graph work routes to Graphics. |
 | HDR10 presentation | Optional | The swapchain remains SDR. |

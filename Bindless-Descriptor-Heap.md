@@ -91,6 +91,6 @@ The resource and sampler backing segments declare their Graphics/Compute sharing
 - `impl/assets/graphics/bindless/`: host/shader ABI and typed accessors
 - `impl/ecs_render/shared/renderer_frame_types.h`: renderer slot records
 - `impl/ecs_render/raytrace/rt_swbvh.cpp`: traversal-geometry registration
-- `tests/smoke/descriptor_buffer/`: Vulkan descriptor-buffer coverage
+- `tests/unit/ecs_graphics/task_graph_descriptor_contract_tests.cpp`: renderer descriptor-buffer ownership coverage (the former tests/smoke/descriptor_buffer/ native ingress suite was retired with the headless smoke-test surface)
 
 See [GPU Task Graph](GPU-Task-Graph) for ordering and [Shader and Material System](Shader-and-Material-System) for material authoring.

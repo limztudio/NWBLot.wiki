@@ -35,7 +35,7 @@ Read:
 - `core/task/README.md`
 - `core/task/cpu/scheduler.h`
 - `core/task/cpu/types.h`
-- `core/task/gpu/scheduler.h`
+- `core/task/gpu/scheduler.h` plus `scheduler_compilation.cpp` (centralized `scheduleGraph` admission), `compiler_internal.h`, and `packet_runtime_internal.h`
 - `docs/cpu_task_scheduler.md`
 
 `Frame` owns both schedulers. `GraphicsRuntime` borrows them and attaches the GPU scheduler to the live device. ECS worlds and the loader own `CpuTaskScope` lifetimes. Tests live under `tests/unit/task/cpu` (`nwb_cpu_task_tests`) and `tests/unit/task/gpu` (`nwb_gpu_task_tests`).
@@ -86,7 +86,7 @@ Start with:
 - `impl/ecs_render/renderer_frame_pipeline.h`
 - `impl/ecs_render/renderer_frame_pipeline.cpp`
 - `impl/ecs_render/renderer_frame_pipeline_resources.cpp` (`resetFrameTaskState` lives here)
-- `impl/ecs_render/renderer_frame_pipeline_graph.cpp` plus the focused stage builders (`impl/ecs_render/deferred/*_builder.*` including the deferred frame-tail builder, `impl/ecs_render/csg/transparent_csg_interval_builder.*`, `impl/ecs_render/avboit/clear_chain_builder.*`, `avboit_pass_upload_helper.*`, material/geometry-preparation builders, and compute-emulation capture helper, `impl/ecs_render/raytrace/hardware_caustics_stage_builder.*` and `task_graph_optical_scene_upload.*`)
+- `impl/ecs_render/renderer_frame_pipeline_graph.cpp` (the declaration orchestrator; per-domain task bodies moved to `impl/ecs_render/graph/`: `frame_graph_avboit_occupancy.*`, `frame_graph_avboit_extinction.*`, `frame_graph_avboit_accumulation.*`, `frame_graph_reflection_resolve.*`, `frame_graph_software_bvh_build_state.*`, and `frame_graph_transparent_csg_tasks.*`) plus the focused stage builders (`impl/ecs_render/deferred/*_builder.*` including the deferred frame-tail builder, `impl/ecs_render/csg/transparent_csg_interval_builder.*`, `impl/ecs_render/avboit/clear_chain_builder.*`, `avboit_pass_upload_helper.*`, material/geometry-preparation builders, and compute-emulation capture helper, `impl/ecs_render/raytrace/hardware_caustics_stage_builder.*` and `task_graph_optical_scene_upload.*`), the scheduler-admission unit `renderer_frame_pipeline_graph_schedule.cpp` (single `scheduleGraph` call with `FrontierSafe` packetization), the packet-metrics unit `renderer_frame_pipeline_graph_packet_metrics.cpp`, and the execute-side `impl/ecs_render/execute/frame_execute_lifecycle.*` (12 prepare/accept methods) with per-domain merge validators (`graphics_prefix_timing_resolver.*`, `opaque_emulation_merge_validator.*`, `shadow_prepare_packet_validator.*`, `shadow_visibility_merge_validator.*`, `surfel_caustics_merge_validator.*`)
 - `impl/ecs_render/renderer_frame_pipeline_execute.cpp`
 
 `RendererSystem` is declared in `impl/ecs_render/module.h`. The frame-pipeline files show validation, immutable frame snapshots, graph declaration, native execution, and accepted-state updates.
@@ -117,7 +117,7 @@ Read:
 - `core/task/gpu/packet_runtime_internal.h`
 - `core/task/gpu/persistent_state.h`
 - `core/task/gpu/timing_feedback.h`
-- `core/task/gpu/scheduler.h`
+- `core/task/gpu/scheduler.h` plus `scheduler_compilation.cpp` (centralized `scheduleGraph` admission), `compiler_internal.h`, and `packet_runtime_internal.h`
 - `core/graphics/rhi/resource_state_selection.h`
 - `core/graphics/gpu_timing.h`
 
@@ -180,7 +180,7 @@ Useful entry points:
 - `tests/unit/filesystem/`: `IFilesystem` and factory mounts
 - `tests/integration/pipeline_cli_tests.py`: pipeline launcher and tool CLI
 - `tests/integration/assets_graphics/`: material, texture, shader, model, and cook contracts
-- `tests/smoke/descriptor_buffer/`: real Vulkan descriptor-buffer behavior
+- `tests/unit/ecs_graphics/task_graph_descriptor_contract_tests.cpp`: renderer descriptor-buffer ownership (the former tests/smoke/descriptor_buffer/ native ingress suite was retired with the headless smoke-test surface)
 - `tests/smoke/`: windowed renderer and capture paths
 - `tests/unit/policy/`: repository source rules
 
