@@ -70,7 +70,7 @@ Architecture support is evaluated package by package.
 
 ## Texture Tooling
 
-`basis_universal` is built as an offline static wrapper for the encoder/transcoder sources used by `tex_conv`. Its lifted dependencies such as QOI, TinyEXR, miniz, and zstd are consumed from their top-level packages. Optional integrations that are not used by the converter stay disabled.
+`basis_universal` is built as an offline static wrapper for the encoder/transcoder sources used by `tex_conv`. Its lifted dependencies such as QOI, TinyEXR, TinyDDS, miniz, and zstd are consumed from their top-level packages. Optional integrations that are not used by the converter stay disabled.
 
 ## Update Workflow
 
