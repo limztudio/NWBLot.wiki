@@ -23,6 +23,8 @@ There is no classic descriptor-set, descriptor-pool, update-after-bind, or varia
 
 `GpuDescriptorHeap` allocates stable typed slots, writes descriptors, tracks command-buffer use, and collects deferred frees.
 
+Readiness and bind checks scan only allocated slots below the per-namespace `nextFresh` high-water mark (freed slots stay below it until `clear()` resets it), rather than the full backing arrays.
+
 1. The owner creates or validates the backing GPU resource.
 2. It allocates and writes the matching heap slot.
 3. It publishes the valid handle to renderer or shader-visible state.
@@ -90,7 +92,7 @@ The resource and sampler backing segments declare their Graphics/Compute sharing
 - `core/graphics/vulkan/resource_bindings*.cpp`: layout, write, and bind commands
 - `impl/assets/graphics/bindless/`: host/shader ABI and typed accessors
 - `impl/ecs_render/shared/renderer_frame_types.h`: renderer slot records
-- `impl/ecs_render/raytrace/rt_swbvh.cpp`: traversal-geometry registration
+- `impl/ecs_render/raytrace/rt_swbvh_scene_swbvh.cpp` and `impl/ecs_render/raytrace/rt_swbvh_mesh_swbvh_prep.cpp`: software scene/mesh BVH traversal-geometry registration (plus `rt_swbvh_scene_tlas.cpp`, `rt_swbvh_mesh_blas.cpp`, `rt_swbvh_mesh_build.cpp`, and `rt_swbvh_bvh_infra.cpp` for the scene TLAS, mesh BLAS, mesh build, and shared BVH infrastructure)
 - `tests/unit/ecs_graphics/task_graph_descriptor_contract_tests.cpp`: renderer descriptor-buffer ownership coverage (the former tests/smoke/descriptor_buffer/ native ingress suite was retired with the headless smoke-test surface)
 
 See [GPU Task Graph](GPU-Task-Graph) for ordering and [Shader and Material System](Shader-and-Material-System) for material authoring.

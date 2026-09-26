@@ -180,7 +180,7 @@ Per-frame responsibility (consume-only: pipeline creation never happens here; pe
 
 ### Submission acceptance and retryability
 
-Recording a skinning dispatch does not immediately advance CPU-visible runtime state. Each runtime mesh records a `MeshSkinningSubmissionCommit` for its current edit revision. Only after the command-list submission is accepted does the system clear the dirty flags handled by that dispatch and mark its bindless resource-selector upload complete.
+Recording a skinning dispatch does not immediately advance CPU-visible runtime state. Each runtime mesh records a `MeshSkinningSubmissionCommit` for its current edit revision. Only after the command-list submission is accepted does the system clear the dirty flags handled by that dispatch and mark its bindless resource-selector upload complete. `replaceAcceptedSkinningState` reuses one frame-owned live-buffer vector (`m_frameLiveBuffers`, cleared on scope exit) instead of allocating per call, and the accepted skinning snapshot supports in-place self-filtering (`GpuPersistentResourceStateCache::replaceResourceSubset` on its own state: retain-then-compact within the same arena). The unused `MeshSkinningRuntimeCache::handleForEntity` lookup and the hidden dirty-flag sanitize/expand helpers are removed.
 
 If submission is rejected, those flags and the selector upload remain pending, so the next frame records a complete retry instead of treating unsubmitted GPU work as current. Applying a commit also requires the runtime mesh and resource generation to match its recorded edit revision; a newer deformable edit therefore cannot be cleared by a stale earlier submission.
 

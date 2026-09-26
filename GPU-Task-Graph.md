@@ -168,7 +168,7 @@ Combined depth/stencil uploads select exactly one `Depth` or `Stencil` aspect an
 - `core/task/gpu/task_graph_state.cpp` plus `task_graph_accessors.cpp` and `task_graph_declaration_view.cpp`: graph state with accessor and declaration-view queries in their focused units
 - `core/task/gpu/task_graph_packet_lifecycle.cpp` plus `task_graph_packet_discard.cpp`: packet lifecycle with discard handling in the discard unit
 - `core/task/gpu/packet_runtime*.cpp` and `packet_runtime_internal.h`: preflight, recording, concurrent submission, transactions, and rejection, with the exception finalizer in `packet_runtime_exception_finalizer.cpp`
-- `core/task/gpu/persistent_state.*`: graph state carried across frames
+- `core/task/gpu/persistent_state.*`: graph state carried across frames; the accepted snapshot supports in-place same-arena self-filtering via `replaceResourceSubset` (retain new live handles, then compact the snapshot — no cross-cache copy), covered by `persistent_state_self_filter_tests.cpp`
 - `core/task/gpu/timing_feedback.h`: queue-assignment scores and route-specific timing history
 - `core/task/gpu/README.md`: buffer byte-range contract
 - `core/graphics/rhi/resource.h`: `BufferRange`
