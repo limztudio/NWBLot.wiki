@@ -182,6 +182,7 @@ Useful entry points:
 - `tests/integration/assets_graphics/`: material, texture, shader, model, and cook contracts
 - `tests/unit/ecs_graphics/task_graph_descriptor_contract_tests.cpp`: renderer descriptor-buffer ownership (the former tests/smoke/descriptor_buffer/ native ingress suite was retired with the headless smoke-test surface)
 - `tests/smoke/`: windowed renderer and capture paths
+- `docs/large_source_domain_review.md`: the whole-source domain review of all 72 first-party files >= 30KB (no `.inl` splits remain); `.helper/standard.md` section 18 is the governing split policy
 - `tests/unit/policy/`: repository source rules
 
 ## First Complete Pass

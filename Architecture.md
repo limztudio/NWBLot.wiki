@@ -6,7 +6,7 @@ NWBLot is not arranged as a single monolithic application. It is organized aroun
 
 Major source roots:
 
-- `global/`: platform-independent utilities, containers, strings, smart pointers, math, filesystem helpers, text helpers, blocking read/write helpers, compile/platform macros, synchronization primitives, process helpers, atomics, and low-level algorithms.
+- `global/`: platform-independent utilities, containers, strings, smart pointers, math (including the NEON/SSE-accelerated f64 triangle-area path in `global/mesh/triangle_area.h`), filesystem helpers, text helpers (including `IsAsciiIdentifierChar` in `global/text_utils.h` and `HasEnvironmentValue`/`EnvironmentVariableEquals` in `global/environment.h`), blocking read/write helpers, compile/platform macros, synchronization primitives, process helpers, atomics, shared texture-payload layouts (`global/texture_payload.h`, the single source of truth also consumed by `impl/assets_texture/` and `utilities/tex_conv`), and low-level algorithms. `global/` is the neutral global-unit domain, not the owner of the `NWB` namespace wrapper: `global/namespace.h` only hosts the `NWB_BEGIN`/`NWB_END` macros there because every domain includes `global/` first.
 - `core/`: reusable engine services, including allocation, application/log helpers, crash capture, assets, filesystem volumes, frame/window loop, input, graphics, CPU and GPU task scheduling, ECS, mesh utilities, metascript parsing, performance capture, and telemetry.
 - `impl/`: concrete engine implementations built on the core service layer, including authored/cooked asset types, asset cook modules, ECS scene/content components, renderer systems, mesh/skinning/model systems, CSG integration, and ImGui integration. The renderer implementation is split by domain under `impl/ecs_render`: `kernel`, `shared`, `shader`, `mesh`, `material`, `deferred`, `csg`, `avboit`, `optics`, `raytrace`, and `reflection`; the model-renderer adapter is an explicit neighboring module at `impl/ecs_model_renderer`.
 - `pipeline/`: the staged asset tools that scan authored asset roots, build standalone cooked artifacts, and publish the runtime `graphics` volume. The three executables are `dependeny_computer`, `asset_builder`, and `asset_gatherer`; `pipeline/launch.py` is the orchestrator discovered as the `pipeline` launcher command.
@@ -22,7 +22,7 @@ Major source roots:
 
 ## Layering
 
-`global` is the shared substrate. It provides math, containers, string/storage primitives, filesystem helpers, process helpers, synchronization, and compiler/platform macros.
+`global` is the shared substrate. It provides math, containers, string/storage primitives, filesystem helpers, process helpers, synchronization, compiler/platform macros, and shared texture-payload layouts (`global/texture_payload.h`) consumed by both `impl/assets_texture/` and `utilities/tex_conv`. It stays neutral: it never owns `NWB`-namespaced engine behavior, and `global/namespace.h` only hosts the `NWB_BEGIN`/`NWB_END` macros because every domain includes `global/` first.
 
 The core service layer under `core/` owns reusable engine infrastructure. It does not own production scene content. Its systems are content-agnostic: assets, ECS mechanics, frame ownership, graphics abstractions, CPU and GPU task scheduling, filesystem volumes, logging, crash handling, telemetry, and common runtime utilities.
 
@@ -181,7 +181,7 @@ The engine uses explicit arenas and engine-owned allocators rather than broad pr
 - crash reporting arena
 - domain-specific arena names for diagnostics, including core/task/cpu/scheduler (the core/task/cpu/dependencies arena identity is gone at current `main`)
 
-`core/alloc` provides `GlobalArena`, `PersistentArena`, `ScratchArena`, heap backing, and standalone allocation runtime support. The retired TLSF allocator, `ThreadPool`, and `JobSystem` are gone. `PersistentArena` is a native fixed-capacity block pool for reusable metadata whose size is known up front; converting one-shot `GlobalArena` tables is not automatically faster, and the input-layout trial was discarded because complete creation and destruction became slower. See `docs/persistent_arena_followup_audit.md`.
+`core/alloc` provides `GlobalArena`, `PersistentArena`, `ScratchArena`, heap backing, and standalone allocation runtime support. The retired TLSF allocator, `ThreadPool`, and `JobSystem` are gone. `PersistentArena` is a native fixed-capacity block pool for reusable metadata whose size is known up front; converting one-shot `GlobalArena` tables is not automatically faster, and the input-layout trial was discarded because complete creation and destruction became slower.
 
 `Frame` owns one `CpuTaskScheduler` and one `GpuTaskScheduler`. Graphics, ECS, the loader, and tools borrow those services through scopes. `asset_builder` and `nwb_fbx_to_nwb` each construct one process CPU scheduler at entry. Unexpected native-worker exceptions terminate at the native thread; the CPU scheduler does not capture or defer them. Self-waits on a task, ancestor, or required dependent work are rejected; callback-free `drain()` is `noexcept` teardown. Production tools use `InvokeTerminalEntry` from `core/common/terminal_entry.h` so unexpected exceptions reach the application-entry boundary.
 
