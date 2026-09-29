@@ -48,7 +48,7 @@ The accepted `target_profile` values are `spirv_1_5` and `spirv_1_5+spvrayqueryk
 
 ## Shader Compilation
 
-Shader compilation happens in cook targets under `NWB_COOK`. The shader cooker creates compiler requests containing:
+Shader compilation happens in cook targets under `NWB_COOK`. The Slang process-compilation backend lives in its own `SlangShaderCompiler` class (`impl/assets_shader/slang_compiler.h/.cpp`: stage/profile/option mapping, argv build, BOM overlay, process launch, bytecode validation, include scan); `cook.cpp` keeps the metadata front-end (metascript parse, define/variant combinatorics, dependency collection) and consumes the backend through its explicit create/resolve/extract contract. The shader cooker creates compiler requests containing:
 
 - shader name
 - stage

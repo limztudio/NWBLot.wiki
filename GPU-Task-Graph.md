@@ -7,7 +7,7 @@
 Each task declares:
 
 - a stable semantic identity
-- required queue capabilities and permitted queue preferences
+- required command capabilities owned by the task implementation (graph callers do not select a queue; the compiler derives legal placement from command requirements, resource sharing/ownership, dependency crossings, and overlap opportunity)
 - explicit task or external-completion dependencies
 - imported textures, buffers, acceleration structures, pipelines, or conservative hazard domains
 - read/write access, required resource state, texture subresource or buffer byte range, and queue-sharing policy
