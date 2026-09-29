@@ -12,9 +12,9 @@ Name-symbol decoding is a logger-server responsibility. Build-mode executables m
 
 ## Exception Boundaries
 
-The common application entry point owns the process-wide exception boundary. Production tools use `InvokeTerminalEntry` from `core/common/terminal_entry.h` so CLI parse errors and unexpected exceptions stay at that boundary. Expected runtime failures use return values or status objects. Unexpected exceptions unwind to that entry boundary; intermediate code must not catch, log or convert one into an ordinary failure and then continue execution. Native worker exceptions terminate at their thread boundary; the helper never transports them.
+The common application entry point owns the process-wide exception boundary. Production tools use `InvokeTerminalEntry` from `global/terminal_entry.h` so CLI parse errors and unexpected exceptions stay at that boundary. Expected runtime failures use return values or status objects. Unexpected exceptions unwind to that entry boundary; intermediate code must not catch, log or convert one into an ordinary failure and then continue execution. Native worker exceptions terminate at their thread boundary; the helper never transports them.
 
-First-party production C++ `catch` clauses belong only in `core/common/terminal_entry.h`. A source policy rejects local recovery, logging-and-continue, rollback-before-rethrow, and deferred worker-exception delivery. Cleanup should be RAII and failure-atomic. Irreversible publication must complete before a potentially throwing observer, and unwind cleanup must avoid callbacks that could replace the original exception.
+First-party production C++ `catch` clauses belong only in `global/terminal_entry.h`. A source policy rejects local recovery, logging-and-continue, rollback-before-rethrow, and deferred worker-exception delivery. Cleanup should be RAII and failure-atomic. Irreversible publication must complete before a potentially throwing observer, and unwind cleanup must avoid callbacks that could replace the original exception.
 
 Scheduler owners join outstanding CPU work during normal teardown. They use callback-free `drain()` while another exception is already unwinding. Native worker exceptions terminate at their thread; they are not stored for later observation at `wait()`.
 

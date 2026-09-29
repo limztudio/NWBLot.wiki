@@ -9,7 +9,7 @@ Read:
 - `loader/main.cpp`
 - `loader/project_entry.h`
 - `loader/project_entry.cpp`
-- `core/common/terminal_entry.h`
+- `global/terminal_entry.h`
 - `core/common/application_entry.h`
 - `CoolStuff/Testbed/entry.cpp`
 - `CoolStuff/Testbed/project.h`
