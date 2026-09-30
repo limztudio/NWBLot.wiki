@@ -121,7 +121,7 @@ Surfel GI is progressive:
 - the spawn pass considers one candidate per 16 x 16 pixel screen tile
 - a new field traces every selected surfel on its bootstrap frame
 - steady state updates one quarter of the surfels per frame
-- a surfel starts with up to 64 rays and uses 32 fresh rays after eight accumulated samples
+- a surfel starts with up to 64 rays and uses 12 fresh rays after eight accumulated samples (4 uniform explorer + up to 8 guided; each mature guide retrained once per four surfel visits)
 - the running mean retains at most 64 samples of history weight so lighting can respond to change
 - a surfel unseen for 60 frames becomes eligible for recycling
 

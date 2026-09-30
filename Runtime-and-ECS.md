@@ -227,7 +227,7 @@ Skinning runs before the main renderer in the Testbed render pass order.
 
 ## UI
 
-`impl/ecs_ui` provides `UiLayerSystem` (both an ECS system and an `IRenderPass`, fed by `impl/ui` CPU paint/layout/text plus OS clipboard/text-input services). Project code adds a `UiPaintComponent` with a paint callback. Keyboard/pointer/text-input capture state (`wantsKeyboard()`/`wantsPointer()`/`wantsTextInput()`) is exposed so project camera controls can yield to UI when needed.
+`impl/ecs_ui` provides `UiLayerSystem` (both an ECS system and an `IRenderPass`, fed by the CPU paint/layout/text toolkit under `impl/ecs_ui/toolkit` plus OS clipboard/text-input services). Project code adds a `UiPaintComponent` with a paint callback. Keyboard/pointer/text-input capture state (`wantsKeyboard()`/`wantsPointer()`/`wantsTextInput()`) is exposed so project camera controls can yield to UI when needed.
 
 `UiPaintContext` (`impl/ecs_ui/components.h`) includes:
 

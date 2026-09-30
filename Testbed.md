@@ -11,7 +11,7 @@ It is a useful reference for how a project should use the loader and ECS runtime
 - shader archive resolution
 - typed model/material references
 - skinned mesh rendering
-- custom UI (paint callbacks over `impl/ui` + `impl/ecs_ui`)
+- custom UI (paint callbacks over `impl/ecs_ui/toolkit` + `impl/ecs_ui`)
 - smoke-test window capture
 
 ## Startup Scene

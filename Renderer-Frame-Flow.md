@@ -124,7 +124,7 @@ The renderer updates:
 - CSG frame data
 - shadow visibility resources
 - caustic accumulator, scratch, and irradiance resources
-- surfel pool, world-hash, counters, snapshots, indirect trace arguments, half-resolution irradiance, and resolved full-resolution irradiance
+- surfel pool, live-only guide pool (four float4 lanes per surfel, never snapshotted), world-hash, counters, snapshots (core pool + cell heads only), indirect trace arguments, half-resolution irradiance, and resolved full-resolution irradiance
 
 Camera data comes from `ActiveCameraComponent`, `CameraComponent`, and `TransformComponent`. Light data comes from `LightComponent` plus scene transform data.
 
@@ -170,7 +170,7 @@ During render:
 - the world-hash cell-head table is cleared and rebuilt from live surfels
 - screen tiles sample the G-buffer and spawn surfels into empty hash buckets
 - a one-thread build-args pass writes indirect trace dispatch dimensions from the live bump counter and update divisor
-- the trace pass uses a 64-thread workgroup and traces up to 64 rays for a seeding surfel, then 32 fresh rays after its history is established, through the software scene BVH or hardware inline RayQuery backend
+- the trace pass uses a 64-thread workgroup and traces up to 64 rays for a seeding surfel, then 12 fresh rays after its history is established (4 uniform + up to 8 guided), through the software scene BVH or hardware inline RayQuery backend
 - the resolve pass gathers the surfel hash into a half-resolution irradiance target
 - the upsample pass reconstructs full-resolution `surfelIrradiance` with G-buffer normal and world-position guidance
 
