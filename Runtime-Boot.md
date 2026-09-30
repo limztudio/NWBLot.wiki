@@ -125,7 +125,7 @@ The resolver maps:
 - variant name (`AStringView`)
 - stage name (`Name`)
 
-to a cooked virtual path. Renderer systems use that callback when they need to load a shader asset for a material, skinning pass, deferred pass, CSG pass, AVBOIT pass, ImGui pass, or shadow pass.
+to a cooked virtual path. Renderer systems use that callback when they need to load a shader asset for a material, skinning pass, deferred pass, CSG pass, AVBOIT pass, custom UI pass, or shadow pass.
 
 ## Project Runtime Context
 
@@ -160,7 +160,7 @@ After project startup succeeds, the loader sets a project update callback on the
 5. present the backbuffer
 6. collect timing, telemetry, and frame graph data as configured
 
-The frame does not tick the ECS world itself. The loader and frame hold no reference to the world, and `ProjectRuntimeContext` does not expose it. ECS systems advance because the project ticks the world it owns from inside the update callback (Testbed does this in `onUpdate`). The render passes registered with the frame — `MeshSkinningSystem`, `RendererSystem`, and `UiSystem` — are the exception: they run in the prepare/render steps above.
+The frame does not tick the ECS world itself. The loader and frame hold no reference to the world, and `ProjectRuntimeContext` does not expose it. ECS systems advance because the project ticks the world it owns from inside the update callback (Testbed does this in `onUpdate`). The render passes registered with the frame — `MeshSkinningSystem`, `RendererSystem`, and `UiLayerSystem` — are the exception: they run in the prepare/render steps above.
 
 If project update returns failure or requests quit, the frame loop exits through the frame-owned shutdown path.
 

@@ -11,7 +11,7 @@ It is a useful reference for how a project should use the loader and ECS runtime
 - shader archive resolution
 - typed model/material references
 - skinned mesh rendering
-- ImGui UI
+- custom UI (paint callbacks over `impl/ui` + `impl/ecs_ui`)
 - smoke-test window capture
 
 ## Startup Scene
@@ -23,7 +23,7 @@ At startup it creates:
 - point light
 - female skinned character
 - white ground plane
-- ImGui control window
+- custom UI window (`NWB Testbed` window with renderer/character notes plus widget galleries)
 
 The active camera starts at `1280x900` default client size and looks back toward the model. The directional light uses a 45-degree pitch/yaw setup, while the point light provides a cool fill from above/right.
 
@@ -44,7 +44,7 @@ Testbed creates and verifies these systems:
 - `RendererSystem`
 - `ModelSystem`
 - `MeshSkinningSystem`
-- `UiSystem`
+- `UiLayerSystem`
 
 These are bootstrap invariants. Testbed asserts that required scene entities and its `ModelSystem` are created successfully, rather than treating a broken fixed startup scene as a recoverable `onStartup` result. An assertion therefore signals invalid Testbed wiring, assets, or engine setup.
 
@@ -52,7 +52,7 @@ Render pass order:
 
 1. `MeshSkinningSystem`
 2. `RendererSystem`
-3. `UiSystem`
+3. `UiLayerSystem`
 
 `RendererSystem` is also registered as a frame graph contributor.
 
@@ -67,14 +67,16 @@ Camera controls are project-level state:
 
 The Testbed displays the selected mesh-processing path. The same authored mesh shader supplies both the native mesh pipeline and the compute-emulated compute-plus-raster path.
 
-Project camera input yields to ImGui when the UI system reports keyboard or mouse capture. This prevents fly-camera movement while the user interacts with UI controls.
+Project camera input yields to the UI when `UiLayerSystem::wantsKeyboard()`/`wantsPointer()` report capture. This prevents fly-camera movement while the user interacts with UI controls.
 
 ## UI
 
-The Testbed UI is an ECS `UiComponent` with an ImGui draw callback. The current window shows:
+The Testbed UI is an ECS `UiPaintComponent` with a paint callback (`drawCustomUiControls` + `drawUiControls` in `CoolStuff/Testbed/`). The main window shows:
 
 - renderer path note
 - character note
+
+with further widget galleries (combo/list/edit/image/popup/slider/radio/skin-preview) beside it
 
 The UI system renders after the scene renderer in the render pass list.
 

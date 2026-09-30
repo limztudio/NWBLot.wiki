@@ -2,7 +2,7 @@
 
 NWBLot uses one Device-owned global descriptor heap addressed by opaque 32-bit `GpuDescriptorHandle` values. `VK_EXT_descriptor_buffer` is a required Vulkan device capability and is the renderer's sole descriptor transport.
 
-The heap supplies raster mesh and frame data, material textures and samplers, deferred and AVBOIT targets, scene and light buffers, CSG resources, traversal geometry, ray/GI/shadow data, TLAS bindings, and ImGui resources.
+The heap supplies raster mesh and frame data, material textures and samplers, deferred and AVBOIT targets, scene and light buffers, CSG resources, traversal geometry, ray/GI/shadow data, TLAS bindings, and custom UI texture/sampler bindings.
 
 ## Required Vulkan Contract
 

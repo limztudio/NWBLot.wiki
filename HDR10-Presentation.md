@@ -42,7 +42,7 @@ When those conditions hold, the swapchain uses a 10-bit Rec.2020/PQ surface and 
 
 Scene rendering, deferred composition, and AVBOIT retain linear radiance until the final Graphics presentation pass. For HDR10 that pass converts scene Rec.709 values to Rec.2020, maps reference white to 203 nits with a shoulder toward the 1,000-nit mastering peak, and applies ST.2084/PQ before writing the 10-bit swapchain image.
 
-The SDR path remains the existing sRGB presentation path. HDR-aware opaque and AVBOIT shading preserve linear RGB highlights above one until final presentation; alpha remains bounded coverage. ImGui is encoded separately as sRGB-to-linear Rec.2020/PQ at a 203-nit paper white, so UI is not accidentally interpreted as linear scene radiance.
+The SDR path remains the existing sRGB presentation path. HDR-aware opaque and AVBOIT shading preserve linear RGB highlights above one until final presentation; alpha remains bounded coverage. the custom UI output pass encodes separately as sRGB-to-linear Rec.2020/PQ at a 203-nit paper white (`NWB_HDR10_UI_PAPER_WHITE_NITS` in `impl/assets/graphics/common/hdr10.slangi`, applied by `impl/assets/graphics/ui/output_ps.slang`), so UI is not accidentally interpreted as linear scene radiance.
 
 ## Presentation Settings
 

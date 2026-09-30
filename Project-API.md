@@ -78,7 +78,7 @@ Testbed creates a `Core::ECS::World` using the context object arena and `cpuTask
 - `RendererSystem`
 - `ModelSystem`
 - `MeshSkinningSystem`
-- `UiSystem`
+- `UiLayerSystem`
 
 The renderer is constructed with:
 
@@ -91,7 +91,7 @@ The model system is constructed with model renderer hooks, so model expansion ca
 
 The mesh skinning system is constructed with graphics, asset manager, the mesh system, and shader path resolver. It registers as a render pass before the main renderer, so skinned runtime mesh data is ready for renderer consumption.
 
-The UI system is constructed with world, graphics, input, asset manager, and shader path resolver.
+The UI system (`UiLayerSystem`) is constructed with world, graphics, input, clipboard and text-input services, asset manager, shader path resolver, default skin reference, font references, and a `UiLayerPresentation` mode.
 
 ## Render Pass Registration
 
@@ -99,7 +99,7 @@ Testbed registers render passes in this order:
 
 1. `MeshSkinningSystem`
 2. `RendererSystem`
-3. `UiSystem`
+3. `UiLayerSystem`
 
 That order is important:
 
@@ -142,6 +142,6 @@ During `onStartup`, Testbed creates:
 - a point light
 - a skinned character model entity
 - a static ground plane model entity
-- a UI entity with an ImGui draw callback
+- a UI entity with a `UiPaintComponent` paint callback (`drawCustomUiControls` + `drawUiControls`)
 
 The character and ground plane are model-driven. Their ECS entities contain `ModelComponent` and `RendererComponent` with typed asset references; model expansion and renderer systems do the rest.

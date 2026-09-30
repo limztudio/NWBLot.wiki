@@ -83,7 +83,7 @@ Deferred targets are recreated when the frame size changes. Composite pipeline c
 
 ## HDR10 Presentation
 
-The effective presentation mode is selected per swapchain. Testbed requests HDR10 before device creation; when the active surface supports the HDR10/PQ format, deferred/AVBOIT RGB remains linear until the final presentation pass converts it to Rec.2020/PQ. Otherwise the renderer retains its SDR/sRGB presentation path. ImGui is encoded for the selected output mode as well. See [HDR10 Presentation](HDR10-Presentation).
+The effective presentation mode is selected per swapchain. Testbed requests HDR10 before device creation; when the active surface supports the HDR10/PQ format, deferred/AVBOIT RGB remains linear until the final presentation pass converts it to Rec.2020/PQ. Otherwise the renderer retains its SDR/sRGB presentation path. the custom UI output pass is encoded for the selected output mode as well. See [HDR10 Presentation](HDR10-Presentation).
 
 ## CSG Rendering
 
@@ -248,6 +248,6 @@ Testbed registers render passes in this order:
 
 1. `MeshSkinningSystem`
 2. `RendererSystem`
-3. `UiSystem`
+3. `UiLayerSystem`
 
 The renderer therefore receives skinned runtime mesh data after the skinning pass has updated it, and UI is drawn after scene rendering and composition.

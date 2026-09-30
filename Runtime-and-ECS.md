@@ -103,7 +103,7 @@ Component pools are created lazily. Adding the first component of a type creates
 
 `View<T...>` supports serial `each` iteration and `parallelEach` over a `CpuTaskScope`. The parallel form can take an explicit grain size and `CpuTaskOptions`, and it uses the view's anchor pool just like serial iteration, so single-component and multi-component views share the same candidate filtering behavior.
 
-Systems derive from `ISystem` and are stored in the world. World ticking submits system updates as CPU tasks and tracks system access declarations. `RendererSystem` is both an ECS system and an `IRenderPass`; `MeshSkinningSystem` and `UiSystem` also participate in render pass ordering.
+Systems derive from `ISystem` and are stored in the world. World ticking submits system updates as CPU tasks and tracks system access declarations. `RendererSystem` is both an ECS system and an `IRenderPass`; `MeshSkinningSystem` and `UiLayerSystem` also participate in render pass ordering.
 
 The ownership boundary is intentionally narrow: the loader owns shared services and the frame loop, while the project owns the ECS world and ticks it from the update callback.
 
@@ -157,7 +157,7 @@ Important runtime components include:
 - `CsgReceiverComponent`: shared CSG-receiver base with receiver group, enabled flag, and affect-opaque / affect-transparent pass flags.
 - `StaticCsgMeshComponent` and `SkinnedCsgMeshComponent`: mark CSG receivers (both derive from `CsgReceiverComponent`).
 - `CsgCutterComponent`: shape type, receiver group, transforms, and parameter bytes.
-- `UiComponent`: callback-driven ImGui drawing.
+- `UiPaintComponent`: paint callback (`UiPaintCallback`) receiving a `UiPaintContext`, plus `visible` and `order` fields.
 
 This split keeps ECS infrastructure generic while scene, model, render, CSG, and UI behavior remain in implementation modules.
 
@@ -227,12 +227,14 @@ Skinning runs before the main renderer in the Testbed render pass order.
 
 ## UI
 
-`impl/ecs_ui` integrates ImGui as an ECS system. Project code creates a `UiComponent` with a draw callback. Input capture state is exposed so project camera controls can yield to UI when needed.
+`impl/ecs_ui` provides `UiLayerSystem` (both an ECS system and an `IRenderPass`, fed by `impl/ui` CPU paint/layout/text plus OS clipboard/text-input services). Project code adds a `UiPaintComponent` with a paint callback. Keyboard/pointer/text-input capture state (`wantsKeyboard()`/`wantsPointer()`/`wantsTextInput()`) is exposed so project camera controls can yield to UI when needed.
 
-`UiDrawContext` includes:
+`UiPaintContext` (`impl/ecs_ui/components.h`) includes:
 
 - world reference
-- UI entity id
-- delta seconds
+- clipboard and text-input services
+- CPU `Ui::PaintBuilder` (`paint`) and `Ui::TextService` (`text`)
+- display metrics and `Ui::Builder` layout handle (`display`, `ui`)
+- UI entity id and delta seconds
 
-The UI system owns graphics resources for ImGui rendering and exposes keyboard/mouse capture state to project code. Testbed uses this to avoid applying fly-camera input while ImGui wants keyboard or mouse capture.
+The UI system owns the custom UI GPU renderer and exposes keyboard/pointer capture state to project code. Testbed uses this to avoid applying fly-camera input while the UI wants keyboard or pointer capture.
