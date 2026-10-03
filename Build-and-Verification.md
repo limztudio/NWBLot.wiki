@@ -2,6 +2,8 @@
 
 Build projects and targets from the repository root with `python -m launcher` (`python3` on Linux). The launcher selects the matching preset, configures when needed, and builds the requested targets and their dependencies. Users do not need to run CMake commands themselves.
 
+Real native launches require an executable artifact in the selected CMake build and configuration's File API reply, unless `--executable` supplies an explicit path. Missing metadata or artifacts fail before launch; dry runs retain executable naming previews. The pipeline likewise accepts explicit tool paths or `--tool-directory`.
+
 The build uses CMake with Ninja Multi-Config and LLVM/Clang internally. `CMakePresets.json` defines the supported build variants, and each target's `CMakeLists.txt` defines its sources and link dependencies.
 
 ## Supported targets
@@ -43,6 +45,8 @@ The launcher resolves CMake in this order:
 The asset pipeline resolves `slangc` through `NWB_SLANGC_EXECUTABLE`, `__cmake/slang`, `VULKAN_SDK`, or `PATH`. Missing `slangc` is fatal when `NWB_BUILD_PIPELINE=ON`.
 
 ### Windows
+
+Windows hosts require Windows 10 version 1709 or newer. The launcher requires [IsWow64Process2](https://learn.microsoft.com/en-us/windows/win32/api/wow64apiset/nf-wow64apiset-iswow64process2) for native architecture discovery; frame creation uses current Per-Monitor v2 DPI APIs, including [SetProcessDpiAwarenessContext](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setprocessdpiawarenesscontext).
 
 Install Visual Studio 2022 Build Tools or Visual Studio 2022 with:
 
@@ -134,7 +138,7 @@ python3 -m launcher pipeline --skip-build \
 
 Repeat the command with independent `nwblot-cook-b` output and cache roots, then compare the two published output directories. Record the result in two stages: each pipeline invocation must first succeed; only then is a byte-level difference (for example, from `diff -qr`) a determinism failure. A failed cook and two successful but byte-different cooks are distinct outcomes.
 
-The pipeline's `--asset-type` defaults to `graphics`. Empty `--asset-type` is accepted as graphics; other values are rejected. The old `resource_cooker` `--asset-type ""` "cook everything" selector is gone.
+The pipeline's `--asset-type` defaults to `graphics` when omitted. Explicitly empty and unsupported values are rejected, including malformed internal build requests.
 
 Build focused targets through the launcher. Use a native project shortcut with `--build-only`, or the generic `build` command for executable, library, and aggregate targets:
 

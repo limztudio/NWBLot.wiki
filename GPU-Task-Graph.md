@@ -91,7 +91,7 @@ Tasks request capabilities; they do not choose a renderer-wide lane.
 - A concurrently shared resource keeps its sharing contract and never receives an ownership transfer.
 - Windowed presentation terminates on the primary Graphics queue.
 
-`CommandListResourceStateHandoff` is a state seed at graph or compatibility boundaries. It does not synchronize queues or retain resources. Execution ordering comes from accepted queue submission tokens or same-queue order.
+`CommandListResourceStateHandoff` is a state seed at graph or recording boundaries. It does not synchronize queues or retain resources. Execution ordering comes from accepted queue submission tokens or same-queue order.
 
 The Vulkan backend creates scheduler queues from one validated canonical native-queue registry. Each registered queue has a unique Vulkan family/index and native handle, and every active queue class has an explicit primary route. This keeps physical queue identities, timeline tokens, and presentation routing unambiguous.
 

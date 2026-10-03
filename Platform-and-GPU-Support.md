@@ -2,7 +2,7 @@
 
 NWBLot builds native 64-bit targets for Windows x64, Windows ARM64, and Linux x64. The engine does not support 32-bit targets. Build architecture and renderer capability are separate concerns: a native ARM64 executable still selects rendering paths from the Vulkan capabilities exposed by the active adapter.
 
-For compiler, SDK, and preset setup, see [Build and Verification](Build-and-Verification). This page is the canonical description of renderer platform support, hard GPU requirements, and optional paths.
+Windows hosts require Windows 10 version 1709 or newer, covering the launcher's required native architecture query and the frame runtime's current Per-Monitor v2 DPI APIs. For compiler, SDK, and preset setup, see [Build and Verification](Build-and-Verification). This page is the canonical description of renderer platform support, hard GPU requirements, and optional paths.
 
 Graphics provider selection is a compile-time boundary; this page describes the currently implemented Vulkan provider. `NWB_GRAPHICS_BACKEND` defaults to `Vulkan`. Selecting `Metal` is rejected until its provider is implemented and does not enable additional platform support. See [Architecture](Architecture) for the neutral contracts and selected includes.
 

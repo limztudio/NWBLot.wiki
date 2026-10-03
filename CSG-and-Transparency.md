@@ -60,6 +60,10 @@ If no CSG candidates exist, renderer work uses an empty CSG frame state and skip
 
 CSG passes use the global [Bindless Descriptor Heap](Bindless-Descriptor-Heap), not pass-local resource descriptors. One uniform `CsgClipContextSlots` heap entry selects the persistent receiver-range and cutter buffers, material/mesh inputs, deferred target-generation slots, and interval-sample state.
 
+CSG and AVBOIT preparation capture the uploaded frame state, receiver surfaces, materialized draw items, and exact graph resource identities. Typed graph tasks own interval clears, peel, receiver-span generation, interval combination, and cap states. Receiver-span and combine tasks retain the shared aggregate timing endpoint. Missing required identities reject preparation; recording never substitutes a native combined recorder or publishes partially prepared state.
+
+AVBOIT occupancy, extinction, and accumulation consume required prepared draw partitions, CSG frame data, CSG graph resources, and immutable mesh-frame bindings. The graph declares receiver-event/sample-image and CSG clip-buffer states. A clipped draw phase without its required interval producer fails immediately after gathering, before geometry declarations, material uploads, or captured-snapshot publication. Empty phases retain their no-work behavior, and unclipped phases do not require an interval producer. Frame, geometry, generated-output aliasing, and shared-output interleaving remain current contracts.
+
 Resource validation creates or recreates CSG targets and their heap handles before rendering begins. If a persistent CSG buffer grows, the renderer publishes a fresh heap handle and retires the old handle through the in-flight quarantine; draw and dispatch paths only consume validated slot contexts.
 
 ## Opaque CSG Flow
@@ -188,7 +192,7 @@ flowchart TD
 
 Transparent materials with a surface IOR above 1.0001 participate in camera-visible refraction. `RendererSystem::setRefractionEnabled(false)` restores ordinary AVBOIT, and `setRefractionHardwareTracingEnabled(false)` selects the screen-space route without changing device capability reporting. Both settings default to enabled.
 
-The renderer retains one primary refractive instance per pixel. A depth-tested raster pass captures its normal, IOR, absorption tint, and transparent-pass instance identity after opaque visibility and transparent CSG intervals are ready. The primary instance is omitted from AVBOIT occupancy, extinction, and color accumulation; the resolve owns its optical transmission. Other transparent fragments accumulate into foreground or background attachments according to the captured primary depth, so foreground particles and panels keep their camera pixels. Clear glass may have zero `renderCoverage`: coverage is the legacy AVBOIT opacity parameter, not an optical transmission mask.
+The renderer retains one primary refractive instance per pixel. A depth-tested raster pass captures its normal, IOR, absorption tint, and transparent-pass instance identity after opaque visibility and transparent CSG intervals are ready. The primary instance is omitted from AVBOIT occupancy, extinction, and color accumulation; the resolve owns its optical transmission. Other transparent fragments accumulate into foreground or background attachments according to the captured primary depth, so foreground particles and panels keep their camera pixels. Clear glass may have zero `renderCoverage`: coverage is the AVBOIT opacity parameter, not an optical transmission mask.
 
 The resolve has two capability-selected forms:
 

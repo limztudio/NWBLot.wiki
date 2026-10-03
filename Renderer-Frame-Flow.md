@@ -18,7 +18,7 @@ Validation work includes:
 
 1. log ray tracing capability once
 2. ignore zero-size frames
-3. create or reuse graph-facing resources and the limited native recorders used inside graph packet callbacks
+3. create or reuse graph-facing resources and prepared task recording state
 4. create or reuse deferred frame targets
 5. create deferred composite and presentation pipelines for the current presentation framebuffer
 6. create AVBOIT pipelines
@@ -39,7 +39,7 @@ If any required resource cannot be created, validation fails and the frame shoul
 - AVBOIT state
 - ray tracing state
 
-It also clears the current graph compilation, recorded packets, accepted-submission transaction, imported state seeds, prepared CSG frame state, and shadow-visibility readiness flag. Any native compatibility recording state is discarded with that graph generation. Per-frame task-state reset itself lives in `renderer_frame_pipeline_resources.cpp` (`resetFrameTaskState`), called from the execute path.
+It also clears the current graph compilation, recorded packets, accepted-submission transaction, imported state seeds, prepared CSG frame state, and shadow-visibility readiness flag. Per-frame task-state reset itself lives in `renderer_frame_pipeline_resources.cpp` (`resetFrameTaskState`), called from the execute path.
 
 ## Prepare Resources
 
@@ -91,7 +91,7 @@ flowchart LR
 
 Tasks request required capabilities and a preference/fallback policy; they do not choose a renderer-wide lane. The compiler selects actual Graphics, Compute, or Transfer queues from the device registry. With no dedicated Compute or Transfer queue, compatible tasks can resolve to Graphics. With multiple physical queues, independent work can overlap only when its declared dependencies and resource contracts allow it.
 
-The compiler owns normal packet-boundary state transitions. For an exclusive resource crossing queue families, it emits the paired ownership transfer and the submitter waits on the accepted producer timeline. Concurrently shared resources remain concurrent. A same-family movement between physical queues still needs a timeline dependency, but not a Vulkan queue-family transfer. `CommandListResourceStateHandoff` provides graph state seeds at compatibility boundaries; it does not define renderer topology.
+The compiler owns normal packet-boundary state transitions. For an exclusive resource crossing queue families, it emits the paired ownership transfer and the submitter waits on the accepted producer timeline. Concurrently shared resources remain concurrent. A same-family movement between physical queues still needs a timeline dependency, but not a Vulkan queue-family transfer. `CommandListResourceStateHandoff` provides tracked resource states and queue ownership at recording boundaries; it does not define renderer topology.
 
 ### Recording, submission, and recovery
 
@@ -128,11 +128,13 @@ The renderer updates:
 
 Camera data comes from `ActiveCameraComponent`, `CameraComponent`, and `TransformComponent`. Light data comes from `LightComponent` plus scene transform data.
 
+Selected BLAS/TLAS and software-BVH graph preparation consume frozen mesh and scene inputs with exact imported resources. Missing required identities fail preparation instead of regathering native geometry during recording. Caustic preparation requires its mesh-view input. Hardware/software feature selection and supported resource aliasing remain part of the current rendering contract.
+
 ## Shadow Visibility
 
 The renderer has a full-resolution shadow visibility target consumed by deferred lighting.
 
-The graph declares shadow work after its required G-buffer and trace-preparation dependencies. Its task requests compatible compute capability, so the compiler can place it on Graphics when necessary or on a dedicated Compute queue when available. The graph preserves the sharing contract of common inputs; `shadowVisibility` and soft-shadow scratch/history retain their declared ownership/state through their later lighting consumer and next-frame reuse.
+The graph declares shadow work after its required G-buffer and trace-preparation dependencies. Shadow callbacks require graph-declared outer inputs; stage-internal transitions still sequence the selected dispatches. Its task requests compatible compute capability, so the compiler can place it on Graphics when necessary or on a dedicated Compute queue when available. The graph preserves the sharing contract of common inputs; `shadowVisibility` and soft-shadow scratch/history retain their declared ownership/state through their later lighting consumer and next-frame reuse.
 
 During render:
 
@@ -149,7 +151,7 @@ Deferred lighting always samples the visibility image, so it must never contain 
 
 The renderer has one caustic irradiance target consumed by deferred lighting as additive, scene-referred light.
 
-The graph declares the selected software-BVH or hardware `dispatchRays` photon producer, its accumulator lifecycle, and resolve work with their exact resource states. On suitable hardware, independent hardware-caustic and Compute shadow/surfel work can occupy different physical queues; where a dedicated queue is unavailable, compatible work routes to Graphics. The compiler supplies the required resource/timeline handoff to lighting, while caustic state remains graph-owned across accumulator, resolve/history, geometry cache, and full-resolution `causticIrradiance`.
+Caustic tasks retain the prepared mesh-view snapshot. The graph declares accumulator reset/bootstrap/decay, the selected software-BVH or hardware `dispatchRays` photon producer, geometry downsample, resolve preparation, five wavelet stages, and upsample with their exact resource states. Accepted producer callbacks publish the accumulator lifecycle; a frame without photon work retains the typed black irradiance clear. On suitable hardware, independent hardware-caustic and Compute shadow/surfel work can occupy different physical queues; where a dedicated queue is unavailable, compatible work routes to Graphics. The compiler supplies the required resource/timeline handoff to lighting, while caustic state remains graph-owned across accumulator, resolve/history, geometry cache, and full-resolution `causticIrradiance`.
 
 During render:
 
@@ -162,7 +164,7 @@ Both producers write a shared RGB integer accumulator. It uses the renderer's in
 
 ## Surfel GI
 
-The graph declares the complete surfel sequence—clear, age/free, hash build, spawn, trace-argument build, trace, resolve, and upsample—with the selected backend. Its hardware path is an inline-RayQuery compute shader, not `dispatchRays`. The compiler selects a compatible physical queue and preserves the resolved indirect irradiance state through deferred lighting.
+The graph declares the complete surfel sequence—clear, age/free, hash build, spawn, trace-argument build, trace, resolve, and upsample—with the selected backend. Active GI requires complete prepared resources for all seven typed stages after initialization; unavailable preparation fails graph construction. Inactive GI retains its initialization lifecycle and no-work terminal endpoint. There is no monolithic recording fallback. Its hardware path is an inline-RayQuery compute shader, not `dispatchRays`. The compiler selects a compatible physical queue and preserves the resolved indirect irradiance state through deferred lighting.
 
 During render:
 
@@ -174,7 +176,7 @@ During render:
 - the resolve pass gathers the surfel hash into a half-resolution irradiance target
 - the upsample pass reconstructs full-resolution `surfelIrradiance` with G-buffer normal and world-position guidance
 
-The persistent surfel field, snapshots, indirect arguments, first-use clear, count-readback staging, and full-resolution `surfelIrradiance` retain their declared graph states across frames. Deferred lighting samples the resolved texture through the compiler-planned consumer handoff; alpha zero falls back to hemi-ambient, so disabled or unprepared surfel GI does not inject stale light.
+The persistent surfel field, snapshots, indirect arguments, first-use clear, count-readback staging, and full-resolution `surfelIrradiance` retain their declared graph states across frames. Deferred lighting samples the resolved texture through the compiler-planned consumer handoff; alpha zero falls back to hemi-ambient, so disabled GI does not inject stale light.
 
 Surfel GI is progressive. The bootstrap frame updates every selected surfel; steady state updates one quarter per frame and retains a bounded running mean. Stable scenes improve over time, but motion and surfel recycling continue to change the result, and no fixed frame count guarantees convergence. See [Platform and GPU Support](Platform-and-GPU-Support#temporal-surfel-gi).
 

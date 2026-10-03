@@ -163,7 +163,7 @@ Renderer mesh resources include GPU buffers and metadata derived from mesh paylo
 
 It owns:
 
-- runtime skinned mesh cache
+- runtime skinned mesh cache keyed directly by Skin identity; each loaded Skin supplies its authoritative mesh reference
 - GPU skinning pipeline resources (created in `validateResources` via the `ensure*Pipeline` setup; the per-frame prepare path only consumes them through the `*PipelineReady` checks and fails if setup is missing)
 - skinned mesh runtime instances
 - skin payload upload/update
@@ -172,7 +172,7 @@ It owns:
 Per-frame responsibility (consume-only: pipeline creation never happens here; per-instance buffers stay demand-driven in prepare because sizes are unknown at setup):
 
 1. inspect skinned mesh binding components
-2. resolve mesh, skin, and skeleton data
+2. resolve Skin and skeleton data, loading the mesh from Skin at the source-load boundary and reusing the cached owner
 3. update or reuse runtime cache entries
 4. dispatch GPU skinning work
 5. update skinned meshlet bounds

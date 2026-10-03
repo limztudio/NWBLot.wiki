@@ -167,7 +167,7 @@ A required `VK_EXT_descriptor_buffer` transport. `DescriptorBufferManager` owns 
 
 ## Command-List Resource-State Handoff
 
-`CommandListResourceStateHandoff` carries tracked texture/buffer state, sharing, and (for exclusive resources) queue ownership between native command-list recordings. The GPU task graph uses these state seeds internally and can import them at compatibility boundaries; it owns ordinary packet-barrier planning and execution dependencies. A handoff alone does not synchronize queues or keep resources alive.
+`CommandListResourceStateHandoff` carries tracked texture/buffer state, sharing, and (for exclusive resources) queue ownership between native command-list recordings. The GPU task graph uses these state seeds internally and can import them at recording boundaries; it owns ordinary packet-barrier planning and execution dependencies. A handoff alone does not synchronize queues or keep resources alive.
 
 ## Queue Submission Token
 

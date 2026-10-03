@@ -32,7 +32,7 @@ State groups owned by `RendererSystem` include:
 - ray tracing state, including scene BVH, hardware shadow, software shadow, caustic, and surfel GI concerns
 - prepared CSG frame state
 - the shared deferred GPU task graph, its analysis/queue assignments/compiled packets, and the accepted-submission transaction
-- validated targets, pipelines, and limited native compatibility recorders used by graph packet callbacks
+- validated targets, pipelines, and prepared task recording state
 - accepted state seeds and temporal-history state used when a new graph imports prior work
 - prepared shadow visibility state
 

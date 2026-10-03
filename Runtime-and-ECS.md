@@ -146,7 +146,7 @@ Important runtime components include:
 - `SkeletonPoseComponent`: local skeleton joint transforms and parent indices.
 - `SkeletonJointPaletteComponent`: renderer/skinning-ready joint palette data.
 - `MeshComponent`: typed reference to a static mesh.
-- `SkinnedMeshBindingComponent`: typed mesh/skin references, skeleton entity, and runtime mesh handle.
+- `SkinnedMeshBindingComponent`: typed Skin reference, skeleton entity, and runtime mesh handle; the loaded Skin owns the authoritative mesh reference.
 - `ModelComponent`: typed reference to a model asset.
 - `ModelRuntimeComponent`: expanded model runtime summary on the owner entity.
 - `ModelObjectComponent`: common metadata for expanded model object entities.
@@ -213,7 +213,7 @@ For asset-level detail, see [Mesh Model and Skinning](Mesh-Model-and-Skinning).
 
 ## Skinning
 
-Skinned mesh runtime state is owned by the ECS mesh/skinning implementation. Skinning binds mesh assets, skin assets, skeleton entities, and renderer-visible mesh handles together. GPU skinning work produces renderer-consumable skinned mesh data each frame.
+Skinned mesh runtime state is owned by the ECS mesh/skinning implementation. Skinning selects the Skin asset and skeleton entity, resolves the authoritative mesh from the loaded Skin, and exposes a renderer-visible runtime mesh handle. Source owners and runtime instances use Skin identity directly as their cache key; there is no explicit mesh hint, composite-key hashing, or source scan. GPU skinning work produces renderer-consumable skinned mesh data each frame.
 
 Skinning systems work with:
 
