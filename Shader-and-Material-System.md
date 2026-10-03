@@ -29,22 +29,21 @@ Shared engine shader assets live under `impl/assets/graphics`, including:
 
 ## Shader Metadata
 
-Shader metadata records:
+Shader `.nwb` metadata describes the author's shader choices:
 
-- shader name
-- stage
-- archive stage (derived from `stage`, not authored separately)
-- target profile
-- entry point
-- source path
-- include roots
-- explicit define value sets
-- implicit defines
-- whether mesh compute shadow emission is enabled
+| Field | Contract |
+| --- | --- |
+| `stage`, `entry_point` | Required shader stage and exact entry-point spelling. |
+| `include_roots`, `defines` | Optional include roots and explicit define value sets. |
+| `ray_query` | Optional integer 0 or 1, default 0. Set 1 when the shader requires RayQuery capability. |
+| `optimization_level` | Optional `none`, `default`, `high`, or `maximal`; omission uses `default`. |
+| `emit_mesh_compute_shadow` | Mesh stages only: optional integer 0 or 1, default 1, controlling compute-shadow generation. Rejected on other stages; the fixed engine shared mesh requires 1. |
+
+Shader identity and the paired `.slang` path come from the metadata location. Archive stage follows `stage`; implicit defines and the fixed engine shared-mesh object vertex stage are derived during cooking. These internal values are not author fields.
 
 The cooker expands define combinations into shader variants and computes dependency/source checksums for cache and determinism. Dependency checks use stable alias roots for the repository, generated cook cache, generated material bind includes, and generated CSG modules.
 
-The accepted `target_profile` values are `spirv_1_5` and `spirv_1_5+spvrayquerykhr`. The cooker maps the latter to `spirv_1_5` plus its explicit RayQuery capability instead of passing an unrecognized profile through to Slang.
+The engine owns the current SPIR-V target/profile and adds the explicit RayQuery capability when `ray_query` is 1. Authors do not maintain compiler versions, backend profile names, or fixed object-stage selectors. The field validator rejects `target_profile`, `mesh_object_vertex`, per-asset compiler selectors, and other unknown fields.
 
 ## Shader Compilation
 

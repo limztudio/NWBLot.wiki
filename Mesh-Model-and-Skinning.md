@@ -120,9 +120,9 @@ Supported skinning modes:
 - static mesh objects
 - skinned mesh objects
 
-Authored model metadata uses explicit named maps: `skeletons`, `static_meshes`, and `skinned_meshes`. The map key is the stable model-object name, rather than an implicit list position. `nwb_fbx_to_nwb` emits those maps directly for both standalone model packages and asset bunches: a static export contains a named `base` static-mesh object, while a skinned export contains named `skeleton` and `mesh` objects with their links made explicit.
+Authored model metadata uses explicit named maps: `skeletons`, `static_meshes`, and `skinned_meshes`. The map key is the stable model-object name, rather than an implicit list position. `nwb_fbx_to_nwb` emits those maps directly for both standalone model packages and asset bunches: a static export contains a named `base` static-mesh object, while a skinned export contains named `skeleton` and `mesh` objects. The skinned object requires `skin` and a local `skeleton` object name, with optional `material` and `transform`. It omits and rejects `mesh`; the loaded Skin supplies the authoritative mesh reference during source resolution. Static objects still declare their mesh.
 
-Object transforms are optional (identity when absent) and may be authored as a 3x4 affine matrix or a 4x4 matrix whose final homogeneous row is exactly `[0, 0, 0, 1]`. The cooker rejects non-finite values and non-affine 4x4 transforms before model expansion.
+Object transforms are optional (identity when absent) and use a finite 3x4 affine matrix with translation in the last column. The cooker rejects 4x4 source matrices rather than discarding their fourth row. The internal MDL2 model payload omits the duplicated mesh identity from skinned objects; recook older model payloads.
 
 Static mesh objects can optionally attach to a parent model object and parent joint. Their final transform is:
 

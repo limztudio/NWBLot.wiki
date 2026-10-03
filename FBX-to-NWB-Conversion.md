@@ -96,7 +96,7 @@ assets/characters/hero/skin.nwb      # skinned sources only
 
 `bunch`, `model`, `skeleton`, and `skin` selections cannot mix static and skinned meshes. The `skeleton` and `skin` forms require a skinned selection.
 
-The emitted `model` metadata uses the explicit named object maps described in [Mesh Model and Skinning](Mesh-Model-and-Skinning): `skeletons`, `static_meshes`, and `skinned_meshes`.
+The emitted `model` metadata uses the explicit named object maps described in [Mesh Model and Skinning](Mesh-Model-and-Skinning): `skeletons`, `static_meshes`, and `skinned_meshes`. Static objects declare their mesh. Skinned objects declare a Skin reference and local skeleton-object name; their mesh comes from the Skin and is not repeated in the model.
 
 ## Refresh an NWB mesh source
 

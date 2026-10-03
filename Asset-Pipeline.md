@@ -76,11 +76,11 @@ flowchart TD
 Shader assets are authored with `.nwb` metadata and Slang source. A shader asset records:
 
 - stage, such as `mesh`, `ps`, `cs`, or ray tracing stages
-- target profile, such as `spirv_1_5`
 - entry point
-- include roots
+- include roots and define value sets
+- optional numeric `ray_query` (0 or 1, default 0), plus optimization and mesh compute-shadow choices
 
-The cook step compiles Slang to SPIR-V bytecode and writes deterministic, versioned runtime shader payloads. Each payload preserves the authored entry-point spelling beside the bytecode; runtime `Shader` assets retain that entry point and bytecode, but never source strings, include roots, define combinations, or compiler state. The currently accepted target profiles are `spirv_1_5` and `spirv_1_5+spvrayquerykhr`; the latter is lowered to the base profile plus the explicit RayQuery capability.
+The cook step compiles Slang to SPIR-V bytecode and writes deterministic, versioned runtime shader payloads. Each payload preserves the authored entry-point spelling beside the bytecode; runtime `Shader` assets retain that entry point and bytecode, but never source strings, include roots, define combinations, or compiler state. Authors request RayQuery capability with `asset.ray_query = 1;`; the engine owns the compiler target/profile. Shader identity, paired source path, and archive stage are derived, and the fixed engine shared-mesh object vertex stage is selected internally. Authored `target_profile` and `mesh_object_vertex` fields are rejected.
 
 The cooker captures compiler stdout/stderr per variant. A nonzero compiler result is a cook failure with its captured diagnostics, and warnings are enabled as errors, so emitted diagnostics also prevent publication. It asks Slang to preserve the exact entry-point name in SPIR-V; runtime pipeline creation uses the recorded name rather than assuming a normalized `main` entry point.
 
@@ -200,9 +200,9 @@ Model assets compose scene objects out of typed asset references. A model can co
 
 - skeleton objects
 - static mesh objects with material references
-- skinned mesh objects with mesh, skin, material, and skeleton-object references
+- skinned mesh objects with a Skin reference, optional material, and local skeleton-object selection
 
-The model ECS system expands model assets into the runtime entities/components required by rendering and skinning.
+Skinned objects omit `mesh`; the field validator rejects it. Runtime source loading obtains the mesh from the loaded Skin and caches the resolved source assets. Static objects still declare their mesh. The internal MDL2 model payload omits the duplicated skinned mesh identity. The model ECS system expands model assets into the runtime entities/components required by rendering and skinning.
 
 ## CSG Shape Cook Data
 

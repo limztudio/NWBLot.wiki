@@ -8,6 +8,8 @@ Current core engine asset types include:
 - `material`
 - `texture`
 - `sampler`
+- `font`
+- `font_atlas`
 - `ui_skin`
 - `mesh`
 - `skin`
@@ -127,20 +129,22 @@ The runtime validates the payload before creating GPU resources. `TextureAssetLo
 
 - `min_filter`, `mag_filter`, and `mip_filter`: `nearest` or `linear`
 - `address_u`, `address_v`, and `address_w`: `clamp`, `wrap`, `border`, `mirror`, or `mirror_once`
-- `reduction`: `standard`, `comparison`, `minimum`, or `maximum`
-- `max_anisotropy`, `mip_bias`, and four-component `border_color`
+- `reduction`: `standard` or `comparison`
+- `max_anisotropy` and `mip_bias`
 
-The cooker validates and serializes the sampler description. At runtime, `SamplerAssetLoader` validates the cooked payload, creates the graphics sampler, and allocates/writes a `Sampler` entry in the global descriptor heap. The material renderer caches sampler assets by virtual path and patches the resulting bindless sampler slot into its typed constant bytes. Engine-provided sampler assets include `engine/samplers/linear_clamp` and the corresponding linear/nearest clamp, mirror, and wrap variants.
+Border addressing uses the engine's fixed transparent-black border color; metadata does not expose `border_color`. The cooker rejects that retired field and unsupported `minimum`/`maximum` reduction modes, then validates and serializes the supported sampler choices. At runtime, `SamplerAssetLoader` validates the cooked payload, creates the graphics sampler, and allocates/writes a `Sampler` entry in the global descriptor heap. The material renderer caches sampler assets by virtual path and patches the resulting bindless sampler slot into its typed constant bytes. Engine-provided sampler assets include `engine/samplers/linear_clamp` and the corresponding linear/nearest clamp, mirror, and wrap variants.
 
 ## Font and Font Atlas
 
 Font authoring uses a same-stem `.nwb`/`.font` pair. The readable document declares a fieldless `font face;` and a `font_atlas atlas;`, optionally exported together by `asset_bunch bunch = [face, atlas];`. `atlas.font = face;` selects the typed relation. The prepared `.font` contains the authoritative SFNT and compact SDF images; both cookers derive its filename from the metadata stem.
 
-The atlas declares bake size, spread, raster mode, editable vertical layout metrics, and one image-mapping record per source glyph in source order. Cooking derives face index, units per em, glyph count, image dimensions/channels, and the fixed one-texel guard; each glyph ID comes from its list ordinal. Metadata rejects copied source facts, a `groups` list, authored glyph IDs, and version/revision fields. Runtime Font and FontAtlas payloads retain their internal binary contracts and validated IDs/layouts. See the [Font guide](https://github.com/limztudio/NWBLot/blob/main/impl/assets_font/README.md) and [FontAtlas guide](https://github.com/limztudio/NWBLot/blob/main/impl/assets_font_atlas/README.md) for exact fields and bounds.
+The atlas declares bake size, spread, raster mode, editable vertical layout metrics, and one record per source glyph in source order. Empty glyphs declare only required `advance_units`; bitmap glyphs also declare group/channel, a positive-sized rectangle, and left/top plane origin. Cooking derives face index, units per em, glyph count, image dimensions/channels, and the fixed one-texel guard. Each glyph ID comes from its list ordinal; drawable state follows bitmap presence, and right/bottom plane bounds follow bitmap size and bake scale. Metadata rejects copied source facts, a `groups` list, authored glyph IDs/drawable/right/bottom fields, fixed-zero empty geometry, and version/revision fields. Runtime Font and FontAtlas payloads retain their internal binary contracts and validated IDs/layouts. See the [Font guide](https://github.com/limztudio/NWBLot/blob/main/impl/assets_font/README.md) and [FontAtlas guide](https://github.com/limztudio/NWBLot/blob/main/impl/assets_font_atlas/README.md) for exact fields and bounds.
 
 ## UI Skin
 
 `UiSkin` is a typed asset with type name `ui_skin`. Current `.nwb` metadata declares its typed texture reference, atlas extent, reference density, named regions, complete color palette, and default typography without a version, schema-version, or revision field.
+
+Regions require a name and rectangle. `draw_mode` defaults to `sprite`; `nine_slice` requires its editable `slice` insets. Sprite regions omit `slice`, and even an authored zero array is rejected.
 
 The optional `asset.toolkit_contract = "widgets";` field validates the required stock widget regions during cooking. Generic partial skins may omit it, but the UI layer validates the same widget contract before selecting a startup or replacement skin. Internal cooked UI skin payload version 3 remains a codec contract. See the [UI skin asset guide](https://github.com/limztudio/NWBLot/blob/main/impl/assets_ui_skin/README.md) for fields, limits, and same-skin state fallbacks.
 
@@ -220,11 +224,12 @@ Static mesh object payload:
 Skinned mesh object payload:
 
 - object name
-- mesh reference
 - skin reference
 - material reference
 - skeleton object name
 - transform
+
+Skinned metadata requires `skin` and a local `skeleton` object name, with optional `material` and 3x4 `transform`; it rejects `mesh`. Static objects still declare their mesh. Runtime source loading resolves and caches the skinned mesh from the authoritative Skin reference. The internal MDL2 model payload likewise omits the duplicate mesh identity; recook older model payloads.
 
 The model ECS system expands model assets into runtime entities and components. This lets authored model structure remain asset-driven while renderer/skinning systems operate on small focused ECS components.
 
