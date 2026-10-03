@@ -4,6 +4,8 @@ NWBLot builds native 64-bit targets for Windows x64, Windows ARM64, and Linux x6
 
 For compiler, SDK, and preset setup, see [Build and Verification](Build-and-Verification). This page is the canonical description of renderer platform support, hard GPU requirements, and optional paths.
 
+Graphics provider selection is a compile-time boundary; this page describes the currently implemented Vulkan provider. `NWB_GRAPHICS_BACKEND` defaults to `Vulkan`. Selecting `Metal` is rejected until its provider is implemented and does not enable additional platform support. See [Architecture](Architecture) for the neutral contracts and selected includes.
+
 ## Vulkan Baseline
 
 The Vulkan loader must expose API variant 0 and Vulkan 1.3 or newer. The renderer then admits a physical device by its extensions, features, entry points, queue topology, and, for a windowed device, surface capabilities. A Vulkan 1.3 version string alone is not sufficient.

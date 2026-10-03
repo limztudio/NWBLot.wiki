@@ -125,7 +125,7 @@ Then follow the focused compiler and packet-runtime translation units for queue 
 
 Renderer task definitions are named `task_graph_*.cpp` within their feature domains.
 
-## 8. Graphics API And Vulkan Backend
+## 8. Graphics API, Backend Selection, And Vulkan
 
 Read the engine-facing API before backend implementation:
 
@@ -133,8 +133,13 @@ Read the engine-facing API before backend implementation:
 - `core/graphics/runtime/runtime.h`
 - `core/graphics/backend_contract.h`
 - `core/graphics/rhi/`
+- `core/graphics/backend_selection/configuration.h`
+- `core/graphics/backend_selection/backend.h` and the narrow selected concern headers
+- `core/graphics/backend_selection.h` for the full context
 
-Then enter:
+Consumer code reaches concrete backend definitions through these selected headers; it does not include native Vulkan headers directly. Selection happens at compile time and adds no runtime dispatch. Vulkan is the default and only implemented provider; the future Metal branch is explicitly rejected until implemented.
+
+Then enter the current Vulkan provider:
 
 - `core/graphics/vulkan/backend_context_instance.cpp`
 - `core/graphics/vulkan/backend_context_adapter.cpp`
@@ -144,7 +149,7 @@ Then enter:
 - `core/graphics/vulkan/device_submission_lifecycle.cpp`
 - `core/graphics/vulkan/queue_submission.cpp`
 - `core/graphics/vulkan/tracked_command_buffer.cpp`
-- `core/graphics/vulkan/swapchain_presentation.h`
+- `core/graphics/vulkan/swap_chain_presentation.h`
 - `core/graphics/vulkan/gpu_descriptor_heap*.cpp`
 - `core/graphics/vulkan/resource_bindings*.cpp`
 - `core/graphics/vulkan/command_buffer_resource_references.h`

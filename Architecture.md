@@ -147,7 +147,11 @@ Project code requests shutdown through `ProjectRuntimeContext::requestQuit`, whi
 
 ### `core/graphics`
 
-The graphics layer is an explicit API abstraction with a Vulkan backend selected by default in the current tree. The backend contract covers:
+The graphics layer selects one concrete provider at compile time. The `NWB_GRAPHICS_BACKEND` CMake cache setting defaults to `Vulkan`, currently the only implemented provider; selecting `Metal` fails configuration until that provider is implemented. The Vulkan target publishes `NWB_GRAPHICS_BACKEND_VULKAN=1` and `NWB_GRAPHICS_BACKEND_METAL=0`, and `core/graphics/backend_selection/configuration.h` rejects conflicting or unsupported flags.
+
+Neutral contracts live in `core/graphics/rhi/`. Graphics consumers, GPU tasks, and implementation modules use those contracts or narrow selected headers under `core/graphics/backend_selection/`; `backend_selection/backend.h` selects device and resource definitions, while `backend_selection.h` selects the full context. Vulkan native types and operations stay inside `core/graphics/vulkan/`, reached through the selection boundary. Selection preserves direct concrete calls, ownership, and layout without adding runtime dispatch, per-resource storage, or allocations. Native qualification tests use private selected support under `core/graphics/backend_selection/test/`.
+
+The backend contract covers:
 
 - device and adapter enumeration
 - swapchain and backbuffer handling

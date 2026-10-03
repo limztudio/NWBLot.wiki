@@ -2,6 +2,8 @@
 
 `Core::GpuTaskGraph` is the renderer's scheduling and resource-state model. Renderer code declares semantic work and resource use; the graph compiler derives dependencies, physical-queue placement, native packets, barriers, ownership transfers, and submission waits. `Core::GpuTaskScheduler` records and submits compiled packets. It lives in `core/task/gpu` beside the graph compiler and is a peer of `CpuTaskScheduler`; `GraphicsRuntime` owns the device and presentation lifecycle and borrows both schedulers. See [CPU Task Scheduler](CPU-Task-Scheduler).
 
+GPU task code uses neutral RHI contracts and the narrow headers under `core/graphics/backend_selection/` to call the selected device and command list directly. Native handles, flags, and validation remain inside the provider. Vulkan is the default and only implemented provider; the Metal selection is reserved and rejected until implemented. The selection boundary adds no runtime dispatch or per-resource storage. See [Architecture](Architecture).
+
 ## Task Contract
 
 Each task declares:
@@ -171,6 +173,7 @@ Combined depth/stencil uploads select exactly one `Depth` or `Stencil` aspect an
 - `core/task/gpu/persistent_state.*`: graph state carried across frames; the accepted snapshot supports in-place same-arena self-filtering via `replaceResourceSubset` (retain new live handles, then compact the snapshot — no cross-cache copy), covered by `persistent_state_self_filter_tests.cpp`
 - `core/task/gpu/timing_feedback.h`: queue-assignment scores and route-specific timing history
 - `core/task/gpu/README.md`: buffer byte-range contract
+- `core/graphics/backend_selection/backend.h` and the narrow selected concern headers: concrete device and resource operations behind compile-time selection
 - `core/graphics/rhi/resource.h`: `BufferRange`
 - `core/graphics/rhi/resource_state_selection.h`: operation-owned resource membership
 - `core/graphics/vulkan/command_buffer_resource_references.h`: retained command-buffer resource indexes

@@ -1,6 +1,6 @@
 # NWBLot Engine Wiki
 
-NWBLot is a C++ engine with a cooked-asset runtime, an ECS scene model, and a Vulkan renderer.
+NWBLot is a C++ engine with a cooked-asset runtime, an ECS scene model, and a renderer using a graphics provider selected at compile time. Vulkan is the default and only implemented provider; Metal remains an unsupported future extension. See [Architecture](Architecture) for the neutral contracts and selection boundary.
 
 ```text
 author assets -> cook typed payloads -> mount a volume -> update an ECS world -> execute CPU and GPU tasks

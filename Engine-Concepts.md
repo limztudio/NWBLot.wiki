@@ -62,8 +62,10 @@ flowchart LR
 The renderer workflow starts from ECS state and typed assets:
 
 ```text
-ECS state + material assets + mesh assets + shader archive -> renderer passes -> Vulkan backend
+ECS state + material assets + mesh assets + shader archive -> renderer passes -> selected graphics backend
 ```
+
+The graphics provider is selected at compile time through neutral RHI contracts and selected headers. Vulkan is the default and only implemented provider; Metal remains an unsupported future extension. Selection preserves concrete calls without adding runtime dispatch. See [Architecture](Architecture) for the include boundary.
 
 The renderer is material-driven. Renderable entities reference material and mesh/model data. Renderer systems resolve those assets, prepare GPU resources, choose feature paths, and record command lists.
 
@@ -80,7 +82,7 @@ flowchart LR
     Assets["Typed assets"]
     Archive["Shader archive"]
     Renderer["Renderer systems"]
-    Backend["Graphics backend"]
+    Backend["Selected graphics backend"]
     Present["Presented frame"]
 
     ECS --> Renderer
