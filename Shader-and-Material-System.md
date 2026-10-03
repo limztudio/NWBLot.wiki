@@ -45,6 +45,8 @@ The cooker expands define combinations into shader variants and computes depende
 
 The engine owns the current SPIR-V target/profile and adds the explicit RayQuery capability when `ray_query` is 1. Authors do not maintain compiler versions, backend profile names, or fixed object-stage selectors. The field validator rejects `target_profile`, `mesh_object_vertex`, per-asset compiler selectors, and other unknown fields.
 
+Fixed engine transport switches are selected in source. Hardware ray shaders define `NWB_BINDLESS_TLAS` before their includes and reject external predefinition; authored `defines` rejects this reserved name, even with a one-value list. Archive and caller keys omit that fixed switch: non-reflection hardware shaders use `default`, while reflection shaders retain `NWB_REFLECTION_OPTICAL_TRANSPORT=0`, `NWB_REFLECTION_OPTICAL_TRANSPORT=1`, or `NWB_REFLECTION_OPTICAL_TRANSPORT=2` as meaningful transport variants. `ray_query` remains the semantic capability requirement.
+
 ## Shader Compilation
 
 Shader compilation happens in cook targets under `NWB_COOK`. The Slang process-compilation backend lives in its own `SlangShaderCompiler` class (`impl/assets_shader/slang_compiler.h/.cpp`: stage/profile/option mapping, argv build, BOM overlay, process launch, bytecode validation, include scan); `cook.cpp` keeps the metadata front-end (metascript parse, define/variant combinatorics, dependency collection) and consumes the backend through its explicit create/resolve/extract contract. The shader cooker creates compiler requests containing:

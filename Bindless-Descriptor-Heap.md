@@ -40,9 +40,9 @@ The shared host/shader ABI is defined in `impl/assets/graphics/bindless/binding_
 
 | Symbol | Value | Meaning |
 | --- | ---: | --- |
-| `NWB_BINDLESS_HEAP_RESOURCE_SET` | 8 | resource table |
-| `NWB_BINDLESS_HEAP_SAMPLER_SET` | 9 | sampler table |
-| `NWB_BINDLESS_HEAP_ACCEL_STRUCT_SET` | 10 | generation-specific TLAS block |
+| `NWB_BINDLESS_HEAP_RESOURCE_SET` | 0 | resource table |
+| `NWB_BINDLESS_HEAP_SAMPLER_SET` | 1 | sampler table |
+| `NWB_BINDLESS_HEAP_ACCEL_STRUCT_SET` | 2 | generation-specific TLAS block |
 | sampled image binding | 0 | sampled images |
 | storage image binding | 1 | storage images |
 | sampled buffer binding | 2 | sampled buffers |
@@ -51,8 +51,9 @@ The shared host/shader ABI is defined in `impl/assets/graphics/bindless/binding_
 | sampled 2D-array binding | 5 | 2D-array textures |
 | sampled 3D binding | 6 | 3D textures |
 | sampled uint 2D-array binding | 7 | unsigned 2D-array textures |
-| sampler binding | 0 in set 9 | samplers |
-| acceleration-structure binding | 0 in set 10 | TLAS |
+| sampled cube binding | 8 | cube textures |
+| sampler binding | 0 in set 1 | samplers |
+| acceleration-structure binding | 0 in set 2 | TLAS |
 
 Every pipeline layout is descriptor-buffer compatible. Pipeline-local layouts carry push constants only. Each TLAS generation owns an immutable descriptor-buffer block so replacing a TLAS cannot overwrite a descriptor visible to in-flight work.
 
