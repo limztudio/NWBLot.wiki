@@ -42,10 +42,12 @@ An image mask uses its red channel normalized to `[0, 1]` and must match the sou
 
 ## Source File Contract
 
-The generated metadata declares `texture asset;` and uses one of two versioned source contracts:
+The generated metadata declares `texture asset;`; `asset.format` selects the supported payload contract:
 
-- LDR uses version `1`, `uastc_ldr_4x4`, and `uastc_spec_revision`. Its normal UASTC RGBA blocks carry alpha.
-- HDR uses version `2`, `uastc_hdr_4x4`, and `uastc_hdr_spec_revision`. HDR is linear and records one alpha mode: `opaque`, `constant_unorm8`, or `uastc_ldr_4x4`.
+- LDR uses `asset.format = "uastc_ldr_4x4";`. Its normal UASTC RGBA blocks carry alpha.
+- HDR uses `asset.format = "uastc_hdr_4x4";`. HDR is linear and records one alpha mode: `opaque`, `constant_unorm8`, or `uastc_ldr_4x4`.
+
+Authors do not maintain metadata version or specification-revision fields. The cooker rejects unknown fields, including `version`, `schema_version`, `uastc_spec_revision`, `uastc_hdr_spec_revision`, and `alpha_uastc_spec_revision`. Internal cooked payload versions remain owned by the codec.
 
 Both contracts record color space, dimensions, depth, texture kind (`2d`, `cube`, or `volume`), 4x4 blocks at 16 bytes each, clamp mip addressing, `mip_major_slice_major_blocks` layout, the sidecar basename, and every mip's dimensions, block grid, slice count, byte offset, and byte size.
 

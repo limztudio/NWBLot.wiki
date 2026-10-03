@@ -148,7 +148,7 @@ Material runtime payloads contain:
 
 ## Texture Assets
 
-A texture source is a `texture asset;` `.nwb` file paired with a same-directory raw UASTC `.tex` sidecar. The `impl/assets_texture` cooker accepts the version-1 `uastc_ldr_4x4` contract and the linear version-2 `uastc_hdr_4x4` contract. It validates the pinned 4x4 block layout, color space, complete contiguous mip chain, dimension, depth, slice counts, and exact sidecar byte count before serializing a typed `Texture` payload. HDR metadata also declares an opaque, constant, or separate UASTC LDR alpha mode; a separate mask must trail RGB and mirror its mip/slice layout exactly.
+A texture source is a `texture asset;` `.nwb` file paired with a same-directory raw UASTC `.tex` sidecar. The `impl/assets_texture` cooker selects the `uastc_ldr_4x4` or linear `uastc_hdr_4x4` payload contract from `asset.format`. Authors provide current metadata fields without version or specification-revision fields; the codec owns internal binary versions. It validates the pinned 4x4 block layout, color space, complete contiguous mip chain, dimension, depth, slice counts, and exact sidecar byte count before serializing a typed `Texture` payload. HDR metadata also declares an opaque, constant, or separate UASTC LDR alpha mode; a separate mask must trail RGB and mirror its mip/slice layout exactly.
 
 The current source contract supports `2d`, `cube`, and `volume` dimensions. Cube textures preserve six faces in `+X, -X, +Y, -Y, +Z, -Z` order; volume textures preserve ascending Z slices and reduce depth with each mip. See [Texture Conversion](Texture-Conversion) for authoring commands and the complete metadata contract.
 

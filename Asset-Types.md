@@ -8,6 +8,7 @@ Current core engine asset types include:
 - `material`
 - `texture`
 - `sampler`
+- `ui_skin`
 - `mesh`
 - `skin`
 - `skeleton`
@@ -109,7 +110,7 @@ The static-resource slice adds `texture2d` and `sampler` fields only to `materia
 
 ## Texture
 
-`Texture` is a typed asset with type name `texture`. Its authored source is a versioned `texture asset;` metadata file paired with a raw UASTC `.tex` sidecar; the cooker validates and serializes both into one versioned runtime payload.
+`Texture` is a typed asset with type name `texture`. Its authored source is a `texture asset;` metadata file paired with a raw UASTC `.tex` sidecar. `asset.format` selects `uastc_ldr_4x4` or `uastc_hdr_4x4`; authors do not maintain version or specification-revision fields. The cooker validates and serializes both into one internally versioned runtime payload.
 
 Runtime payload data includes:
 
@@ -130,6 +131,12 @@ The runtime validates the payload before creating GPU resources. `TextureAssetLo
 - `max_anisotropy`, `mip_bias`, and four-component `border_color`
 
 The cooker validates and serializes the sampler description. At runtime, `SamplerAssetLoader` validates the cooked payload, creates the graphics sampler, and allocates/writes a `Sampler` entry in the global descriptor heap. The material renderer caches sampler assets by virtual path and patches the resulting bindless sampler slot into its typed constant bytes. Engine-provided sampler assets include `engine/samplers/linear_clamp` and the corresponding linear/nearest clamp, mirror, and wrap variants.
+
+## UI Skin
+
+`UiSkin` is a typed asset with type name `ui_skin`. Current `.nwb` metadata declares its typed texture reference, atlas extent, reference density, named regions, complete color palette, and default typography without a version, schema-version, or revision field.
+
+The optional `asset.toolkit_contract = "widgets";` field validates the required stock widget regions during cooking. Generic partial skins may omit it, but the UI layer validates the same widget contract before selecting a startup or replacement skin. Internal cooked UI skin payload version 3 remains a codec contract. See the [UI skin asset guide](https://github.com/limztudio/NWBLot/blob/main/impl/assets_ui_skin/README.md) for fields, limits, and same-skin state fallbacks.
 
 ## Mesh
 
