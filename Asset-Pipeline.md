@@ -1,6 +1,6 @@
 # Asset Pipeline
 
-NWBLot separates authored source assets from runtime binary payloads. Authored files are parsed, validated, compiled, and packed by the staged asset pipeline (`dependeny_computer`, `asset_builder`, `asset_gatherer`); runtime systems consume the cooked data through mounted volumes and typed asset codecs.
+NWBLot separates authored source assets from runtime binary payloads. Authored files are parsed, validated, compiled, and packed by the staged asset pipeline (`dependency_computer`, `asset_builder`, `asset_gatherer`); runtime systems consume the cooked data through mounted volumes and typed asset codecs.
 
 This page is the overview. Detailed asset contracts are split across:
 
@@ -56,7 +56,7 @@ At system level, that invariant passes through discovery, the three pipeline sta
 flowchart TD
     Roots["Asset roots<br/>impl/assets<br/>CoolStuff/Testbed/assets<br/>tests/smoke/assets"]
     Discover["pipeline/launch.py discovers .nwb files"]
-    Deps["dependeny_computer<br/>currently echoes inputs"]
+    Deps["dependency_computer<br/>optional UI skin dependencies"]
     Builder["asset_builder<br/>shader, material, texture, mesh, skeleton, model, CSG"]
     Validate["Parse and validate<br/>metadata, dependencies, interfaces"]
     CompilePack["Compile and pack<br/>SPIR-V, typed material bytes, meshlets, model data"]
@@ -226,7 +226,7 @@ CSG shape cooking can emit generated include files so renderer shaders can evalu
 
 The retired combined cooker executable is gone. Cooking is three independent tools plus `pipeline/launch.py`:
 
-1. `dependeny_computer` currently returns exactly its inputs, preserving order and duplicates. Root asset selection and dependency expansion are not implemented. Its `--output` is a UTF-8 file containing one input per line.
+1. `dependency_computer` returns its inputs unchanged by default, preserving order and duplicates. With `--include-skin-dependencies`, it resolves selected UI skins against the asset roots and adds their referenced texture provider files once; general transitive dependency expansion is not implemented. Its `--output` is a UTF-8 file containing one input per line. The pipeline launcher discovers selected `.nwb` files before invoking this stage and forwards the optional skin dependency flag.
 2. `asset_builder` compiles selected `.nwb` assets into standalone `.nwba` artifacts and an `assets.list` manifest. It does not expand dependencies; related assets required by metadata validation must be included in the inputs. `--asset-root` values under `impl` use the `engine/` virtual namespace; other roots use `project/`. The only supported `--asset-type` is `graphics` (an empty type is accepted as graphics).
 3. `asset_gatherer` packages `.nwba` files into the existing `graphics` volume format through `IFilesystem`. Identical duplicate virtual identities and payloads merge. Graphics shader-archive index records can merge through `NWB::Impl::MergeGatheredGraphicsAsset`; other payload conflicts fail. Gathering performs no source parsing or compilation.
 

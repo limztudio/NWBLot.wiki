@@ -80,7 +80,7 @@ Architecture support is evaluated package by package.
 4. Flatten bundled dependencies and reuse existing top-level packages.
 5. Update CMake wiring, platform gates, and local compatibility patches.
 6. Update `nwb_update.txt`.
-7. Configure and build every supported architecture affected by the package.
+7. Configure and build every supported architecture affected by the package through `python -m launcher build <targets...> --arch <architecture> --configure always` (`python3` on Linux), using `all` when every target is affected.
 8. Run the focused unit, integration, tool, or smoke tests for its consumers.
 
 For Windows ARM64 changes, verify that compiler flags, prebuilt binaries, assembly sources, and runtime-copy steps all have an explicit ARM64-safe route.

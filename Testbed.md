@@ -14,6 +14,17 @@ It is a useful reference for how a project should use the loader and ECS runtime
 - custom UI (paint callbacks over `impl/ecs_ui/toolkit` + `impl/ecs_ui`)
 - smoke-test window capture
 
+## Build and run
+
+Use the repository launcher from the checkout root (`python3` on Linux):
+
+```powershell
+python -m launcher testbed --build-only --config opt
+python -m launcher testbed --config opt
+```
+
+Both commands select the matching preset, configure when needed, and build Testbed with its pipeline and asset dependencies. `--build-only` stops before starting Testbed. The project owns `CoolStuff/Testbed/launch.py`; the root launcher discovers it through `CoolStuff/launch.py`. To build several targets or all targets, use `python -m launcher build <targets...>`. See [Build and Verification](Build-and-Verification) for architecture, domain, custom directory, and test controls.
+
 ## Startup Scene
 
 At startup it creates:

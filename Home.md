@@ -12,13 +12,13 @@ This wiki documents the contract on `main`: current build commands, file locatio
 
 Use these pages first:
 
-1. [Build and Verification](Build-and-Verification) for tool requirements, CMake presets, and test commands.
+1. [Build and Verification](Build-and-Verification) for tool requirements, launcher build commands, and test execution.
 2. [Platform and GPU Support](Platform-and-GPU-Support) for Windows ARM64, Vulkan requirements, texture formats, and renderer fallbacks.
 3. [Start Here](Start-Here) for the source-to-runtime mental model.
 4. [Testbed](Testbed) for the interactive engine project and smoke scenes.
 5. [Code Reading Guide](Code-Reading-Guide) for the current implementation entry points.
 
-Supported build targets are Windows x64, Windows ARM64, and Linux x64. All builds use CMake, Ninja Multi-Config, and Clang/LLVM. Visual Studio can open the repository as a CMake project; CMake target definitions are the source-file and project source of truth.
+Supported build targets are Windows x64, Windows ARM64, and Linux x64. Users configure and build through `python -m launcher`; it invokes CMake, Ninja Multi-Config, and Clang/LLVM internally. Visual Studio can open the repository as a CMake project; CMake target definitions are the source-file and project source of truth.
 
 On Windows ARM64, the renderer selects compute-emulated mesh processing by default. Native mesh shaders are an explicit pre-instance opt-in for a qualified adapter. Texture upload, ray effects, queue routing, and other Vulkan paths are selected from the active device capabilities rather than the CPU architecture.
 

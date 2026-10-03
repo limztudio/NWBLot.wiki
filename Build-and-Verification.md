@@ -1,6 +1,8 @@
 # Build and Verification
 
-NWBLot uses CMake with Ninja Multi-Config and LLVM/Clang. `CMakePresets.json` defines the supported build variants, and each target's `CMakeLists.txt` defines its sources and link dependencies.
+Build projects and targets from the repository root with `python -m launcher` (`python3` on Linux). The launcher selects the matching preset, configures when needed, and builds the requested targets and their dependencies. Users do not need to run CMake commands themselves.
+
+The build uses CMake with Ninja Multi-Config and LLVM/Clang internally. `CMakePresets.json` defines the supported build variants, and each target's `CMakeLists.txt` defines its sources and link dependencies.
 
 ## Supported targets
 
@@ -62,9 +64,11 @@ In addition to the common tools, install development packages for:
 - libcurl
 - oneTBB, including `tbb` and `tbbmalloc`
 
-X11 is required even when the desktop session uses Wayland. The Wayland backend is enabled when `wayland-client`, `xkbcommon`, `wayland-scanner`, and the `xdg-shell` protocol file are available. Missing Wayland dependencies disable that backend without disabling X11. Set `-DNWB_ENABLE_WAYLAND=OFF` to skip Wayland discovery explicitly.
+X11 is required even when the desktop session uses Wayland. The Wayland backend is enabled when `wayland-client`, `xkbcommon`, `wayland-scanner`, and the `xdg-shell` protocol file are available. Missing Wayland dependencies disable that backend without disabling X11. Pass `-D NWB_ENABLE_WAYLAND=OFF` to a launcher build command to skip Wayland discovery explicitly.
 
 ## Preset matrix
+
+The launcher selects these presets from the host platform, `--arch`, `--domain`, and `--config`. The matrix documents the underlying build trees and the matching CTest presets; users can choose normal builds through launcher options.
 
 | Platform and domain | Configure preset | Build preset pattern | CTest preset pattern |
 | --- | --- | --- | --- |
@@ -82,27 +86,26 @@ Use `dbg`, `opt`, or `fin` in place of `<config>`. Full presets enable both the 
 
 ## Quick verification
 
+The build commands configure automatically and stop after building. CTest remains the separate test execution tool; the launcher has no CTest subcommand.
+
 ### Windows ARM64
 
 ```powershell
-cmake --preset windows-clang-arm64
-cmake --build --preset windows-clang-arm64-dbg
+python -m launcher build all --arch arm64 --config dbg
 ctest --preset windows-clang-arm64-dbg
 ```
 
 ### Windows x64
 
 ```powershell
-cmake --preset windows-clang-x64
-cmake --build --preset windows-clang-dbg
+python -m launcher build all --arch x64 --config dbg
 ctest --preset windows-clang-dbg
 ```
 
 ### Linux x64
 
 ```bash
-cmake --preset linux-clang-x64
-cmake --build --preset linux-clang-dbg
+python3 -m launcher build all --arch x64 --config dbg
 ctest --preset linux-clang-dbg
 ```
 
@@ -111,17 +114,16 @@ ctest --preset linux-clang-dbg
 The maintained Linux baseline uses the full `linux-clang-x64` configure preset and lowercase multi-config labels. Use the explicit CTest build tree command when recording a verification result:
 
 ```bash
-cmake --preset linux-clang-x64
-cmake --build --preset linux-clang-dbg
+python3 -m launcher build all --arch x64 --config dbg
 ctest --test-dir __cmake/build/linux-clang-x64 -C dbg --output-on-failure
 ```
 
-If CMake or CTest is not on `PATH`, use the matching binaries under `__cmake/tool-venv/bin/`. The command above is equivalent to the debug test preset but records the configured build tree and configuration explicitly.
+The launcher finds CMake through the discovery rules above. If CTest is not on `PATH`, use `__cmake/tool-venv/bin/ctest` when that local environment exists. The explicit CTest command is equivalent to the debug test preset but records the configured build tree and configuration explicitly.
 
 Cook convergence is a separate check. After a `dbg` full build, run the pipeline twice with independent output and cache roots over both asset roots. Prefer `--skip-build` with the already-built tool directory so the comparison does not start a nested CMake build:
 
 ```bash
-python pipeline/launch.py --skip-build \
+python3 -m launcher pipeline --skip-build \
   --tool-directory __exec/linux/x64/full/dbg \
   --asset-root impl/assets \
   --asset-root CoolStuff/Testbed/assets \
@@ -134,11 +136,12 @@ Repeat the command with independent `nwblot-cook-b` output and cache roots, then
 
 The pipeline's `--asset-type` defaults to `graphics`. Empty `--asset-type` is accepted as graphics; other values are rejected. The old `resource_cooker` `--asset-type ""` "cook everything" selector is gone.
 
-Build a focused target by appending `--target`:
+Build focused targets through the launcher. Use a native project shortcut with `--build-only`, or the generic `build` command for executable, library, and aggregate targets:
 
 ```powershell
-cmake --build --preset windows-clang-arm64-dbg --target testbed
-cmake --build --preset windows-clang-engine-arm64-dbg --target nwb_pipeline
+python -m launcher testbed --build-only --arch arm64 --config dbg
+python -m launcher build nwb_pipeline --arch arm64 --domain engine --config dbg
+python -m launcher build nwb_global_tests nwb_cpu_task_tests nwb_gpu_task_tests --arch arm64 --config dbg
 ```
 
 ## Build configurations
@@ -178,9 +181,11 @@ Internal asset caches use `__build_obj/c/<platform>/<arch>/<domain>/`. Test runt
 
 ## Launcher
 
-The `launcher/` package (`python -m launcher`) configures when required, builds the selected executable, resolves its CMake artifact, and launches it from the correct working directory. On Windows it selects the native host architecture by default; use `--arch x64` or `--arch arm64` for an explicit target.
+The root `launcher/` package is the common entry point for builds and runnable workflows. `build <targets...>` configures when required and builds one or more targets. Native project and utility shortcuts support `--build-only` to stop after building; without that flag, they resolve the executable artifact and launch it from the correct working directory. On Windows the launcher selects the native host architecture by default; use `--arch x64` or `--arch arm64` for an explicit target.
 
 ```powershell
+python -m launcher build all --config opt
+python -m launcher testbed --build-only --config dbg
 python -m launcher testbed --config dbg
 python -m launcher run testbed --config opt
 python -m launcher pipeline --help
@@ -190,18 +195,37 @@ python -m launcher smoke gi-test --backend native
 python -m launcher profiles
 ```
 
-The root launcher discovers `pipeline/launch.py` as a normal runnable directory. Build and asset options share one argument list. The pipeline launcher configures when needed with `NWB_BUILD_PIPELINE=ON`, builds `nwb_pipeline`, and runs `dependeny_computer`, `asset_builder`, then `asset_gatherer`. Use `--skip-build` with `--tool-directory` to reuse already-built tools; `--dry-run` prints planned commands without writing artifacts. The three C++ binaries are `dependeny_computer`, `asset_builder`, and `asset_gatherer`.
+Each runnable project or utility owns its leaf `launch.py`; category launchers dispatch to those files, and the root launcher discovers their commands. `CoolStuff/Testbed/launch.py` owns `testbed`, `utilities/fbx_to_nwb/launch.py` owns `fbx-to-nwb`, `utilities/tex_conv/launch.py` owns `tex-conv`, and `utilities/ui_skin/launch.py` owns `ui-skin`. The UI skin generator is a Python authoring workflow, so use `python -m launcher ui-skin --help` for its generator options. Specialized pipeline, smoke, and A/B commands keep their own options rather than inheriting native `--build-only` behavior.
+
+Common build controls are:
+
+- `--config dbg`, `opt`, or `fin` selects the configuration.
+- `--domain full`, `engine`, or `testbed` selects the build variant; the default is `full`.
+- `--jobs 8` sets parallel build work.
+- `--configure always` refreshes configuration; `--configure never` requires an existing configured tree.
+- `-D KEY=VALUE` supplies a configuration setting and triggers configuration.
+- `--dry-run` prints the plan without configuring, building, or starting applications.
+
+A fresh custom build directory is configured automatically from the selected preset. Relative `--build-dir` paths resolve against the selected repository root (`--repo-root` may select another checkout):
+
+```powershell
+python -m launcher build testbed --config opt --build-dir "__cmake/build/custom project"
+```
+
+Build-only commands reject application arguments after `--` and contradictory `--skip-build` requests before making changes. Installed toolchain dependencies are still required. See the source-managed [launcher guide](https://github.com/limztudio/NWBLot/blob/main/launcher/README.md) for the complete build workflow.
+
+The root launcher discovers `pipeline/launch.py` as a normal runnable directory. Build and asset options share one argument list. The pipeline launcher configures when needed with `NWB_BUILD_PIPELINE=ON`, builds `nwb_pipeline`, and runs `dependency_computer`, `asset_builder`, then `asset_gatherer`. Use `--skip-build` with `--tool-directory` to reuse already-built tools; `--dry-run` prints planned commands without writing artifacts. The three C++ binaries are `dependency_computer`, `asset_builder`, and `asset_gatherer`.
 
 Surfel-GI A/B captures use `python -m launcher renderer-baseline surfel-gi-complex` (closed 20-body skylight scene, `NWB_GI_SMOKE_COMPLEX_SCENE=1`, freeze frame 360; extend settling with `NWB_GI_SMOKE_MIN_SETTLE_SECONDS`, e.g. `100`, keeping the override and GPU-validation choice identical between reference and candidate runs; see `tests/ab/renderer_baseline/README.md`).
 
-Use `--with-profile` to build and start `nwb_logserver` with the application. Use `--run-seconds <N>` for a bounded capture. `python -m launcher profiles` is the authoritative list of interactive and A/B workflows; hardware-specific A/B commands keep their reports under `.cozter/out/ab-results/`.
+Use `--with-profile` on a native project run to build and start `nwb_logserver` with the application. Combined with `--build-only`, it only prepares the profiling dependencies and starts neither the application nor the profiling server. Use `--run-seconds <N>` for a bounded capture. `python -m launcher profiles` is the authoritative list of interactive and A/B workflows; hardware-specific A/B commands keep their reports under `.cozter/out/ab-results/`.
 
 ## Tests
 
 CTest presets belong to full configure presets. A focused test run uses `-R`:
 
 ```powershell
-cmake --build --preset windows-clang-arm64-dbg --target nwb_global_tests
+python -m launcher build nwb_global_tests nwb_cpu_task_tests nwb_gpu_task_tests --arch arm64 --config dbg
 ctest --preset windows-clang-arm64-dbg -R "^nwb_global_tests$"
 ctest --preset windows-clang-arm64-dbg -R "^nwb_cpu_task_tests$"
 ctest --preset windows-clang-arm64-dbg -R "^nwb_gpu_task_tests$"
@@ -236,14 +260,14 @@ Cooked files are published to the selected runtime root's `res` directory. Runti
 The optional `nwb_namesym` target creates readable sidecars for optimized and final diagnostics. Build it from a normal full build tree:
 
 ```powershell
-cmake --build --preset windows-clang-arm64-opt --target nwb_namesym
+python -m launcher build nwb_namesym --arch arm64 --config opt
 ```
 
-Use the matching x64 or Linux full build preset on those platforms. Python 3 is required. GUI capture workloads may skip without a display, while the headless pipeline cook capture remains available. Expected sidecars include `dependeny_computer.namesym`, `asset_builder.namesym`, `asset_gatherer.namesym`, and `testbed.namesym`.
+Use `--arch x64` on Windows x64, or `python3 -m launcher build nwb_namesym --arch x64 --config opt` on Linux. The default `full` domain selects the normal build tree. Python 3 is required. GUI capture workloads may skip without a display, while the headless pipeline cook capture remains available. Expected sidecars include `dependency_computer.namesym`, `asset_builder.namesym`, `asset_gatherer.namesym`, and `testbed.namesym`.
 
 ## Adding source files
 
-Register each new C or C++ file in the owning target's nearest `CMakeLists.txt` with `target_sources`, then reconfigure the matching preset. Visual Studio can open the repository root directly as a CMake project, but it is not a second source-list authority: do not add or maintain duplicate Visual Studio project source rules.
+Register each new C or C++ file in the owning target's nearest `CMakeLists.txt` with `target_sources`, then refresh configuration and build it through `python -m launcher build <target> --configure always` with the appropriate architecture, domain, and configuration options. Visual Studio can open the repository root directly as a CMake project, but it is not a second source-list authority: do not add or maintain duplicate Visual Studio project source rules.
 
 Before changing project code, read [`.helper/standard.md`](https://github.com/limztudio/NWBLot/blob/main/.helper/standard.md) and the other applicable `.helper` guides. Use project wrappers from `global/` at engine boundaries; `BitCast` from [`global/bit.h`](https://github.com/limztudio/NWBLot/blob/main/global/bit.h) is the wrapper for `std::bit_cast`.
 

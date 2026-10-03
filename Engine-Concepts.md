@@ -96,7 +96,7 @@ The source tree has a clear ownership structure:
 - `global` is the low-level utility layer.
 - `core` is reusable engine infrastructure.
 - `impl` is concrete engine content and rendering behavior.
-- `pipeline` is the cook workflow: `dependeny_computer`, `asset_builder`, and `asset_gatherer`.
+- `pipeline` is the cook workflow: `dependency_computer`, `asset_builder`, and `asset_gatherer`.
 - `loader` is the runtime shell.
 - `Testbed` is the current project.
 - `tests` contains regression and smoke coverage.

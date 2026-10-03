@@ -32,7 +32,7 @@ Runtime code should load cooked assets from mounted volumes instead of parsing a
 
 The asset pipeline converts authored assets into cooked assets. In this repository that role is three executables plus a Python orchestrator:
 
-- `dependeny_computer` currently echoes selected inputs
+- `dependency_computer` writes selected inputs and, with `--include-skin-dependencies`, adds textures referenced by selected UI skins
 - `asset_builder` compiles selected `.nwb` files into standalone `.nwba` artifacts
 - `asset_gatherer` packages those artifacts into the published `graphics` volume
 - `pipeline/launch.py`, discovered as the `pipeline` launcher command, runs the three stages in order

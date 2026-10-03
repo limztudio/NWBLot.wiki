@@ -6,17 +6,25 @@ The source-controlled command reference lives in [`utilities/fbx_to_nwb/README.m
 
 ## Build and run
 
+From the repository root, build the importer without starting it (`python3` on Linux):
+
+```sh
+python -m launcher fbx-to-nwb --build-only --config dbg
+```
+
+The utility owns `utilities/fbx_to_nwb/launch.py`. Its discovered shortcut selects the matching preset, configures when needed, and builds its dependencies; no manual CMake command is needed. The run examples pass `--working-directory .` before `--` so relative input and output paths resolve from the repository root.
+
 The executable target is `nwb_fbx_to_nwb`. Use the discovered `fbx-to-nwb` repository command so it builds the target as needed; arguments after `--` are passed to the importer:
 
 ```sh
-python -m launcher fbx-to-nwb -- --help
-python -m launcher fbx-to-nwb -- assets/models/crate.fbx
+python -m launcher fbx-to-nwb --working-directory . -- --help
+python -m launcher fbx-to-nwb --working-directory . -- assets/models/crate.fbx
 ```
 
 The second command starts the interactive workflow. Automated pipelines should pass `--yes`, which accepts defaults for every omitted option and disables prompts:
 
 ```sh
-python -m launcher fbx-to-nwb -- \
+python -m launcher fbx-to-nwb --working-directory . -- \
     assets/models/crate.fbx \
     --output assets/models/crate.nwb \
     --asset-type bunch \
@@ -31,7 +39,7 @@ When `--output` is omitted, the tool replaces the input extension with `.nwb`. I
 Inspect visible mesh instances before exporting a scene:
 
 ```sh
-python -m launcher fbx-to-nwb -- assets/characters/hero.fbx --list-meshes
+python -m launcher fbx-to-nwb --working-directory . -- assets/characters/hero.fbx --list-meshes
 ```
 
 `--mesh` (or `-m`) defaults to `all`. It also accepts `first`, a zero-based instance index, a node name, or a mesh name. Matching is case-insensitive: exact matches win, while partial matches export every matching instance. Hidden mesh nodes are excluded unless `--include-hidden` is present.
@@ -39,7 +47,7 @@ python -m launcher fbx-to-nwb -- assets/characters/hero.fbx --list-meshes
 For a single static mesh from the first instance:
 
 ```sh
-python -m launcher fbx-to-nwb -- \
+python -m launcher fbx-to-nwb --working-directory . -- \
     assets/props/crate.fbx \
     --output assets/meshes/crate.nwb \
     --asset-type mesh \
@@ -97,7 +105,7 @@ Passing a `.nwb` file automatically enters refresh mode; `--refresh-nwb` can for
 Create a canonical copy:
 
 ```sh
-python -m launcher fbx-to-nwb -- \
+python -m launcher fbx-to-nwb --working-directory . -- \
     assets/meshes/crate.nwb \
     --output assets/meshes/crate_canonical.nwb \
     --yes
@@ -106,7 +114,7 @@ python -m launcher fbx-to-nwb -- \
 Replace an input in place only with an explicit overwrite acknowledgement:
 
 ```sh
-python -m launcher fbx-to-nwb -- \
+python -m launcher fbx-to-nwb --working-directory . -- \
     assets/meshes/crate.nwb \
     --yes --force
 ```

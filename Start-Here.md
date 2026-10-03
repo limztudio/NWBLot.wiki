@@ -6,7 +6,14 @@ This page explains NWBLot in the simplest order. Other pages go deeper after the
 
 NWBLot is a C++ engine that loads cooked assets, creates an ECS scene, and renders it through a Vulkan graphics backend.
 
-The build supports Windows x64, Windows ARM64, and Linux x64. See [Build and Verification](Build-and-Verification) for the host toolchain and [Platform and GPU Support](Platform-and-GPU-Support) for Vulkan capability requirements and fallback behavior.
+The build supports Windows x64, Windows ARM64, and Linux x64. Run builds from the repository root through `python -m launcher` (`python3` on Linux):
+
+```sh
+python -m launcher testbed --build-only --config opt
+python -m launcher testbed --config opt
+```
+
+The first command configures and builds Testbed and its assets; the second also starts it. See [Build and Verification](Build-and-Verification) for the host toolchain, all-target and focused builds, and test execution. See [Platform and GPU Support](Platform-and-GPU-Support) for Vulkan capability requirements and fallback behavior.
 
 The engine is built around one important rule:
 
@@ -64,7 +71,7 @@ These files live under shared engine asset roots such as `impl/assets` and proje
 
 ### Cook
 
-The asset pipeline validates source assets and writes runtime data. `dependeny_computer`, `asset_builder`, and `asset_gatherer` compile shader language, check material metadata, pack typed binary payloads, and publish cooked volume segments.
+The asset pipeline validates source assets and writes runtime data. `dependency_computer`, `asset_builder`, and `asset_gatherer` compile shader language, check material metadata, pack typed binary payloads, and publish cooked volume segments.
 
 The important idea is that failures should happen here when possible. If a material layout is wrong, a shader interface does not match, or an asset dependency is invalid, the pipeline should catch it before runtime.
 
