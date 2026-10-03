@@ -135,7 +135,7 @@ Shader assets validate basic bytecode shape at asset load, while backend shader-
 
 Shader dependency checks use stable alias roots. Cooked asset payloads are expected to be deterministic for isolated cook checks.
 
-Texture metadata and its same-directory UASTC `.tex` sidecar must describe the exact complete contiguous mip chain. The cooker validates dimensions, slice counts, offsets, sizes, and the pinned UASTC contract before publication; runtime graphics must load the cooked typed `Texture` payload rather than the source pair.
+Texture metadata contains semantic format/dimension/color/alpha choices and its same-directory UASTC `.tex` filename. The cooker derives the complete contiguous mip chain, fixed block geometry, slice counts, offsets, sizes, and HDR alpha range with checked arithmetic, then validates the exact sidecar byte count before publication. Authored layout, mip records/counts, copied HDR flags, and version/revision fields are rejected. Runtime graphics loads the cooked typed `Texture` payload rather than the source pair.
 
 CSG shape type ids are a canonical name-derived cooked/runtime ABI. Do not restore insertion-order ids; both the cooker and runtime registry must reject a canonical-id collision.
 

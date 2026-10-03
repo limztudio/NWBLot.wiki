@@ -49,13 +49,35 @@ The generated metadata declares `texture asset;`; `asset.format` selects the sup
 
 Authors do not maintain metadata version or specification-revision fields. The cooker rejects unknown fields, including `version`, `schema_version`, `uastc_spec_revision`, `uastc_hdr_spec_revision`, and `alpha_uastc_spec_revision`. Internal cooked payload versions remain owned by the codec.
 
-Both contracts record color space, dimensions, depth, texture kind (`2d`, `cube`, or `volume`), 4x4 blocks at 16 bytes each, clamp mip addressing, `mip_major_slice_major_blocks` layout, the sidecar basename, and every mip's dimensions, block grid, slice count, byte offset, and byte size.
+The source fields describe only asset content and author choices:
+
+| Applies to | Required fields |
+| --- | --- |
+| Every texture | `format`, `dimension` (`2d`, `cube`, or `volume`), positive `width` and `height`, and `data`, a same-directory `.tex` filename without path components. |
+| Volumes | Positive `depth`. 2D and cube textures infer depth 1 and reject an authored depth; cube faces must be square. |
+| LDR | `color_space` (`linear` or `srgb`) and numeric `has_alpha` (0 or 1). |
+| HDR | `alpha_mode` (`opaque`, `constant_unorm8`, or `uastc_ldr_4x4`). Only `constant_unorm8` permits and requires integer `alpha_constant_unorm8` from 0 through 254; use `opaque` for 255. |
+
+For example, a 7x5 opaque sRGB LDR texture uses:
+
+```text
+texture asset;
+asset.format = "uastc_ldr_4x4";
+asset.dimension = "2d";
+asset.width = 7;
+asset.height = 5;
+asset.data = "texture.tex";
+asset.color_space = "srgb";
+asset.has_alpha = 0;
+```
+
+The cooker derives the fixed block dimensions and byte size, complete mip chain, block grids, slice counts, offsets, sizes, and optional trailing HDR alpha range. HDR color space is always linear, and alpha presence follows `alpha_mode`. Do not author block/layout/address fields, `mip_count`, `mips`, HDR `color_space` or `has_alpha`, or alpha payload offsets/counts. The field validator rejects these redundant transport declarations.
 
 The `.tex` sibling has no container header. LDR data is a contiguous UASTC LDR 4x4 block stream. HDR data is a contiguous UASTC HDR 4x4 RGB stream, directly valid ASTC HDR 4x4 data. HDR RGB values must be finite and within `[0, 65216]`, preserving radiance above 1.0. The current Basis HDR encoder is RGB-only: opaque HDR has no alpha stream, non-white constant alpha is recorded in metadata, and variable alpha is stored as a trailing, same-layout UASTC LDR mask stream. The mask encodes `(a, a, a, 255)` and the runtime reads its red channel.
 
 Every UASTC block is 16 bytes and edge blocks use the encoder's normal clamped 4x4 representation. Mips are stored first; within a mip, planes are stored in slice order. A 2D mip has one plane, cube faces retain the command-line face order, and volume planes retain ascending-Z order. Volume mip chains reduce all three dimensions until they reach 1x1x1. When HDR has a variable alpha stream, it starts immediately after RGB and exactly mirrors RGB's mip and slice layout.
 
-For example, a 7x5 LDR 2D source has 7x5, 3x2, and 1x1 mip records. Its payload stores 64 bytes at offset 0 for the base level, then 16 bytes for each remaining mip. The cooker checks every declared offset and size against the required complete mip chain and rejects a missing, malformed, relocated, or size-mismatched sidecar. For HDR masks it also verifies the trailing alpha range and its exact one-for-one correspondence with the RGB payload.
+The 7x5 example has a derived 7x5, 3x2, and 1x1 mip chain: 64 bytes at offset 0, 16 bytes at offset 64, and 16 bytes at offset 80. Its primary stream is exactly 96 bytes. A variable-alpha HDR texture of those dimensions appends another 96-byte stream. The cooker computes the complete layout from the semantic fields and rejects a missing, malformed, or size-mismatched sidecar. HDR masks must mirror the entire RGB mip/slice layout; no authored offset can relocate them.
 
 `tex_conv` writes that byte order directly to one temporary `.tex` sidecar: RGB first, followed by the optional alpha stream. This avoids a second concatenated payload allocation. Metadata is written to its own temporary file, and both outputs are finalized with cleanup on failure. Existing-output protection and the `--force` requirement are unchanged.
 

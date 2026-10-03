@@ -110,7 +110,7 @@ The static-resource slice adds `texture2d` and `sampler` fields only to `materia
 
 ## Texture
 
-`Texture` is a typed asset with type name `texture`. Its authored source is a `texture asset;` metadata file paired with a raw UASTC `.tex` sidecar. `asset.format` selects `uastc_ldr_4x4` or `uastc_hdr_4x4`; authors do not maintain version or specification-revision fields. The cooker validates and serializes both into one internally versioned runtime payload.
+`Texture` is a typed asset with type name `texture`. Its authored source is a `texture asset;` metadata file paired with a raw UASTC `.tex` sidecar. Authors select `format` (`uastc_ldr_4x4` or `uastc_hdr_4x4`), dimension, base dimensions, and the `data` filename. Volumes require depth; 2D and cube textures infer it. LDR also declares color space and alpha presence; HDR declares an alpha mode and, only for constant alpha, its value. The cooker derives fixed block geometry, the complete mip/sidecar layout, and HDR linear color space and alpha presence, then validates and serializes one internally versioned runtime payload. Metadata contains no version/revision or derived transport fields. See [Texture Conversion](Texture-Conversion) for the exact authoring contract.
 
 Runtime payload data includes:
 
@@ -131,6 +131,12 @@ The runtime validates the payload before creating GPU resources. `TextureAssetLo
 - `max_anisotropy`, `mip_bias`, and four-component `border_color`
 
 The cooker validates and serializes the sampler description. At runtime, `SamplerAssetLoader` validates the cooked payload, creates the graphics sampler, and allocates/writes a `Sampler` entry in the global descriptor heap. The material renderer caches sampler assets by virtual path and patches the resulting bindless sampler slot into its typed constant bytes. Engine-provided sampler assets include `engine/samplers/linear_clamp` and the corresponding linear/nearest clamp, mirror, and wrap variants.
+
+## Font and Font Atlas
+
+Font authoring uses a same-stem `.nwb`/`.font` pair. The readable document declares a fieldless `font face;` and a `font_atlas atlas;`, optionally exported together by `asset_bunch bunch = [face, atlas];`. `atlas.font = face;` selects the typed relation. The prepared `.font` contains the authoritative SFNT and compact SDF images; both cookers derive its filename from the metadata stem.
+
+The atlas declares bake size, spread, raster mode, editable vertical layout metrics, and one image-mapping record per source glyph in source order. Cooking derives face index, units per em, glyph count, image dimensions/channels, and the fixed one-texel guard; each glyph ID comes from its list ordinal. Metadata rejects copied source facts, a `groups` list, authored glyph IDs, and version/revision fields. Runtime Font and FontAtlas payloads retain their internal binary contracts and validated IDs/layouts. See the [Font guide](https://github.com/limztudio/NWBLot/blob/main/impl/assets_font/README.md) and [FontAtlas guide](https://github.com/limztudio/NWBLot/blob/main/impl/assets_font_atlas/README.md) for exact fields and bounds.
 
 ## UI Skin
 

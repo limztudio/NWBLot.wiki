@@ -62,7 +62,7 @@ Validation examples:
 - material and shader interface names must match
 - authored material parameter values must match their typed layout fields
 - material `texture2d` and `sampler` fields must use `material_constant` storage, declare no field attributes, and receive an `engine/` or `project/` typed asset path through their block-scoped `asset.parameters` entry
-- texture metadata must select a valid UASTC LDR or HDR contract, describe the complete contiguous mip chain and dimension, and name its same-directory `.tex` sidecar; a variable HDR alpha stream must mirror the RGB layout
+- texture metadata selects UASTC LDR or HDR, base dimensions, color/alpha choices, and its same-directory `.tex` filename; the cooker derives the complete mip layout, and a variable HDR alpha stream must mirror RGB
 - shader dependencies must resolve through stable asset roots
 
 For material binding, the current path is typed-only at binding `6`. Generated typed `.bind` helpers are part of the contract. Shaders that include a generated material bind receive `NWB_MATERIAL_TYPED_BINDING == 1`; in the generated material path this is the pixel shader, while the shared mesh shader stays interface-free.
@@ -92,7 +92,7 @@ For transparent surface-authored materials, the cook also generates AVBOIT occup
 
 Mesh/model/skinning cooking prepares renderer-usable geometry and animation data, including meshlet payloads, model hierarchy data, skin data, and skeleton pose data.
 
-Texture cooking validates the metadata/sidecar pair and packs the raw UASTC blocks, complete mip layout, color space, payload format, alpha mode, dimension, and depth into the typed `Texture` payload. HDR payloads retain either an opaque/constant alpha declaration or a trailing matching UASTC LDR mask stream. The runtime loader can then create a 2D, cube, or 3D image from the mounted volume without rereading authoring files.
+Texture cooking derives the complete mip and alpha layout, validates the metadata/sidecar pair, and packs the raw UASTC blocks, complete mip layout, color space, payload format, alpha mode, dimension, and depth into the typed `Texture` payload. HDR payloads retain either an opaque/constant alpha declaration or a trailing matching UASTC LDR mask stream. The runtime loader can then create a 2D, cube, or 3D image from the mounted volume without rereading authoring files.
 
 ## Step 5: Publish Cooked Volumes
 
