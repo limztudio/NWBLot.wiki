@@ -23,7 +23,8 @@ Common tools:
 - Ninja
 - LLVM/Clang, including `clang`, `clang++`, `llvm-ar`, and `llvm-ranlib`
 - `lld-link` for Windows
-- Python 3 for `python -m launcher` and builds with `NWB_BUILD_TESTS=ON`
+- Python 3.8 or newer for `python -m launcher` and the string-literal compiler pipeline
+- The compiler host's LLVM C API shared library matching both C and C++ Clang exactly
 - `slangc` when `NWB_BUILD_PIPELINE=ON`, which is the default
 - A Vulkan loader and compatible Vulkan driver for runtime rendering
 
@@ -155,6 +156,27 @@ python -m launcher build nwb_global_tests nwb_cpu_task_tests nwb_gpu_task_tests 
 | `dbg` | `-O0` | Enabled | Kept |
 | `opt` | `-O2` | Enabled | Kept |
 | `fin` | `-O3` | Enabled | Omitted |
+
+### String-literal pooling and obfuscation
+
+Clang's ordinary C/C++ literal pooling applies on every target; clang-cl also receives `/GF`. `NWB_OBFUSCATE_STRING_LITERALS=ON` is the default in all three configurations. The compiler launcher emits optimized LLVM bitcode, pools and encodes eligible surviving literal globals, and emits the requested object with its original code-generation level and without another LLVM optimization pipeline. One runtime object per executable or shared library decodes its records before application static initialization. Literal-backed `constexpr StringView` retains frontend compile-time evaluation and direct pointer/length access, with no per-access decode guard or heap string allocation.
+
+Enabled builds require a Ninja or Makefiles generator, Python 3.8 or newer, and a loadable compiler-host LLVM C API library with exactly the same major, minor, and patch version as both Clang compilers. Configuration checks the library's required API exports and rejects missing libraries, version mismatches, unsupported generators, and competing compiler/linker launchers. Library discovery searches beside the compiler and in toolchain library directories; supply an explicit path if needed:
+
+```powershell
+python -m launcher build all --config opt -D "NWB_LLVM_C_LIBRARY=C:/Program Files/LLVM/bin/LLVM-C.dll"
+```
+
+Use `-D NWB_OBFUSCATE_STRING_LITERALS=OFF` for ordinary pooling without encoding. Both settings are cached; pass `-D NWB_OBFUSCATE_STRING_LITERALS=ON` to reenable the default. Unsupported transformed object modes, including LTO and multi-source object commands, fail explicitly, and failures preserve a prior successful object.
+
+Equal eligible narrow, UTF-16, and UTF-32 records pool by bytes, character width, and alignment within each linked image. Encoding adds headers, alignment, writable storage, and one startup decode pass, so net memory savings depend on duplicate literal volume. Named arrays, address-significant or explicitly retained objects, optimized immediates, debug data, and name-symbol data are outside the transformation's coverage. Decoded text remains readable in memory. COFF, ELF, and Mach-O handling in the compiler pipeline does not add application-platform support beyond the target list above.
+
+The focused `nwb_string_literal_compiler_tests` CTest exercises early static-constructor reads, escaping cross-translation-unit views, UTF-16/UTF-32 embedded NUL content, named-array identity, recursive response files, rejected modes/version mismatches, and failure recovery:
+
+```powershell
+python -m launcher build nwb_global_tests --arch arm64 --config opt
+ctest --preset windows-clang-arm64-opt -R "^nwb_string_literal_compiler_tests$"
+```
 
 ## Build options and output layout
 
