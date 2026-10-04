@@ -147,7 +147,7 @@ The graphics volume cook uses a pack manifest. Registry-backed typed assets are 
 
 Tests in this repository use direct GTest `TEST` bodies. Prerequisite checks that gate later logic should use `ASSERT_*`, string equality should use `EXPECT_STREQ`, and direct pointer/null assertions are preferred unless a compound predicate is intentional.
 
-Negative cook tests that expect validation failures should be gated to `NWB_FINAL` when non-final builds may trigger debug breaks.
+Negative cook tests that expect validation failures should be gated to `GLB_FINAL` when non-final builds may trigger debug breaks.
 
 Window capture smoke tests may skip in headless Linux environments without a usable display server.
 

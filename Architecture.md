@@ -23,7 +23,7 @@ Major source roots:
 
 ## Layering
 
-`global` is the shared substrate. It provides math, containers, string/storage primitives, filesystem helpers, process helpers, synchronization, compiler/platform macros, and shared texture-payload layouts (`global/texture_payload.h`) consumed by both `impl/assets_texture/` and `utilities/tex_conv`. It stays neutral: it never owns `NWB`-namespaced engine behavior, and root `namespace.h` alone defines `NWB_BEGIN`/`NWB_END`. Each domain reaches those macros through its own umbrella header, including `core/global.h`, rather than redefining them in `global/`.
+`global` is the shared substrate. It provides math, containers, string/storage primitives, filesystem helpers, process helpers, synchronization, compiler/platform macros, and shared texture-payload layouts (`global/texture_payload.h`) consumed by both `impl/assets_texture/` and `utilities/tex_conv`. Global-owned macros use `GLB_`, including `GLB_TEXT`, `GLB_ASSERT`, and `GLB_DEBUG`; project namespace, logger, graphics selection, and shader macros retain `NWB_`. It stays neutral: it never owns `NWB`-namespaced engine behavior, and root `namespace.h` alone defines `NWB_BEGIN`/`NWB_END`. Each domain reaches those macros through its own umbrella header, including `core/global.h`, rather than redefining them in `global/`.
 
 The core service layer under `core/` owns reusable engine infrastructure. It does not own production scene content. Its systems are content-agnostic: assets, ECS mechanics, frame ownership, graphics abstractions, CPU and GPU task scheduling, filesystem volumes, logging, crash handling, telemetry, and common runtime utilities.
 
