@@ -15,7 +15,9 @@ Important expectations:
 
 The loader can attach telemetry upload through the logger client. Smoke tests may launch a log server when the target exists, or run with `--no-logserver`.
 
-Smoke-contract route/dispatch logs are `NWB_LOGGER_ESSENTIAL_INFO` (not plain `INFO`) so capture smokes can assert them in `fin`/`NWB_FINAL` builds, where `NWB_OCCUR_INFO` is false and ordinary `INFO` lines compile out. `Loader: GPU debug validation unavailable in final builds; continuing without validation` is the `fin` answer to `--gpudbg`: the flag is accepted in every configuration so shared smoke invocations run unchanged, but validation layers stay `dbg`/`opt`-only. `GraphicsRuntime: Back buffer resized to WxH` is likewise `ESSENTIAL` so the stress-resize smoke can poll for it in `fin`.
+Smoke-contract route/dispatch logs are `NWB_LOGGER_ESSENTIAL_INFO` (not plain `INFO`) so capture smokes can assert them in `fin`/`NWB_FINAL` builds, where `NWB_OCCUR_INFO` is false and ordinary `INFO` lines compile out. `GraphicsRuntime: Back buffer resized to WxH` is likewise `ESSENTIAL` so the stress-resize smoke can poll for it in `fin`.
+
+The loader exposes `--gpudbg` only in `dbg` and `opt`; `fin` rejects the option. CSG, caustic, and UI capture wrappers default validation on; use `--no-gpu-validation` with a `fin` executable. The generic `window_capture_smoke.py` defaults validation off and accepts `--gpu-validation` for `dbg`/`opt`. Verify requested validation through the loader enablement, `VK_LAYER_KHRONOS_validation`, and installed debug-utils messenger log markers.
 
 ## Name Symbols
 
