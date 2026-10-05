@@ -32,6 +32,8 @@ Readiness and bind checks scan only allocated slots below the per-namespace `nex
 5. Accepted submission associates that use with a queue timeline; abandoned recording discards it.
 6. A freed slot returns to the free list only after every earlier registered use completes or is discarded.
 
+Heap-use admission IDs increase, and collection preserves their order. Retirement decisions advance one completed prefix through the relevant uses for the locked queue-completion snapshot, instead of rescanning the same uses for each retired slot. The first incomplete use blocks only slots whose required admission range includes it. Uses from queues absent from the snapshot remain incomplete; slot freeing and later heap-use compaction retain their existing order.
+
 When a backing resource grows or a target is recreated, the owner publishes a new handle before retiring the prior one.
 
 ## Heap Sets And Bindings

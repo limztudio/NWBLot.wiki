@@ -303,6 +303,8 @@ Static `texture2d` and `sampler` fields are intentionally absent from this overr
 
 The renderer prunes material instance mutable cache state during system update and gathers typed bytes for upload during material pass rendering.
 
+Material draw and shadow gathering probe the typed-byte deduplication map with a borrowed byte span and its hash. A hit avoids a temporary owning copy and scratch allocation. A miss retains an owned key for the gather lifetime and copies it before growing the upload vector, so input that aliases that vector remains valid. Hash and length checks are followed by exact byte comparison to distinguish collisions. See the [October 2026 optimization measurements](https://github.com/limztudio/NWBLot/blob/main/docs/project_optimization_audit.md#october-5-2026--repeated-cpu-work-and-transient-material-storage) for the workload-dependent CPU and scratch-memory results.
+
 ## Renderer Use
 
 The renderer consumes material data in several places:

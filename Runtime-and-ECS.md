@@ -238,3 +238,5 @@ Skinning runs before the main renderer in the Testbed render pass order.
 - UI entity id and delta seconds
 
 The UI system owns the custom UI GPU renderer and exposes keyboard/pointer capture state to project code. Testbed uses this to avoid applying fly-camera input while the UI wants keyboard or pointer capture.
+
+Root collection and retention still run at the native input boundaries. The system sorts live roots by paint order and then entity ID immediately before painting, avoiding repeated sorting during input-only collection. Popup and modal input routing continues to use the declared layers and paint order.
