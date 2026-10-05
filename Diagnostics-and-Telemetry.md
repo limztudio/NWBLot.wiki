@@ -89,7 +89,7 @@ The logger-side telemetry report emits a stable `events` map for the contiguous 
 
 ## Perf And GPU Timing
 
-Perf capture can be enabled independently from telemetry upload. `ProjectRuntimeContext::setPerfCapture(Core::Perf::CaptureOptions::gpuTimingOnly())` enables the perf-session sink and the graphics GPU query recorder, and `ProjectRuntimeContext::gpuTimingView()` exposes the read-only timing view to project code.
+Perf capture can be enabled independently from telemetry upload. `ProjectRuntimeContext::setPerfCapture(Core::Perf::CaptureOptions::GpuTimingOnly())` enables the perf-session sink and the graphics GPU query recorder, and `ProjectRuntimeContext::gpuTimingView()` exposes the read-only timing view to project code.
 
 When CPU timing is active, Frame enables `CpuTaskScheduler` profiling for that frame and `Perf::CollectCpuTaskProfile()` drains events on the timing-sink owner thread before publication. Worker threads never call the non-thread-safe timing recorder. Named execution scopes cover graphics setup/frame work, ECS worlds, and project work; other events use `cpu.task.queue_delay`, `cpu.task.execution`, `cpu.task.handle_join`, `cpu.task.scope_join`, `cpu.task.scheduler_join`, and `cpu.worker.idle`. Disabled profiling allocates no event buffers and reads no clocks on the scheduling hot path. Failed or quit frames discard unpublished CPU profiling data. See [CPU Task Scheduler](CPU-Task-Scheduler).
 

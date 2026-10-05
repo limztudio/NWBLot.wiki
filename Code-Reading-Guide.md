@@ -121,7 +121,7 @@ Read:
 - `core/graphics/rhi/resource_state_selection.h`
 - `core/graphics/gpu_timing.h`
 
-Then follow the focused compiler and packet-runtime translation units for queue assignment, resource versions, packetization, recording frontiers, concurrent submission, and rejection. `task_contract.h` defines the typed payload `record`/`accepted`/`discarded` shape. The GPU timing implementation is split among `gpu_timing_accumulator.cpp`, `gpu_timing_listener.cpp`, and `gpu_timing_submission.cpp`.
+Then follow the focused compiler and packet-runtime translation units for queue assignment, resource versions, packetization, recording frontiers, concurrent submission, and rejection. `task_contract.h` defines the typed payload `Record`/`Accepted`/`Discarded` shape. The GPU timing implementation is split among `gpu_timing_accumulator.cpp`, `gpu_timing_listener.cpp`, and `gpu_timing_submission.cpp`.
 
 Renderer task definitions are named `task_graph_*.cpp` within their feature domains.
 

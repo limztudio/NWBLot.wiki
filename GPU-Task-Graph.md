@@ -21,7 +21,7 @@ Typed imports retain the referenced engine objects through recording. Graph-owne
 
 Prepared draw and trace paths declare the exact bindless resource sets they may access. Graph construction fails when a prepared path cannot provide a complete declaration. Resource-set membership is validated with reusable owned scratch rather than repeated renderer-side scans; imported resources are indexed by the graph so feature paths resolve the same identity without duplicating lookup tables.
 
-Typed payload tasks use the exact signature `TaskT::record(const Payload&, CommandList&, const GpuTaskRecordContext&) -> bool` and can optionally implement the exact signatures `accepted(Payload&, const QueueSubmissionToken&) -> void` and `discarded(Payload&) -> void`. Default arguments, implicitly convertible parameters, and differently qualified payloads do not satisfy those contracts. One payload lifecycle belongs to one graph-owned recording attempt; a retry begins only after the prior unaccepted attempt is terminal. An unexpected callback exception terminalizes the exact lifecycle state it reached and then continues toward the application-entry exception boundary.
+Typed payload tasks use the exact signature `TaskT::Record(const Payload&, CommandList&, const GpuTaskRecordContext&) -> bool` and can optionally implement the exact signatures `Accepted(Payload&, const QueueSubmissionToken&) -> void` and `Discarded(Payload&) -> void`. Default arguments, implicitly convertible parameters, and differently qualified payloads do not satisfy those contracts. One payload lifecycle belongs to one graph-owned recording attempt; a retry begins only after the prior unaccepted attempt is terminal. An unexpected callback exception terminalizes the exact lifecycle state it reached and then continues toward the application-entry exception boundary.
 
 ## Declaration Lifetime
 
@@ -163,7 +163,7 @@ Combined depth/stencil uploads select exactly one `Depth` or `Stencil` aspect an
 - `core/task/gpu/scheduler.h` plus `scheduler_compilation.cpp`: GPU scheduler attach, centralized execution admission (`scheduleGraph`/`compileGraph`), record, submit, and device wait
 - `core/task/gpu/task_graph.h`: public graph declaration API
 - `core/task/gpu/task_desc.h`: task and resource-use descriptions
-- `core/task/gpu/task_contract.h`: typed payload `record`/`accepted`/`discarded` requirements
+- `core/task/gpu/task_contract.h`: typed payload `Record`/`Accepted`/`Discarded` requirements
 - `core/task/gpu/compiler*.cpp`: analysis, queue policy, packetization, resource versions, ranges, and barriers
 - `core/task/gpu/compiled_graph.h` plus `compiled_graph.cpp`, `compiled_graph_read_view.cpp`, and `compiled_graph_attempt_binding.cpp`: immutable compile result, read-view queries, and recording-attempt binding
 - `core/task/gpu/task_graph_storage.cpp` plus `task_graph_teardown.cpp`: graph storage with teardown queries in the teardown unit
