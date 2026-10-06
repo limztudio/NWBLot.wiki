@@ -70,9 +70,11 @@ Command-list destruction is non-throwing and callback-free. It aborts an unfinis
 
 The compiler keeps all declared and inferred dependency reasons for diagnostics, then uses a stable transitive reduction for scheduling. Redundant edges must not create extra packet dependencies, physical-queue waits, or producer signal frontiers.
 
+Conditional recovery tasks contribute zero estimated normal overlap and queue load because they execute only after normal work fails. Their declarations, legal queue requirements, and accepted-frontier joins still apply.
+
 Queue placement is deterministic for the current device topology. Capability requirements remain mandatory; direct dependency affinity, queue load, and ownership-transfer cost are scoring inputs rather than alternate synchronization rules. A compiled or recorded graph is bound to one device generation, so a retired or unavailable physical queue cannot be reused after device recreation.
 
-Packetization preserves an explicitly requested merge when it is legal. The optional frontier-scored policy may merge a cheap immediate same-queue successor only when doing so does not hide a cross-queue consumer signal point. This lets a dependent queue begin after its true producer instead of waiting for unrelated same-queue tail work.
+Packetization preserves an explicitly requested merge when it is legal. A merge across a consumer frontier requires an explicit immediate-successor opt-in; consumers then wait for the complete packet, while resource transitions and timing remain per task. The optional frontier-scored policy may merge a cheap immediate same-queue successor only when doing so does not hide a cross-queue consumer signal point. This lets a dependent queue begin after its true producer instead of waiting for unrelated same-queue tail work.
 
 Imported exclusive-owner state is validated twice. Compilation verifies that each declared external completion token names the exact source physical queue and reaches the required timeline value. Recording then requires an immutable handoff snapshot that covers the exact texture range or declared buffer byte interval, or the full acceleration-structure backing allocation, with the expected source owner and release destination. A pending queue-family release must be acquired with its original byte interval; handoff subset selection rejects clipping a pending release. A stale, partial, or mismatched handoff fails before native commands are recorded; the graph never guesses an import state from resource creation defaults.
 
@@ -86,12 +88,20 @@ Tasks request capabilities; they do not choose a renderer-wide lane.
 
 - Compatible work resolves to the primary Graphics queue when no dedicated queue is available.
 - A distinct physical queue always requires the compiled execution dependency.
-- A same-family queue change needs a timeline wait but no Vulkan queue-family transfer.
+- A same-family queue change needs accepted timeline ordering but no Vulkan queue-family transfer; a prior accepted wait on the consuming queue may already cover it.
 - An exclusive resource crossing queue families receives paired release/acquire barriers.
 - A concurrently shared resource keeps its sharing contract and never receives an ownership transfer.
 - Windowed presentation terminates on the primary Graphics queue.
 
-`CommandListResourceStateHandoff` is a state seed at graph or recording boundaries. It does not synchronize queues or retain resources. Execution ordering comes from accepted queue submission tokens or same-queue order.
+`CommandListResourceStateHandoff` is a state seed at graph or recording boundaries. It does not synchronize queues or retain resources. Execution ordering comes from accepted queue submission tokens or same-queue order. Persistent return-state caches publish the actual accepted native final state regardless of the producer's queue class; a legal queue reassignment must not leave an older snapshot for the next consumer.
+
+Compatible reads of a concurrently shared resource can reuse one immutable packet-final state snapshot instead of chaining through the preceding reader. The anchor must cover the consumer range, admit every participating queue, and preserve its entire range through the remaining source packet. Overlapping writes, changed source states, and outgoing ownership barriers prevent reuse. Each consumer keeps its exact declared state and the dependency on the source packet; later incompatible transitions and writes still join overlapping readers. A consumer that later writes or changes to an incompatible read state on an overlapping range inside the same task joins outstanding readers at task entry instead of borrowing an earlier shared-read anchor.
+
+Texture anchors require native close to preserve their state; compatible shader/depth reads share the selected provider's read-only layout. Buffer and acceleration-structure backing-buffer anchors may restore a known creation state on close, with an explicit consumer transition from the actual imported snapshot state. Terminal exports continue to use the latest tracked state. Native barrier lowering normalizes consumed private arrays in place while preserving layouts, ranges, ownership, barrier order, and rendering-scope handling.
+
+Reader fan-in can stop at a covering writer that already ordered older readers, or at a covering incompatible read epoch established by another task. Partial boundaries and internal state changes prevent the read-epoch cutoff.
+
+The submitter retains every declared dependency token for validation and lifecycle admission. A prior accepted native wait covering all commands on the exact consuming queue may cover a later wait on the same current-device producer timeline at no greater value. Rejected submissions publish no coverage, and binary or external synchronization remains explicit. Runtime and telemetry distinguish emitted timeline waits, same-queue elisions, duplicate merges, and `inheritedTimelineWaitElisionCount`, preserving exact planned-token conservation.
 
 The Vulkan backend creates scheduler queues from one validated canonical native-queue registry. Each registered queue has a unique Vulkan family/index and native handle, and every active queue class has an explicit primary route. This keeps physical queue identities, timeline tokens, and presentation routing unambiguous.
 
@@ -118,6 +128,10 @@ A completion binding may describe sources from only one physical producer queue;
 Packet count and queue placement are compiler results. A dedicated topology can overlap independent work, while a single compatible queue executes the same graph serially.
 
 Presentation contributors append final Graphics work before the terminal presentation task. Timing is packet-owned, so telemetry follows the compiled packet identity and actual queue route. Queue-assignment scoring terms stay independently visible in `timing_feedback.h` so they can be inspected without becoming part of graph correctness. Duration histories remain route-specific, while a Graphics-to-Compute-to-Graphics sequence updates one shared switch timeline.
+
+### Recorded renderer qualification: 2026-10-06
+
+A separate current version-10 telemetry capture of the final M4 workload recorded 103 tasks and 12 accepted submissions, including 27 tasks in two dedicated Compute packets. The accepted wait partition included two emitted timeline waits and three inherited elisions; one additional compiled recovery packet was not executed. These counts describe one completed diagnostic frame, not a fixed topology guarantee. Three serial final Optimize M4 repeats passed the unchanged +3% critical-path gate, with deltas -6.414%, +1.184%, and +0.202%; the original frozen binary failed five recorded repeats. See [Diagnostics and Telemetry](Diagnostics-and-Telemetry#recorded-qualification-2026-10-06) for the workload, measured values, variation, and limits.
 
 ## Acceptance And Recovery
 
