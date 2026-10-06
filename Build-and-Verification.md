@@ -302,3 +302,18 @@ Before changing project code, read [`.helper/standard.md`](https://github.com/li
 ## Third-party packages
 
 Packages are vendored as flat top-level directories under `3rd_parties/` and are wired through repository CMake without configure-time downloads. Every package records its version, source, update time, and integration notes in `nwb_update.txt`. Follow [Third-Party Packages](Third-Party-Packages) when changing a vendored dependency.
+
+## Follow-up optimization verification: 2026-10-06
+
+The command-recording/resource-range-planning follow-up passes launcher `build all` in Windows ARM64 Debug, Optimize, and Final without compiler diagnostics. All 28 selected native CTest entries pass in each configuration: 2,707 active GoogleTest cases in Debug, 2,707 in Optimize, and 2,712 in Final, with no failures or skips. This is native-suite coverage; rendered runtime qualification is separately recorded for Optimize.
+
+Eight disabled `GpuTaskGraphRangePlanning` workloads cover whole overwrites, half overwrites, repeated same-task uses, and fragmented fan-in at 128 and 512 uses. They live under `tests/unit/task/gpu/` and use the existing neutral compiler entry with public compiled-result checks. They contain no provider types, fake backend, private planner entry, or new production hooks. Their internal compiler header is not a public API. Build and opt into them through the launcher and normal test executable:
+
+```powershell
+python -m launcher build nwb_gpu_task_tests --arch arm64 --config opt --configure always --jobs 6
+& "__exec/windows/arm64/full/opt/gpu_task_tests.exe" --gtest_also_run_disabled_tests "--gtest_filter=GpuTaskGraphRangePlanning.*:GpuTaskGraphBufferRange.DISABLED_PendingEpilogueGroupingBenchmark1024Tasks" "--gtest_output=xml:range_planning.xml"
+```
+
+Compare preserved original and candidate binaries in alternating serial rounds, outside builds or application smoke runs. Each new case measures 64 compiles with a fresh scratch arena per compile after one warm compile of persistent output. The pending-epilogue control uses its existing shared-arena lifetime; its peak is not directly comparable to those fresh-arena cases.
+
+Three fresh sustained M4 repeats pass the unchanged gate. Four rendered workflows also pass without skips: Testbed startup/shutdown, all four byte-identical UI raster direct/replay pairs, 65 TextArea checkpoints, and software CSG analytic shadows across 26 regions. The complete application-log audit covers 25 logs with GPU validation activated and no unexpected runtime diagnostics. Manual review covers 23 fresh originals and one baseline original across those workflows and M4, rather than every capture. See the [optimization audit](https://github.com/limztudio/NWBLot/blob/main/docs/project_optimization_audit.md#october-6-2026-command-recording-and-resource-state-planning) for exact measurements, source/binary manifests, rejected experiments, and qualification limits.
