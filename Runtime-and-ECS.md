@@ -227,7 +227,7 @@ Skinning runs before the main renderer in the Testbed render pass order.
 
 ## UI
 
-`impl/ecs_ui` provides `UiLayerSystem` (both an ECS system and an `IRenderPass`, fed by the CPU paint/layout/text toolkit under `impl/ecs_ui/toolkit` plus OS clipboard/text-input services). Project code adds a `UiPaintComponent` with a paint callback. Keyboard/pointer/text-input capture state (`wantsKeyboard()`/`wantsPointer()`/`wantsTextInput()`) is exposed so project camera controls can yield to UI when needed.
+`impl/ecs_ui` provides `UiLayerSystem` (both an ECS system and an `IRenderPass`, fed by the CPU paint/layout/text toolkit under `impl/ecs_ui/toolkit` plus OS clipboard/text-input services). Input routing owns platform-neutral hit testing and interaction state in `impl/ecs_ui/toolkit/input` (`control.h` declares `ControlToken` and control-action kinds; `popup.h` declares `PopupToken`/`PopupScope` plus dismissal reasons; gesture records and menu triggers are copied, not borrowed). Layout shares rectangle/padding/color/extent predicates through `impl/ecs_ui/toolkit/layout/validation.h`. Clipboard and text-input admission share the `core/os/utf8_text_internal.h` decoder (`Utf8TextDetail` rejects NUL, overlong forms, surrogates, and out-of-range scalars before either queue copies bytes). Project code adds a `UiPaintComponent` with a paint callback. Keyboard/pointer/text-input capture state (`wantsKeyboard()`/`wantsPointer()`/`wantsTextInput()`) is exposed so project camera controls can yield to UI when needed.
 
 `UiPaintContext` (`impl/ecs_ui/components.h`) includes:
 
