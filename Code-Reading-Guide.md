@@ -175,20 +175,20 @@ Project material interfaces, surfaces, and BXDFs are under project asset roots s
 
 ## 10. Tests As Contracts
 
+Unit tests exercise concrete edge cases and regressions; routine success checks and source-text wiring assertions are removed. Integration/smoke suites retain actual CLI and runtime workflows, and disabled benchmarks remain explicit performance workloads. `.helper/standard.md` section 20 defines the scope.
+
 Useful entry points:
 
 - `tests/unit/task/cpu/`: CPU scheduler, scopes, ranges, waits, cancellation, MPMC submission, and profiling
 - `tests/unit/task/gpu/`: GPU task graph, buffer ranges, packets, and compiler policy
 - `tests/unit/graphics/`: native buffer ranges, presentation, descriptor heap, and GPU timing
-- `tests/unit/ecs_graphics/task_graph_*_contract_tests.cpp`: renderer/task-graph ownership by domain, including the deferred frame-tail, upload/surfel/caustic merge-validation, shadow-prepare packet-validation, and optical-upload declaration contracts
+- `tests/unit/ecs_graphics/`: executable renderer ownership, stale-generation, aliasing, cancellation, and failure-recovery regressions
 - `tests/smoke/REFLECTION_OPTICAL_EXPERIMENT.md`, `tests/smoke/RENDERER_OPTIMIZATION_STEPS.md`, and `tests/RENDERER_VALIDATION.md`: the rejected optical-appearance experiment, the stepwise renderer optimization record (temporal omission, spatial tile eligibility, accepted optical-upload reuse, coverage-atomic rejection, source-frame-bound correction, frozen A/B benchmark), and the September 12 renderer error cleanup
 - `tests/unit/filesystem/`: `IFilesystem` and factory mounts
 - `tests/integration/pipeline_cli_tests.py`: pipeline launcher and tool CLI
 - `tests/integration/assets_graphics/`: material, texture, shader, model, and cook contracts
-- `tests/unit/ecs_graphics/task_graph_descriptor_contract_tests.cpp`: renderer descriptor-buffer ownership (the former tests/smoke/descriptor_buffer/ native ingress suite was retired with the headless smoke-test surface)
 - `tests/smoke/`: windowed renderer and capture paths
 - `docs/large_source_domain_review.md`: the whole-source domain review of all 72 first-party files >= 30KB (no `.inl` splits remain); `.helper/standard.md` section 18 is the governing split policy
-- `tests/unit/policy/`: repository source rules
 
 ## First Complete Pass
 
