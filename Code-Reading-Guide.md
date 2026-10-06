@@ -137,7 +137,7 @@ Read the engine-facing API before backend implementation:
 - `core/graphics/backend_selection/backend.h` and the narrow selected concern headers
 - `core/graphics/backend_selection.h` for the full context
 
-Production consumer code reaches concrete backend definitions through these selected headers; it does not include native Vulkan headers directly. Selection happens at compile time and adds no runtime dispatch. Vulkan is the default and only implemented provider; the future Metal branch is explicitly rejected until implemented. Backend qualification tests, fixtures, and test-only helpers live under `tests/`; those tests directly include existing private provider headers rather than adding a test backend or test-specific selection facade.
+Consumer code and graphics tests reach public selected backend definitions through these headers; they do not include native Vulkan headers directly. Selection happens at compile time and adds no runtime dispatch. Vulkan is the default and only implemented provider; the future Metal branch is explicitly rejected until implemented. Tests, fixtures, and test-only helpers live under `tests/`. Graphics tests exercise existing public contracts after normal backend selection; Vulkan-, Metal-, and other provider-specific tests, private provider fixtures, native SDK assertions, and production test hooks are prohibited.
 
 Then enter the current Vulkan provider:
 
@@ -181,7 +181,7 @@ Useful entry points:
 
 - `tests/unit/task/cpu/`: CPU scheduler, scopes, ranges, waits, cancellation, MPMC submission, and profiling
 - `tests/unit/task/gpu/`: GPU task graph, buffer ranges, packets, and compiler policy
-- `tests/unit/graphics/`: native buffer ranges, presentation, descriptor heap, and GPU timing
+- `tests/unit/graphics/`: selected public presentation receipts, device-creation and cooperative-vector bounds, resource-sharing input validation, crash markers, and GPU timing
 - `tests/unit/ecs_graphics/`: executable renderer ownership, stale-generation, aliasing, cancellation, and failure-recovery regressions
 - `tests/smoke/REFLECTION_OPTICAL_EXPERIMENT.md`, `tests/smoke/RENDERER_OPTIMIZATION_STEPS.md`, and `tests/RENDERER_VALIDATION.md`: the rejected optical-appearance experiment, the stepwise renderer optimization record (temporal omission, spatial tile eligibility, accepted optical-upload reuse, coverage-atomic rejection, source-frame-bound correction, frozen A/B benchmark), and the September 12 renderer error cleanup
 - `tests/unit/filesystem/`: `IFilesystem` and factory mounts

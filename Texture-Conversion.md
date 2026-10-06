@@ -93,6 +93,6 @@ At Vulkan device initialization, the backend probes each ASTC and BC candidate f
 
 If creating a selected compressed image still fails, the loader retries the next viable fallback. A material declares a plain `texture2d` field in its `material_constant` `.bind` block and supplies the cooked 2D asset's `project/` or `engine/` path through the corresponding block/field entry in `asset.parameters`. Cube and volume assets are supported by the loader but need a consumer with the corresponding bindless descriptor class.
 
-The `nwb_tex_conv_uastc_mips` CTest covers generated metadata, LDR and Radiance/OpenEXR HDR sources, alpha modes, mips, cube/volume layout, overwrite protection, and color-space handling. `nwb_graphics_presentation_tests` also checks ASTC/BC mapping and family classification used by the compressed-format probe. The visible `nwb_texture_capture_smoke` then verifies a cooked texture asset through material binding and rendering.
+The `nwb_tex_conv_uastc_mips` CTest covers generated metadata, LDR and Radiance/OpenEXR HDR sources, alpha modes, mips, cube/volume layout, overwrite protection, and color-space handling. The visible `nwb_texture_capture_smoke` then verifies a cooked texture asset through material binding and rendering.
 
 See [Asset Pipeline](Asset-Pipeline), [Asset Types](Asset-Types), and [Shader and Material System](Shader-and-Material-System) for the wider cook, runtime, and material-binding contracts.

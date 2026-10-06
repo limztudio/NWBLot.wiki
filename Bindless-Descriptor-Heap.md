@@ -96,6 +96,6 @@ The resource and sampler backing segments declare their Graphics/Compute sharing
 - `impl/assets/graphics/bindless/`: host/shader ABI and typed accessors
 - `impl/ecs_render/shared/renderer_frame_types.h`: renderer slot records
 - `impl/ecs_render/raytrace/rt_swbvh_scene_swbvh.cpp` and `impl/ecs_render/raytrace/rt_swbvh_mesh_swbvh_prep.cpp`: software scene/mesh BVH traversal-geometry registration (plus `rt_swbvh_scene_tlas.cpp`, `rt_swbvh_mesh_blas.cpp`, `rt_swbvh_mesh_build.cpp`, and `rt_swbvh_bvh_infra.cpp` for the scene TLAS, mesh BLAS, mesh build, and shared BVH infrastructure)
-- `tests/unit/graphics/heap_binding_contract_tests.cpp`: executable descriptor-buffer startup prerequisite checks. Renderer source-text wiring checks were removed; the former tests/smoke/descriptor_buffer/ native ingress suite was retired with the headless smoke-test surface.
+The former private heap-binding unit fixture and `tests/smoke/descriptor_buffer/` native ingress suite were retired. Their saved results are historical evidence; current startup and rendering coverage uses selected public runtime smoke contracts.
 
 See [GPU Task Graph](GPU-Task-Graph) for ordering and [Shader and Material System](Shader-and-Material-System) for material authoring.

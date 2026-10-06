@@ -137,7 +137,7 @@ Dependencies run in one direction:
 nwb_graphics (runtime) -> nwb_gpu_task -> nwb_graphics_backend -> nwb_cpu_task -> nwb_alloc
 ```
 
-Backend code cannot include GPU graph or graphics-runtime headers, GPU tasks cannot include the graphics runtime, and CPU tasks cannot include graphics. Tests mirror the layout under `tests/unit/task/cpu` and `tests/unit/task/gpu`; native graphics tests remain under `tests/unit/graphics`.
+Backend code cannot include GPU graph or graphics-runtime headers, GPU tasks cannot include the graphics runtime, and CPU tasks cannot include graphics. Tests mirror the layout under `tests/unit/task/cpu` and `tests/unit/task/gpu`; graphics tests using selected public contracts remain under `tests/unit/graphics`.
 
 ### `core/frame`
 
@@ -149,7 +149,7 @@ Project code requests shutdown through `ProjectRuntimeContext::requestQuit`, whi
 
 The graphics layer selects one concrete provider at compile time. The `NWB_GRAPHICS_BACKEND` CMake cache setting defaults to `Vulkan`, currently the only implemented provider; selecting `Metal` fails configuration until that provider is implemented. The Vulkan target publishes `NWB_GRAPHICS_BACKEND_VULKAN=1` and `NWB_GRAPHICS_BACKEND_METAL=0`, and `core/graphics/backend_selection/configuration.h` rejects conflicting or unsupported flags.
 
-Neutral contracts live in `core/graphics/rhi/`. Production graphics consumers, GPU tasks, and implementation modules use those contracts or narrow selected headers under `core/graphics/backend_selection/`; `backend_selection/backend.h` selects device and resource definitions, while `backend_selection.h` selects the full context. Vulkan native types and operations stay inside `core/graphics/vulkan/`, reached through the selection boundary. Selection preserves direct concrete calls, ownership, and layout without adding runtime dispatch, per-resource storage, or allocations. Unit tests, fixtures, and test-only helpers belong under `tests/`. Backend qualification tests directly include the existing private headers of the provider they exercise, using the production backend without a test backend or test-specific selection facade.
+Neutral contracts live in `core/graphics/rhi/`. Graphics consumers and tests use those contracts or narrow selected headers under `core/graphics/backend_selection/`; `backend_selection/backend.h` selects public device and resource definitions, while `backend_selection.h` selects the full context. Vulkan native types and operations stay inside `core/graphics/vulkan/`, reached through the selection boundary. Selection preserves direct concrete calls, ownership, and layout without adding runtime dispatch, per-resource storage, or allocations. All tests, fixtures, and test-only helpers belong under `tests/`. Graphics tests run after normal backend selection and exercise existing public contracts. Vulkan-, Metal-, and other provider-specific tests, native SDK assertions, private provider fixtures, direct provider replay benchmarks, and production test hooks are prohibited. Harnesses may configure platform loaders and recognize native validation diagnostics to run the selected backend and reject runtime warnings.
 
 The backend contract covers:
 

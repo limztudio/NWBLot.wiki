@@ -56,6 +56,6 @@ Scene lighting, transparency, refraction, and reflections always exchange linear
 
 ## Verification
 
-`nwb_graphics_presentation_tests` covers surface-format selection: HDR10 is preferred when available, SDR is selected when HDR10 is unavailable or its colorspace extension was not enabled, and unsupported surfaces are rejected. HDR policy also has ECS/AVBOIT coverage. Run the normal full Linux debug verification described in [Build and Verification](Build-and-Verification).
+Current unit coverage includes selected public presentation-receipt failure and lifetime edges in `nwb_graphics_presentation_tests`, plus HDR scene/UI blending and invalid presentation settings in `nwb_ecs_graphics_tests` (`output_layer_color_tests.cpp` and `presentation_settings_tests.cpp`). The former provider-specific surface-format selection cases have been removed. Run the normal full Linux debug verification described in [Build and Verification](Build-and-Verification).
 
 Related pages: [Project API](Project-API), [Runtime Boot](Runtime-Boot), [Renderer](Renderer), [Renderer Frame Flow](Renderer-Frame-Flow), and [Testbed](Testbed).
