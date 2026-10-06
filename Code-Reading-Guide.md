@@ -137,7 +137,7 @@ Read the engine-facing API before backend implementation:
 - `core/graphics/backend_selection/backend.h` and the narrow selected concern headers
 - `core/graphics/backend_selection.h` for the full context
 
-Consumer code reaches concrete backend definitions through these selected headers; it does not include native Vulkan headers directly. Selection happens at compile time and adds no runtime dispatch. Vulkan is the default and only implemented provider; the future Metal branch is explicitly rejected until implemented.
+Production consumer code reaches concrete backend definitions through these selected headers; it does not include native Vulkan headers directly. Selection happens at compile time and adds no runtime dispatch. Vulkan is the default and only implemented provider; the future Metal branch is explicitly rejected until implemented. Backend qualification tests, fixtures, and test-only helpers live under `tests/`; those tests directly include existing private provider headers rather than adding a test backend or test-specific selection facade.
 
 Then enter the current Vulkan provider:
 
