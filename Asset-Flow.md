@@ -50,7 +50,7 @@ The pipeline is intentionally the place where expensive or fragile validation be
 
 ## Step 3: Parse And Validate
 
-Cookers read authored metadata and validate the asset contract.
+Cookers read authored metadata and validate the current asset contract. Authored `.nwb` files expose content and choices an author can control; versions, revisions, fixed payload layouts, derived transport counts, backend compiler profiles, and fixed engine transport switches remain internal. Unknown or retired fields fail validation rather than selecting a compatibility reader.
 
 Validation examples:
 
@@ -79,7 +79,7 @@ Material cooking packs:
 - shader and variant references
 - material interface identity
 - material shading-model id from its `bxdf`
-- material shadow-transmittance id from its `surface`
+- material surface dispatch id from its `surface`
 - material refractive-caster classification
 - typed block layout
 - packed parameter bytes
@@ -88,7 +88,7 @@ Material cooking packs:
 
 When a material declares `surface` instead of explicit `shaders`, the cook generates a G-buffer pixel shader from the engine pixel-shader authoring header, the material `.bind`, and the `.surface` hook. It then assigns that generated pixel shader plus the shared engine mesh shader as the material's stage shaders.
 
-For transparent surface-authored materials, the cook also generates AVBOIT occupancy, extinction, and accumulate pixel shaders from the same `.bind` and `.surface` pair. Shadow backends use the cooked shadow-transmittance id to dispatch the surface hook for transparent occluder transmittance, and caustic paths use the refractive material flag plus `.surface` refraction values to identify and trace refractive casters.
+For transparent surface-authored materials, the cook also generates AVBOIT occupancy, extinction, and accumulate pixel shaders from the same `.bind` and `.surface` pair. Shadow paths use the cooked `surfaceDispatchId` to dispatch the surface hook for transparent occluder optical parameters, and caustic paths use the refractive material flag plus `.surface` refraction values to identify and trace refractive casters.
 
 Mesh/model/skinning cooking prepares renderer-usable geometry and animation data, including meshlet payloads, model hierarchy data, skin data, and skeleton pose data.
 

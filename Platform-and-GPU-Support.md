@@ -51,10 +51,11 @@ Other Vulkan features, including fragment shading rate and advanced ray-tracing 
 
 Windows ARM64 is a native build target and does not rely on x64 process emulation.
 
-Native mesh shaders are disabled by default on Windows ARM64 even when the driver advertises `VK_EXT_mesh_shader`. Extension advertisement alone does not qualify correct mesh-output behavior on a new adapter. The default path is:
+Native mesh shaders are disabled by default on Windows ARM64 even when the driver advertises `VK_EXT_mesh_shader`. Extension advertisement alone does not qualify correct mesh-output behavior on a new adapter. The portable routes are:
 
 ```text
-authored mesh stage -> derived compute stage -> expanded vertex buffer -> VS + PS rasterization
+eligible engine mesh program -> cached object-space vertices and indices -> indexed VS + PS
+other mesh programs/draws   -> derived CS -> expanded vertex buffer -> VS + PS
 ```
 
 Material authors still provide the renderer's `mesh` and `ps` stages. The cooker derives the internal compute stage from the mesh shader; projects do not author a separate compatibility material.
@@ -68,7 +69,7 @@ if(!graphics.createInstance(instanceParameters))
     return false;
 ```
 
-The choice is immutable after instance creation. Effective native support still requires the extension, the `meshShader` feature, and the native draw entry point. Task-shader support is opportunistic rather than required. A CPU Vulkan device admitted for headless validation remains on compute emulation.
+The choice is immutable after instance creation. Effective native support still requires the extension, the `meshShader` feature, and the native draw entry point. Task-shader support is opportunistic rather than required. A CPU Vulkan device admitted for headless operation also keeps native mesh shaders disabled and selects an applicable portable route.
 
 Once a mesh-capable configuration selects the native path, a mesh-pipeline failure is an error; the renderer does not change material paths silently in the middle of a frame. See [Mesh Model and Skinning](Mesh-Model-and-Skinning) and [Renderer Feature Paths](Renderer-Feature-Paths).
 

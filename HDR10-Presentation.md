@@ -4,12 +4,11 @@ NWBLot supports HDR10/PQ presentation as an opt-in project preference. It preser
 
 ## Project Opt-in
 
-Projects configure graphics before device creation through `ConfigureProjectRuntime(ProjectStartupContext&)`. Request HDR10 with:
+Projects configure graphics before device creation through `NWB::ConfigureProjectRuntime`. Keep the preference in the application-owned startup implementation and let the loader adapter delegate to it, as described in [Project API](Project-API#namespace-ownership). Inside that implementation, where `context` is a `NWB::ProjectStartupContext&`, request HDR10 alongside the other startup settings:
 
 ```cpp
-bool ConfigureProjectRuntime(ProjectStartupContext& context){
-    return context.graphics.setHDR10OutputEnabled(true);
-}
+if(!context.graphics.setHDR10OutputEnabled(true))
+    return false;
 ```
 
 `setHDR10OutputEnabled` is a pre-device setting. It returns false after device creation, so a project must not try to switch presentation mode during a live renderer session.
@@ -42,7 +41,9 @@ When those conditions hold, the swapchain uses a 10-bit Rec.2020/PQ surface and 
 
 Scene rendering, deferred composition, and AVBOIT retain linear radiance until the final Graphics presentation pass. For HDR10 that pass converts scene Rec.709 values to Rec.2020, maps reference white to 203 nits with a shoulder toward the 1,000-nit mastering peak, and applies ST.2084/PQ before writing the 10-bit swapchain image.
 
-The SDR path remains the existing sRGB presentation path. HDR-aware opaque and AVBOIT shading preserve linear RGB highlights above one until final presentation; alpha remains bounded coverage. the custom UI output pass encodes separately as sRGB-to-linear Rec.2020/PQ at a 203-nit paper white (`NWB_HDR10_UI_PAPER_WHITE_NITS` in `impl/assets/graphics/common/hdr10.slangi`, applied by `impl/assets/graphics/ui/output_ps.slang`), so UI is not accidentally interpreted as linear scene radiance.
+The SDR path uses the presentation attachment's sRGB conversion. Opaque and AVBOIT shading preserve linear RGB highlights above one until final presentation; alpha remains bounded coverage. Scene UI contributes a premultiplied display-linear Rec.709 layer. SDR blends that layer after scene exposure and tone mapping, before the attachment encodes sRGB. HDR10 converts mapped scene color and UI paper white to linear Rec.2020 nits, blends there, and encodes PQ once. UI paper white is 203 nits (`NWB_HDR10_UI_PAPER_WHITE_NITS` in `impl/assets/graphics/common/hdr10.slangi`).
+
+`impl/assets/graphics/deferred/composite_ps.slang` performs the scene/UI join. Standalone UI uses `impl/assets/graphics/ui/output_ps.slang` to present the already-linear premultiplied layer over black, applying the same UI paper-white contract for HDR10.
 
 ## Presentation Settings
 

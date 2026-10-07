@@ -186,7 +186,7 @@ Combined depth/stencil uploads select exactly one `Depth` or `Stencil` aspect an
 - `core/task/gpu/packet_runtime*.cpp` and `packet_runtime_internal.h`: preflight, recording, concurrent submission, transactions, and rejection, with the exception finalizer in `packet_runtime_exception_finalizer.cpp`; artifact operations live in `packet_runtime_artifact_operation.cpp`, the recording/submission gate split across `packet_runtime_submission_gate.cpp` and `packet_runtime_recorded_graph.cpp`
 - `core/task/gpu/persistent_state.*`: graph state carried across frames; the accepted snapshot supports in-place same-arena self-filtering via `replaceResourceSubset` (retain new live handles, then compact the snapshot — no cross-cache copy)
 - `core/task/gpu/timing_feedback.h`: queue-assignment scores and route-specific timing history
-- `core/task/gpu/README.md`: buffer byte-range contract; the partial-DAG benchmark map now references `tests/unit/task/gpu/task_graph_queue_partial_dag_tests.cpp`, and grapheme coverage references `tests/unit/ui/edit_grapheme_tests.cpp`
+- `core/task/gpu/README.md`: buffer byte-range contract; the partial-DAG benchmark map now references `tests/unit/task/gpu/task_graph_queue_partial_dag_tests.cpp`, with compiler benchmark fixtures kept under `tests/`
 - `core/graphics/backend_selection/backend.h` and the narrow selected concern headers: concrete device and resource operations behind compile-time selection
 - `core/graphics/rhi/resource.h`: `BufferRange`
 - `core/graphics/rhi/resource_state_selection.h`: operation-owned resource membership

@@ -20,7 +20,7 @@ Use these pages first:
 
 Supported build targets are Windows x64, Windows ARM64, and Linux x64. Users configure and build through `python -m launcher`; it invokes CMake, Ninja Multi-Config, and Clang/LLVM internally. Visual Studio can open the repository as a CMake project; CMake target definitions are the source-file and project source of truth.
 
-On Windows ARM64, the renderer selects compute-emulated mesh processing by default. Native mesh shaders are an explicit pre-instance opt-in for a qualified adapter. Texture upload, ray effects, queue routing, and other Vulkan paths are selected from the active device capabilities rather than the CPU architecture.
+On Windows ARM64, native mesh shaders are disabled by default. Eligible engine mesh programs use persistent indexed raster; other draws use cooker-derived compute emulation. Native mesh shaders are an explicit pre-instance opt-in for a qualified adapter. Texture upload, ray effects, queue routing, and other Vulkan paths are selected from the active device capabilities rather than the CPU architecture.
 
 ## Architecture And Runtime
 

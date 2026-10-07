@@ -1,6 +1,6 @@
 # Testbed
 
-The Testbed is the current executable project using NWBLot. It links the loader/runtime pieces, scene/model/mesh/skinning/render/UI ECS systems, material/shader/mesh/model/skeleton assets, and the cooked engine/project assets.
+The Testbed is the current executable project using NWBLot. Its application classes and helpers, including `Testbed::Project`, live in `Testbed` through the independent `CoolStuff/Testbed/namespace.h`; the six loader adapters remain in `NWB`. It links the loader/runtime pieces, scene/model/mesh/skinning/render/UI ECS systems, material/shader/mesh/model/skeleton assets, and the cooked engine/project assets.
 
 It is a useful reference for how a project should use the loader and ECS runtime because it exercises:
 
@@ -76,7 +76,7 @@ Camera controls are project-level state:
 - `Shift`: speed boost
 - right mouse drag: mouse look
 
-The Testbed displays the selected mesh-processing path. The same authored mesh shader supplies both the native mesh pipeline and the compute-emulated compute-plus-raster path.
+The Testbed displays the selected mesh-processing path. The same authored mesh contract supplies native mesh rendering, eligible persistent indexed raster, or compute-emulated compute-plus-raster draws.
 
 Project camera input yields to the UI when `UiLayerSystem::wantsKeyboard()`/`wantsPointer()` report capture. This prevents fly-camera movement while the user interacts with UI controls.
 
@@ -88,9 +88,9 @@ The Testbed UI is an ECS `UiPaintComponent` with a paint callback (`drawCustomUi
 - character note
 
 with further widget galleries (combo/list/edit/image/popup/slider/radio/progress/skin-preview) beside it.
-Combo, list, nested-popup, popup-tools, and search-combo galleries are backed by focused immutable list/source headers (`ui_immutable_list_source.h`, `ui_nested_popup_source.h`, `ui_popup_tools_source.h`, `ui_search_combo_source.h`); numeric-edit and text-area galleries cover the remaining input widgets
+Combo, list, nested-popup, popup-tools, and search-combo galleries are backed by focused immutable list/source headers (`ui_immutable_list_source.h`, `ui_nested_popup_source.h`, `ui_popup_tools_source.h`, `ui_search_combo_source.h`); numeric-edit and text-area galleries cover the remaining input widgets.
 
-The UI system renders after the scene renderer in the render pass list.
+The UI system follows the scene renderer in the render pass list and uses `UiLayerPresentation::Scene`. It prepares an independent display-linear layer; the renderer graph joins that layer with mapped scene color in final presentation rather than issuing a second backbuffer draw.
 
 ## Presentation Output
 
@@ -111,7 +111,7 @@ The Testbed executable links asset modules with whole-archive linkage for mesh, 
 
 Testbed uses the same capability-driven renderer as every project:
 
-- Windows ARM64 selects compute-emulated mesh processing by default, even when a driver advertises native mesh shaders. A project may explicitly opt in before graphics instance creation.
+- Windows ARM64 disables native mesh shaders by default, even when a driver advertises them. Eligible fixed engine meshes use persistent indexed raster; other draw sets use compute emulation. A project may explicitly opt in before graphics instance creation.
 - Other supported targets may use native mesh shaders when the device supports them and the project configuration enables them.
 - Ray tracing is optional. Hardware acceleration structures, ray queries, and ray-tracing pipelines are used only by paths whose required capabilities are available; software GPU BVHs cover shadow, GI, and caustic work otherwise.
 - Texture upload chooses ASTC, BC, or an uncompressed format from actual Vulkan format support rather than CPU architecture.

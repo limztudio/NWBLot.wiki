@@ -29,6 +29,7 @@ The loader keeps project code small. Projects supply the window title, preferred
 
 - graphics
 - input
+- clipboard and native text-input services
 - asset manager
 - mounted `IFilesystem`
 - frame-owned `CpuTaskScheduler` and `GpuTaskScheduler`
@@ -48,6 +49,7 @@ Project code requests shutdown through `ProjectRuntimeContext::requestQuit`.
 - platform setup and window lifecycle
 - graphics initialization
 - input dispatcher
+- clipboard and native text-input services
 - project update callback
 - render pass execution
 - frame timing
@@ -220,7 +222,7 @@ Skinning systems work with:
 - `Skin` assets containing influences and inverse bind matrices
 - `Skeleton` assets containing hierarchy and bind pose data
 - skeleton ECS components containing pose and palette state
-- `SkinnedMeshBindingComponent` linking mesh, skin, skeleton entity, and runtime mesh handle
+- `SkinnedMeshBindingComponent` linking Skin, skeleton entity, and runtime mesh handle; the loaded Skin supplies its mesh
 - GPU resources for skinned vertex data and updated meshlet bounds
 
 Skinning runs before the main renderer in the Testbed render pass order.
@@ -237,6 +239,6 @@ Skinning runs before the main renderer in the Testbed render pass order.
 - display metrics and `Ui::Builder` layout handle (`display`, `ui`)
 - UI entity id and delta seconds
 
-The UI system owns the custom UI GPU renderer and exposes keyboard/pointer capture state to project code. Testbed uses this to avoid applying fly-camera input while the UI wants keyboard or pointer capture.
+The UI system owns the custom UI GPU renderer and exposes keyboard/pointer capture state to project code. Testbed uses this to avoid applying fly-camera input while the UI wants keyboard or pointer capture. With `UiLayerPresentation::Scene`, UI contributes an independent display-linear layer that the scene renderer blends at final presentation. `Standalone` presents the UI layer over black without a scene renderer.
 
 Root collection and retention still run at the native input boundaries. The system sorts live roots by paint order and then entity ID immediately before painting, avoiding repeated sorting during input-only collection. Popup and modal input routing continues to use the declared layers and paint order.

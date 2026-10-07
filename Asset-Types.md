@@ -67,7 +67,7 @@ Runtime payload:
 - shader variant string
 - material interface name
 - shading-model id
-- shadow-transmittance model id
+- surface dispatch id (`surfaceDispatchId`)
 - typed layout hash
 - typed layout blocks
 - typed layout fields
@@ -91,9 +91,9 @@ Supported metadata fields are:
 - `two_sided`
 - `refractive`
 
-There is no `asset.alpha` material metadata field in the current schema.
+Materials must explicitly author `transparent`, `two_sided`, and `refractive`, including zero values. There is no `asset.alpha` material metadata field in the current schema.
 
-`bxdf` is required during cooking and selects the deferred lighting model for the material. A material declares exactly one of `surface` or explicit `shaders`: `surface` lets the cook generate the G-buffer pixel shader, assign the shared engine mesh shader, assign the shadow-transmittance model id, and generate transparent occupancy/extinction/accumulate shaders when `transparent` is set. `shaders` directly maps supported stages to authored shader assets.
+`bxdf` is required during cooking and selects the deferred lighting model for the material. A material declares exactly one of `surface` or explicit `shaders`: `surface` lets the cook generate the G-buffer pixel shader, assign the shared engine mesh shader, assign the surface dispatch id, and generate transparent occupancy/extinction/accumulate shaders when `transparent` is set. `shaders` directly maps supported stages to authored shader assets.
 
 The AVBOIT references are all-or-none: transparent materials require all three pass shaders, and opaque materials require none. That invariant is checked while building, serializing, and loading a material asset.
 
@@ -166,7 +166,7 @@ Runtime geometry payload:
 - meshlet local vertex references
 - meshlet primitive indices
 
-Mesh payloads are built for meshlet-style rendering. The renderer can submit through native mesh shader paths or through compute-emulated mesh processing depending on device feature support.
+Mesh payloads are built for meshlet-style rendering. The renderer selects native mesh shaders when effective support exists; otherwise it uses persistent indexed raster for eligible engine mesh programs or cooker-derived compute emulation for other draws.
 
 ## Skin
 

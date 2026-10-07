@@ -77,7 +77,7 @@ Project code supplies callbacks, creates an ECS world, registers systems, and de
 
 ## Project Runtime Context
 
-`ProjectRuntimeContext` is the bridge from project code to engine services. It gives project code access to graphics, input, asset loading, the mounted asset filesystem, the frame-owned CPU and GPU task schedulers, the loader-owned project task scope, telemetry and perf hooks, shader path resolution, and quit requests.
+`ProjectRuntimeContext` is the bridge from project code to engine services. It gives project code access to graphics, input, clipboard and native text-input services, asset loading, the mounted asset filesystem, the frame-owned CPU and GPU task schedulers, the loader-owned project task scope, telemetry and perf hooks, shader path resolution, and quit requests.
 
 ## CPU Task Scheduler
 
@@ -127,7 +127,7 @@ Material and shader interface names must match, and stable authored instance ide
 
 ## Material Surface
 
-A material surface is an authored `.surface` hook that defines a material's base color, normal, alpha, BXDF parameters, specular F0, perceptual roughness, shadow transmittance, and shader-side refraction values. The cook wraps it with engine authoring code and the material `.bind` interface to generate the G-buffer pixel shader, and may also reuse it for transparent AVBOIT passes, shadow transmittance dispatch, refractive caustics, and reflection shading.
+A material surface is an authored `.surface` hook that defines a material's base color, normal, render coverage, BXDF parameters, specular F0, perceptual roughness, optical absorption tint, and shader-side refraction values. The cook wraps it with engine authoring code and the material `.bind` interface to generate the G-buffer pixel shader, and may also reuse it for transparent AVBOIT passes, surface dispatch for shadow optics, refractive caustics, and reflection shading.
 
 ## BXDF
 

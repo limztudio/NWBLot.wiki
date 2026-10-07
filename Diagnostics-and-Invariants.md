@@ -61,7 +61,7 @@ Several current engine rules matter when changing code:
 - Vulkan feature reporting must reflect enabled feature structs and loaded function pointers, not only extension names.
 - CPU/software Vulkan devices are rejected for windowed runtime initialization.
 - Asset and shader authored text files use CRLF line endings in the repository.
-- Configure, build, and test through the registered CMake and CTest presets with the platform prerequisites listed in [Build and Verification](Build-and-Verification).
+- Configure and build through `python -m launcher`, then run the matching CTest preset with the platform prerequisites listed in [Build and Verification](Build-and-Verification).
 - Project code should request shutdown through `ProjectRuntimeContext::requestQuit`.
 - Runtime graphics should not parse authored `.nwb`, `.bind`, `.slang`, `.slangi`, `.surface`, or `.bxdf` files.
 - Engine-owned renderer shader infrastructure and shared CPU/GPU ABI assets belong under `impl/assets`.
@@ -71,9 +71,13 @@ Several current engine rules matter when changing code:
 
 ## Source Compliance
 
-First-party C and C++ code must not conceal a function-call result merely to silence an unused-result warning. The `nwb_return_value_handling` policy test scans the engine, project, tools, and test source roots and rejects direct or local-result suppression through `static_cast<void>(...)`, C-style `void` casts, `[[maybe_unused]]`, or `std::ignore`.
+First-party C and C++ code must not conceal a function-call result merely to silence an unused-result warning. Do not suppress direct or locally stored results through `static_cast<void>(...)`, C-style `void` casts, `[[maybe_unused]]`, or `std::ignore`.
 
-Handle the result according to the operation's contract instead: propagate it, branch on it, log/report the failure, or otherwise make the outcome observable. The policy scanner has a companion `nwb_return_value_handling_self_test`; both run as normal CTest entries in full test builds.
+Handle the result according to the operation's contract: propagate it, branch on it, log/report the failure, or otherwise make the outcome observable.
+
+NWBLot-owned utility, configuration, diagnostic, namespace, and shader feature macro APIs use `NWB_`; application macro APIs use their own prefix, such as `TESTBED_`. Preserve external/compiler spellings and existing `g_*` shader resource-view aliases. CMake emits `NWB_DEBUG`, `NWB_OPTIMIZE`, and `NWB_FINAL` directly for `dbg`, `opt`, and `fin`; project interfaces use plain `struct`, without keyword-like aliases. See [Architecture](Architecture#namespace-ownership) for engine/application namespace ownership.
+
+Borrow text through `StringView` or the matching `BasicStringView<CharT>` when a known length fits the API. Static literals can use `constexpr` views. Choose borrowed or owned member storage from the backing lifetime and CPU/memory cost, preserve external C-string termination requirements, and never retain a view into temporary or asynchronously released bytes. Mark a C++ function `noexcept` only after its complete implementation, callees, callbacks, and construction/destruction establish that guarantee.
 
 First-party code uses project wrappers from `global/` for standard-library facilities. Representation-preserving casts use `BitCast<To>(value)` from `global/bit.h`; direct `std::bit_cast` belongs only inside that wrapper.
 
@@ -105,7 +109,7 @@ The material resource slice permits `texture2d` and `sampler` only in `material_
 
 Renderer shading remains material-driven. AVBOIT transparency stays consistent with opaque helper logic, including close-up aliasing mitigation, per-material occupancy/extinction/accumulate shading for surface-authored transparent materials, and transparent multi-object smoke regression coverage.
 
-Transparent shadow transmittance is material-driven. Hardware ray queries handle opaque visibility when that path is active; colored transparent transmittance is evaluated through the software GPU-BVH path and its cook-generated material dispatch. Both paths write the same RGB visibility target.
+Transparent shadow transmittance is material-driven. The hardware opaque fast pass handles opaque visibility. Staged hardware transparent evaluation and software GPU-BVH traversal use the cook-generated surface dispatch to obtain optical values and integrate RGB transmittance. Both feed the shared shadow visibility contract.
 
 Refractive caustics are material-driven. Hardware RT and software GPU-BVH caustic producers should converge through the same accumulator and resolve target, and skinned refractors should use live repacked normals for trace work.
 
@@ -144,6 +148,8 @@ Cook success and byte-level determinism should be tracked separately.
 The graphics volume cook uses a pack manifest. Registry-backed typed assets are serialized into content-addressed `.nwbobj` files under the cook cache, and each manifest entry carries the payload size, payload hash, and cook-key hash that the volume writer verifies before staging the bytes. `asset_builder` publishes standalone `.nwba` artifacts plus `assets.list`; `asset_gatherer` packages those artifacts through `IFilesystem` and staged volume promotion. Runtime loading must continue to consume the published volume, not the cook cache or `.nwba` directory.
 
 ## Testing Invariants
+
+All test sources, fixtures, assets, and test-only helpers belong under `tests/`. Unit cases cover concrete edges and regressions; routine defaults, forwarding, and successful round trips do not need unit cases. Graphics tests exercise existing public contracts after normal backend selection, without provider-specific tests, private provider fixtures, a test backend, or production test hooks.
 
 Tests in this repository use direct GTest `TEST` bodies. Prerequisite checks that gate later logic should use `ASSERT_*`, string equality should use `EXPECT_STREQ`, and direct pointer/null assertions are preferred unless a compound predicate is intentional.
 

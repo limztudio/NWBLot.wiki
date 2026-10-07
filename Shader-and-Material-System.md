@@ -20,7 +20,7 @@ Shared engine shader assets live under `impl/assets/graphics`, including:
 - material pixel-shader authoring helpers
 - AVBOIT shaders
 - CSG interval shaders
-- shadow inline RayQuery opaque trace and software traversal shaders
+- shadow inline RayQuery opaque trace, staged hardware transparent evaluation, and software traversal shaders
 - refractive caustic producer, geometry downsample, and resolve shaders
 - BVH build/sort shaders
 - skinning compute shaders
@@ -49,7 +49,7 @@ Fixed engine transport switches are selected in source. Hardware ray shaders def
 
 ## Shader Compilation
 
-Shader compilation happens in cook targets under `NWB_COOK`. The Slang process-compilation backend lives in its own `SlangShaderCompiler` class (`impl/assets_shader/slang_compiler.h/.cpp`: stage/profile/option mapping, argv build, BOM overlay, process launch, bytecode validation, include scan); `cook.cpp` keeps the metadata front-end (metascript parse, define/variant combinatorics, dependency collection) and consumes the backend through its explicit create/resolve/extract contract. The shader cooker creates compiler requests containing:
+Shader compilation happens in cook targets under `NWB_COOK`. The Slang process-compilation backend lives in its own `SlangShaderCompiler` class (`impl/assets_shader/slang_compiler.h` and `impl/assets_shader/slang_compiler.cpp`: stage/profile/option mapping, argv build, BOM overlay, process launch, bytecode validation, include scan); `cook.cpp` keeps the metadata front-end (metascript parse, define/variant combinatorics, dependency collection) and consumes the backend through its explicit create/resolve/extract contract. The shader cooker creates compiler requests containing:
 
 - shader name
 - stage
@@ -81,7 +81,7 @@ The resolver returns a cooked virtual path, which is then loaded through `AssetM
 
 Material authoring splits surface description from lighting:
 
-- `.surface` defines `nwbMaterialSurface()`, the per-material hook that reads typed material data and returns base color, normal, alpha, BXDF parameters, specular F0, perceptual roughness, shadow transmittance, and shader-side refraction values. The engine packs F0 and roughness into a dedicated G-buffer target for deferred lighting and reflection shading, and captures the same values for primary glass.
+- `.surface` defines `nwbMaterialSurface()`, the per-material hook that reads typed material data and returns base color, normal, render coverage, BXDF parameters, specular F0, perceptual roughness, optical absorption tint, and shader-side refraction values. The engine packs F0 and roughness into a dedicated G-buffer target for deferred lighting and reflection shading, and captures the same values for primary glass.
 - `.bxdf` defines `NWB_DEFERRED_BXDF_FUNCTION(NwbBxdfSurface surface, int2 pixel)`, the lighting model for surfaces using that material.
 
 Shader-side surface color, BXDF color, AVBOIT color, specular F0, perceptual roughness, shadow transmittance, caustic transmission, and GI albedo paths use half-precision values where the contract supports it. Color-bearing raster payloads, G-buffer base-color and packed-normal outputs, AVBOIT accumulation and deferred presentation output use `half4` (custom UI raster color stays `float4` — see `impl/assets/graphics/ui/ps.slang`); world positions and other geometry-sensitive interfaces remain float. Material `.bind` files can declare `half`, `half2`, `half3`, and `half4` fields; generated shader accessors unpack those from the typed material storage. Hardware ray payloads may keep float lanes for packing stability, then narrow back to the shared half-precision hit contracts at the producer boundary. The same bounded-temporary rule extends across the engine shaders: meshlet cone-cull sine/cosine factors (`mesh/culling.slangi`), the skinned meshlet-bounds cone-cutoff cosine accumulator (`skinned_mesh/meshlet_bounds_cs.slang`), the software-shadow punctual sine half-angle (`shadow/shadow_ray_setup.slangi`), the surfel SH per-ray projection scale and the software-shadow coarse edge-threshold chain, the soft-shadow guided-regression B-spline weights and reproject-merge temporal factors, the reflection screen-trace confidence chain, the refraction IOR/cosine/Fresnel path (`optics/dielectric.slangi`), the transparent-sampling settled-history gate, and the combined-wavelet normalized visibility ratios all compute in half and widen only at float comparisons, accumulators, stores, or buffer/image ABI. Positions, depths, normals, ray extents, history counts, buffer layouts, and image stores stay on float.
@@ -94,11 +94,11 @@ For materials that declare `surface`, the cook generates a G-buffer pixel shader
 
 The generated pixel shader is compiled like any other shader entry. The material mesh stage is assigned to the shared engine mesh shader `engine/graphics/mesh/shared_ms`.
 
-For deferred lighting, the cook resolves every material `bxdf`, assigns deterministic shading-model ids by unique BXDF source, and emits `deferred/generated/bxdf_dispatch.slangi`. The lighting shader includes that generated dispatch module and routes each pixel by the shading-model id packed into the G-buffer. A BXDF is project-owned policy: it supplies the BRDF, light loop, and SDR tone-map behavior rather than delegating to an engine default. The engine deliberately provides no default BXDF, so an unknown id is intentionally visible.
+For deferred lighting, the cook resolves every material `bxdf`, assigns deterministic shading-model ids by unique BXDF source, and emits `deferred/generated/bxdf_dispatch.slangi`. The lighting shader includes that generated dispatch module and routes each pixel by the shading-model id packed into the G-buffer. A BXDF supplies project-owned BRDF and light-loop policy. Current shading harnesses request linear radiance through `nwbBxdfRequiresLinearOutput()` for both SDR and HDR10; scene exposure and display mapping happen once at final presentation. The engine deliberately provides no default BXDF, so an unknown id is intentionally visible.
 
-The same `NwbBxdfSurface` contract is shared by deferred lighting and the transparent AVBOIT accumulate path. Opaque deferred lighting builds it from the G-buffer, while AVBOIT accumulate builds it directly from the material's `.surface` hook before dispatching the material BXDF. Both harnesses expose scene-light resolution, visibility/caustic transport, and `nwbBxdfPresentationIsHdr10()`; a project BXDF can therefore preserve linear radiance for HDR10 while retaining its own SDR tone map. AVBOIT passes a negative pixel sentinel to the BXDF dispatch because transparent fragments are not present in the opaque screen-space shadow target. Its authoring header also disables shadow-visibility and caustic-irradiance sampled-image declarations for that pass, returning the same fully-lit and black-caustic constants without binding unused default set slots.
+The same `NwbBxdfSurface` contract is shared by deferred lighting and the transparent AVBOIT accumulate path. Opaque deferred lighting builds it from the G-buffer, while AVBOIT accumulate builds it directly from the material's `.surface` hook before dispatching the material BXDF. Both harnesses expose scene-light resolution, visibility/caustic transport, `nwbBxdfPresentationIsHdr10()`, and `nwbBxdfRequiresLinearOutput()`. The presentation query reports the surface mode; the linear-output query remains true for transport in either mode. AVBOIT passes a negative pixel sentinel to the BXDF dispatch because transparent fragments are not present in the opaque screen-space shadow target. Its authoring header also disables shadow-visibility and caustic-irradiance sampled-image declarations for that pass, returning the same fully-lit and black-caustic constants without binding unused default set slots.
 
-For shadow transmittance, the cook assigns a separate `shadowTransmittanceModelId` by unique `.surface` source and emits `shadow/generated/transmittance_dispatch.slangi`. Software GPU-BVH shadow traversal includes that dispatch, evaluates the hit material's surface hook, and multiplies the running RGB transmittance for transparent occluders. On RT hardware, inline RayQuery handles only opaque blockers; transparent transmittance is still software-traced and either folded through the soft transparent resolve or multiplied onto the opaque mask as a fallback when transparent occluders exist. Opaque occluders terminate standalone software traversal without reading the hook transmittance.
+The cook assigns a `surfaceDispatchId` by unique `.surface` source and emits `shadow/generated/surface_dispatch.slangi`. `nwbShadowDispatchSurface` returns the hit material's surface contract, including refraction IOR and absorption tint. Staged hardware transparent gather/evaluate/overflow-continuation and software GPU-BVH traversal use those optical values to integrate Fresnel transmission and Beer-Lambert absorption across geometric entry/exit crossings. The shared soft-shadow resolve combines their colored signal with opaque visibility. If the staged hardware path cannot run, software traversal supplies transparent transmittance. The hardware opaque fast pass accepts opaque blockers without reading the surface table; opaque occluders also terminate standalone software traversal.
 
 For transparent materials authored with `surface`, the cook also generates per-material AVBOIT occupancy, extinction, and accumulate pixel shaders from:
 
@@ -213,7 +213,7 @@ flowchart LR
     GeneratedOccupancyPS["Generated AVBOIT occupancy/extinction PS"]
     GeneratedAvboitPS["Generated AVBOIT accumulate PS"]
     BxdfDispatch["Generated BXDF dispatch"]
-    ShadowDispatch["Generated shadow transmittance dispatch"]
+    ShadowDispatch["Generated surface dispatch"]
     MaterialCook["Material cook<br/>typed bytes + resource/shader refs"]
     Archive["Shader archive index"]
     MaterialAsset["Material asset"]
@@ -313,7 +313,7 @@ The renderer consumes material data in several places:
 - shader variant selection
 - generated surface pixel shader execution
 - deferred BXDF dispatch by shading-model id
-- shadow transmittance dispatch by surface id
+- surface dispatch by `surfaceDispatchId` for shadow optical evaluation
 - refractive caster classification for shadow and caustic work
 - material pass draw item gathering
 - typed material byte upload
@@ -322,4 +322,4 @@ The renderer consumes material data in several places:
 - CSG receiver surface/cap rendering
 - transparent AVBOIT pass rendering, including per-material occupancy, extinction, and accumulate shading
 
-Materials expose the mesh and pixel stages for the ECS renderer. If the device lacks native mesh shader support, the renderer derives compute-emulation resources from the authored mesh shader path rather than requiring a different authored material.
+Materials expose the mesh and pixel stages for the ECS renderer. If the device lacks native mesh shader support, eligible engine mesh programs use the persistent indexed route, while other draws derive compute-emulation resources from the authored mesh shader path. Neither route requires a different authored material.

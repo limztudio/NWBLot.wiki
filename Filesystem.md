@@ -19,24 +19,44 @@ An empty factory selects `VolumeFileSystem`. A custom factory that returns null 
 
 ## Project Selection
 
-Projects configure graphics and storage before device initialization in `ConfigureProjectRuntime`:
+Projects configure graphics and storage before device initialization through the loader adapter `NWB::ConfigureProjectRuntime`. Keep policy and filesystem implementation in the application namespace; the adapter delegates to it. This Testbed-shaped example assumes the project-owned `project_patch_filesystem.h` declares `Testbed::ProjectPatchFilesystem`, an `IFilesystem` implementation, and the local `namespace.h` defines `TESTBED_BEGIN`/`TESTBED_END` independently of the engine namespace header:
 
 ```cpp
-bool NWB::ConfigureProjectRuntime(ProjectStartupContext& context){
-    if(!context.graphics.setBindlessHeapAbi(Impl::AssetsGraphicsBindless::MakeGpuDescriptorHeapAbi()))
+#include "namespace.h"
+#include "project_patch_filesystem.h"
+
+#include <loader/project_entry.h>
+#include <core/graphics/runtime/runtime.h>
+#include <core/filesystem/volume_file_system.h>
+#include <impl/assets/graphics/bindless/runtime_abi.h>
+
+TESTBED_BEGIN
+
+namespace __hidden_testbed_startup{
+static bool ConfigureRuntime(NWB::ProjectStartupContext& context){
+    if(!context.graphics.setBindlessHeapAbi(NWB::Impl::AssetsGraphicsBindless::MakeGpuDescriptorHeapAbi()))
         return false;
 
-    context.filesystemFactory = [](Core::Alloc::GlobalArena& arena, const Core::Filesystem::VolumeMountDesc& desc)
-        -> UniquePtr<Core::Filesystem::IFilesystem>{
+    context.filesystemFactory = [](NWB::Core::Alloc::GlobalArena& arena, const NWB::Core::Filesystem::VolumeMountDesc& desc)
+        -> UniquePtr<NWB::Core::Filesystem::IFilesystem>{
         if(desc.volumeName.view() == AStringView("graphics"))
             return MakeUnique<ProjectPatchFilesystem>(arena);
-        return MakeUnique<Core::Filesystem::VolumeFileSystem>(arena);
+        return MakeUnique<NWB::Core::Filesystem::VolumeFileSystem>(arena);
     };
     return true;
 }
+};
+
+TESTBED_END
+
+bool NWB::ConfigureProjectRuntime(NWB::ProjectStartupContext& context){
+    return Testbed::__hidden_testbed_startup::ConfigureRuntime(context);
+}
 ```
 
-Leaving `filesystemFactory` empty selects `VolumeFileSystem` for every mount. Testbed and the shared smoke graphics ABI currently leave it empty. The engine copies that factory into graphics device configuration, so captured services must remain valid until graphics shutdown. Do not capture startup-local references. `Graphics::setFilesystemFactory` fails if a device already exists.
+Other applications use their own namespace and wrappers. See the [source filesystem guide](https://github.com/limztudio/NWBLot/blob/main/docs/filesystem.md) for the complete factory and lifetime contract.
+
+Leaving `filesystemFactory` empty selects `VolumeFileSystem` for every mount. Testbed and the shared smoke graphics ABI currently leave it empty. The engine copies that factory into graphics device configuration, so captured services must remain valid until graphics shutdown. Do not capture startup-local references. `GraphicsRuntime::setFilesystemFactory` fails if a device already exists.
 
 `ProjectRuntimeContext::filesystem` exposes the mounted asset filesystem to project runtime code. The loader keeps it alive until project callbacks, asset loading, and the project world have shut down, then unmounts it explicitly.
 

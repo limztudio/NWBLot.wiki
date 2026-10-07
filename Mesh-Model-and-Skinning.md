@@ -23,7 +23,7 @@ Meshlet streams:
 - local vertex references
 - primitive indices
 
-The renderer uses these payloads for meshlet-style rendering. The same authored content can feed native mesh shader rendering or compute-emulated mesh processing. Windows ARM64 selects compute emulation by default; a qualified adapter must opt into native mesh shaders before graphics instance creation.
+The renderer uses these payloads for meshlet-style rendering. The same authored content can feed native mesh shaders, persistent indexed raster, or compute-emulated mesh processing. Windows ARM64 disables native mesh shaders by default and selects the applicable portable route; a qualified adapter must opt into native mesh shaders before graphics instance creation.
 
 The position-reference delta, attribute-reference delta, and primitive-index streams are logical raw-byte streams. Their GPU backing buffers are zero-padded through the final 32-bit word because `ByteAddressBuffer::Load` reads an aligned word even for a terminal byte. The logical byte/triangle-corner count remains separate from the padded allocation size; renderer code must not infer meshlet primitive count from the physical buffer length.
 
@@ -188,7 +188,7 @@ If submission is rejected, those flags and the selector upload remain pending, s
 
 `MeshSkinningDeformationState` owns exact accepted and pending GPU joint palettes and compares the resolved palette, edit revision, skinning mode, and resource generation. Accepted unchanged output skips skinning, bounds, and attribute repacking; world-transform changes do not invalidate object-space geometry. The runtime mesh descriptor publishes an accepted geometry content revision (zero means unknown or pending and forces conservative work), and the ray-tracing domain keeps independently accepted revisions for the hardware BLAS and software mesh BVH. Only submission-acceptance callbacks publish reusable acceleration contents; rejection, resource replacement, and topology changes invalidate them.
 
-The material path caches accepted object-space mesh attributes across draws (`object_geometry_pass.cpp`, `task_graph_object_geometry_cache.*`): ordinary instance/view changes reuse decoded vertices, and unfinished cache fixtures stay out of the culling test step. On devices without native mesh shaders, the fixed engine program additionally uses the persistent indexed raster route (`RenderPath::VertexIndexed`), retaining cached object-space vertices plus a trailing u32 index region from a single decode so steady frames issue indexed draws with no decode or triangle-index work, while custom authored geometry and CSG keep compute emulation.
+The material path caches accepted object-space mesh attributes across draws (`object_geometry_pass.cpp`, `task_graph_object_geometry_cache.*`): ordinary instance/view changes reuse decoded vertices. On devices without native mesh shaders, the fixed engine program additionally uses the persistent indexed raster route (`RenderPath::VertexIndexed`), retaining cached object-space vertices plus a trailing u32 index region from a single decode so steady frames issue indexed draws with no decode or triangle-index work, while draws without a compatible indexed archive stage or required object-geometry sharing use compute emulation. Shared engine geometry can use indexed raster for CSG clip-only draws as well.
 
 ### Meshlet Bounds Reduction
 

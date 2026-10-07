@@ -106,7 +106,7 @@ Materials are typed and shader-driven. A material asset declares:
 - `two_sided`
 - `refractive`
 
-The material interface comes from a `.bind` file. A `.bind` file declares typed blocks, fields, defaults, and block classes:
+Materials must explicitly author `transparent`, `two_sided`, and `refractive`, including zero values. The material interface comes from a `.bind` file. A `.bind` file declares typed blocks, fields, defaults, and block classes:
 
 - `material_constant`: immutable material identity data.
 - `material_mutable`: default values that can be overridden by a `MaterialInstanceComponent`.
@@ -115,7 +115,7 @@ The material-resource ABI accepts `texture2d` and `sampler` fields only in `mate
 
 `bxdf` is required during cooking. Each unique `.bxdf` source receives a deterministic shading-model id, and the cook emits the deferred lighting dispatch module that routes pixels to the material-authored BXDF. There is no engine default BXDF.
 
-Each unique `.surface` source also receives a deterministic shadow-transmittance id. The cook emits a shadow transmittance dispatch module that lets hardware RT and software GPU-BVH shadow paths evaluate a hit material's surface hook for RGB transmittance.
+Each unique `.surface` source also receives a deterministic `surfaceDispatchId`. The cook emits `shadow/generated/surface_dispatch.slangi`, letting staged hardware transparent evaluation, software GPU-BVH traversal, and light-space shading obtain a hit material's optical parameters. Trace and resolve code integrate Fresnel transmission and Beer-Lambert absorption; the opaque RayQuery fast pass does not read that surface table.
 
 A material declares either `surface` or explicit `shaders`, not both. The normal generated path uses `surface`: the cook wraps the `.surface` hook with the engine pixel-shader authoring header and the material `.bind`, then points the material mesh stage at the shared engine mesh shader. If the material is transparent, the cook also wraps the same `.surface` hook with the AVBOIT occupancy, extinction, and accumulate authoring headers. Explicit `shaders` remains the direct stage-to-shader map.
 
@@ -134,7 +134,7 @@ Material runtime payloads contain:
 - shader variant string
 - material interface name
 - shading-model id
-- shadow-transmittance model id
+- surface dispatch id
 - typed layout hash
 - typed layout block table
 - typed layout field table
@@ -172,7 +172,7 @@ Mesh assets contain geometry streams and meshlet data:
 - packed local vertex references
 - packed primitive indices
 
-The renderer is built around meshlet-style submission. Hardware mesh shader devices can use the mesh path directly; devices without mesh shader support use an internal compute-emulation rendering path derived from the mesh shader source.
+The renderer is built around meshlet-style submission. Hardware mesh shader devices can use the mesh path directly. Without effective native support, eligible engine mesh programs use cached object-space indexed raster; other draws use an internal compute-emulation path derived from the mesh shader source.
 
 Mesh cook code is split into meshlet build, bounds, candidates, scoring, stream reorder, reference encoding, and validation helpers. Runtime mesh payloads are validated again when loaded.
 
@@ -251,7 +251,7 @@ See [Build and Verification](Build-and-Verification) for flags, skip-build tool 
 Several modules support asset cooking:
 
 - `impl/assets_shader` — compiles Slang to SPIR-V and records shader archive entries.
-- `impl/assets_material` — validates project-rooted material metadata, builds typed `.bind` layouts, assigns BXDF shading-model and shadow-transmittance ids, and emits generated material pixel shader, AVBOIT occupancy/extinction/accumulate pixel shaders, deferred BXDF, and shadow transmittance sources. The implementation is split by bind parsing, typed layout building, material metadata parsing, generated shader source, and dispatch codegen so cook contracts are easier to audit independently.
+- `impl/assets_material` — validates project-rooted material metadata, builds typed `.bind` layouts, assigns BXDF shading-model and surface dispatch ids, and emits generated material pixel shader, AVBOIT occupancy/extinction/accumulate pixel shaders, deferred BXDF, and surface dispatch sources. The implementation is split by bind parsing, typed layout building, material metadata parsing, generated shader source, and dispatch codegen so cook contracts are easier to audit independently.
 - `impl/assets_texture` — validates and serializes UASTC texture metadata and sidecars; its runtime loader creates/caches global sampled-image resources.
 - `impl/assets_mesh` — cooks mesh and `skin` payloads (there is no separate `assets_skin`).
 - `impl/assets_skeleton`, `impl/assets_model` — cook skeleton and model payloads.
@@ -271,7 +271,7 @@ Cooked payloads are expected to be deterministic. Determinism work includes:
 - stable shader dependency checks through alias roots, including generated cook-cache sources
 - deterministic typed material layout metadata
 - deterministic typed block bytes
-- deterministic material-generated shader, BXDF dispatch, and shadow transmittance dispatch source
+- deterministic material-generated shader, BXDF dispatch, and surface dispatch source
 - deterministic meshlet and skeleton payload serialization
 - staged volume publication
 

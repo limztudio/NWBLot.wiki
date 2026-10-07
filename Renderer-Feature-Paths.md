@@ -22,16 +22,17 @@ See [GPU Task Graph](GPU-Task-Graph) and [Renderer Frame Flow](Renderer-Frame-Fl
 
 ## Mesh Rendering
 
-ECS renderer materials expose authored `mesh` and `ps` stages. The renderer chooses one of two paths before material drawing:
+ECS renderer materials expose authored `mesh` and `ps` stages. The renderer selects a path before material drawing:
 
 ```text
 native:   MeshShader + PS
-portable: derived CS -> expanded vertex buffer -> VS + PS
+expanded: derived CS -> expanded vertex buffer -> VS + PS
+indexed:  cached object-space vertices and indices -> indexed VS + PS
 ```
 
-The native path requires `VK_EXT_mesh_shader`, the enabled `meshShader` feature, and the native draw entry point. Task shaders are optional. If those requirements are not effective, the renderer uses either the cooker-derived compute stage, which expands the same mesh payload into the renderer-owned emulation vertex buffer bridged to rasterization by the internal vertex shader, or the persistent indexed raster route (`RenderPath::VertexIndexed`): a single decoder writes cached 48-byte object-space vertices plus a trailing u32 index region, and steady frames issue indexed draws with no decode or view-dependent triangle-index work while raster applies the current transforms with hardware clipping and culling. Mixed indexed/custom draw sets keep the ordinary raster callback where the shared-output replacement cannot represent them. Custom authored geometry and CSG retain compute emulation.
+The native path requires `VK_EXT_mesh_shader`, the enabled `meshShader` feature, and the native draw entry point. Task shaders are optional. If those requirements are not effective, the renderer uses either the cooker-derived compute stage, which expands the same mesh payload into the renderer-owned emulation vertex buffer bridged to rasterization by the internal vertex shader, or the persistent indexed raster route (`RenderPath::VertexIndexed`): a single decoder writes cached 48-byte object-space vertices plus a trailing u32 index region, and steady frames issue indexed draws with no decode or view-dependent triangle-index work while raster applies the current transforms with hardware clipping and culling. Mixed indexed/custom draw sets keep the ordinary raster callback where the shared-output replacement cannot represent them. Draws without a compatible object-vertex stage or required object-geometry sharing use compute emulation.
 
-Windows ARM64 disables native mesh shaders by default even if the driver advertises the extension. A qualified adapter can opt in with `Graphics::setNativeMeshShadersEnabled(true)` before `Graphics::createInstance`. The setting cannot change after instance creation. CPU Vulkan devices admitted for headless validation also use compute emulation; windowed runtime selection rejects CPU adapters.
+Windows ARM64 disables native mesh shaders by default even if the driver advertises the extension. A qualified adapter can opt in with `GraphicsRuntime::setNativeMeshShadersEnabled(true)` before `GraphicsRuntime::createInstance`. The setting cannot change after instance creation. CPU Vulkan devices admitted for headless operation also keep native mesh shaders disabled; windowed runtime selection rejects CPU adapters.
 
 Mesh buffers and their heap entries are created with the mesh resource. Material preparation and drawing consume those persistent bindings; they do not allocate an alternate descriptor path during the frame.
 

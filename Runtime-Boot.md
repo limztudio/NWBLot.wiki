@@ -68,6 +68,7 @@ GPU crash reports are routed through a registered GPU crash sink. The crash pack
 - graphics and the active backend
 - platform window lifecycle
 - input dispatch
+- clipboard and native text-input services
 - project update callback
 - project object arena
 - graphics object arena
@@ -133,6 +134,8 @@ The loader builds `ProjectRuntimeContext` after assets and shader archive record
 
 - `Core::GraphicsRuntime& graphics`
 - `Core::InputDispatcher& input`
+- `Core::IClipboardService& clipboard`
+- `Core::ITextInputService& textInput`
 - `Core::Alloc::GlobalArena& objectArena`
 - `Core::CpuTaskScheduler& cpuTasks`
 - `Core::GpuTaskScheduler& gpuTasks`

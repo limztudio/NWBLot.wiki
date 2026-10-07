@@ -25,6 +25,8 @@ Major source roots:
 
 `global` is the shared substrate. It provides math, containers, string/storage primitives, filesystem helpers, process helpers, synchronization, compiler/platform macros, and shared texture-payload layouts (`global/texture_payload.h`) consumed by both `impl/assets_texture/` and `utilities/tex_conv`. NWBLot-owned utility, configuration, diagnostic, namespace, and shader feature macro APIs use `NWB_`, including `NWB_TEXT`, `NWB_ASSERT`, `NWB_DEBUG`, engine namespace wrappers, logging, and graphics selection. Application-owned macro APIs use their own prefix, such as `TESTBED_`. External/compiler interoperability spellings and existing `g_*` shader resource-view aliases retain their current contracts. The defining header and directory identify each macro's domain. Global utility types and functions retain their existing scopes; the common prefix does not move them into the engine namespace. Root `engine_namespace.h` alone defines `NWB_BEGIN`/`NWB_END`. Each domain reaches those macros through its own umbrella header, including `core/global.h`, rather than redefining them in `global/`.
 
+CMake emits canonical configuration macros `NWB_DEBUG`, `NWB_OPTIMIZE`, and `NWB_FINAL` directly. Project-owned interfaces use plain `struct`; do not add keyword-like declaration aliases.
+
 The core service layer under `core/` owns reusable engine infrastructure. It does not own production scene content. Its systems are content-agnostic: assets, ECS mechanics, frame ownership, graphics abstractions, CPU and GPU task scheduling, filesystem volumes, logging, crash handling, telemetry, and common runtime utilities.
 
 `impl` owns concrete engine behavior. Scene components, renderer-facing ECS systems, material/shader/mesh/model assets, CSG support, skinning, and UI integration live there. This keeps the core service layer generic while still letting the engine ship a complete rendering/content stack.
@@ -155,7 +157,7 @@ Backend code cannot include GPU graph or graphics-runtime headers, GPU tasks can
 
 ### `core/frame`
 
-`Frame` owns platform setup, window lifecycle, graphics initialization, input dispatch, project update callbacks, render pass execution, timing, arenas, the shared CPU and GPU task schedulers, telemetry, and frame graph capture. Normal teardown joins outstanding CPU work; terminal exception unwind drains the CPU scheduler callback-free so the application-entry exception remains primary.
+`Frame` owns platform setup, window lifecycle, graphics initialization, input dispatch, clipboard and native text-input services, project update callbacks, render pass execution, timing, arenas, the shared CPU and GPU task schedulers, telemetry, and frame graph capture. Normal teardown joins outstanding CPU work; terminal exception unwind drains the CPU scheduler callback-free so the application-entry exception remains primary.
 
 Project code requests shutdown through `ProjectRuntimeContext::requestQuit`, which maps to `Frame::requestQuit`.
 
@@ -173,7 +175,7 @@ The backend contract covers:
 - shader modules and shader libraries
 - graphics, compute, meshlet, and ray tracing pipelines
 - descriptor-buffer-compatible layouts, heap-backed resource tables, and a live global descriptor heap
-- GPU task-graph declaration consumed by `GpuTaskScheduler`, physical Graphics/Compute/Transfer queue assignment, accepted submission dependencies, native packet recording, and owner-aware resource-state handoffs
+- physical Graphics/Compute/Transfer queues, native command recording and accepted submissions, completion tokens, and owner-aware resource-state handoffs
 - barriers and resource state tracking
 - framebuffers and render passes
 - acceleration structures and shader binding tables

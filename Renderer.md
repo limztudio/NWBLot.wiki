@@ -83,7 +83,7 @@ Deferred targets are recreated when the frame size changes. Composite pipeline c
 
 ## HDR10 Presentation
 
-The effective presentation mode is selected per swapchain. Testbed requests HDR10 before device creation; when the active surface supports the HDR10/PQ format, deferred/AVBOIT RGB remains linear until the final presentation pass converts it to Rec.2020/PQ. Otherwise the renderer retains its SDR/sRGB presentation path. the custom UI output pass is encoded for the selected output mode as well. See [HDR10 Presentation](HDR10-Presentation).
+The effective presentation mode is selected per swapchain. Testbed requests HDR10 before device creation; when the active surface supports the HDR10/PQ format, deferred/AVBOIT RGB remains linear until the final presentation pass converts it to Rec.2020/PQ. Otherwise the renderer retains its SDR/sRGB presentation path. An optional scene UI layer blends with mapped scene color in the final presentation pass before the single SDR or HDR10 encoding; standalone UI presents its layer over black. See [HDR10 Presentation](HDR10-Presentation).
 
 ## CSG Rendering
 
@@ -150,15 +150,13 @@ The shared soft-opaque trace takes two source samples per half-resolution pixel 
 
 On the software path, the soft transparent signal is parallel: transparent occluders are traced into a separate half-resolution colored transmittance buffer, denoised with the RGB variant of the shadow resolve, and multiplied onto the soft opaque visibility only during the final upsample. If that soft transparent fold does not run, the renderer uses the adaptive transparent fallback fold (coarse transmittance feeding the adaptive resolve modes, or the full-resolution adaptive fallback).
 
-Software shadows, GI, and caustics use shared per-instance material records. The hardware opaque-shadow fast path instead marks non-transparent TLAS instances `FORCE_OPAQUE` and accepts the first opaque RayQuery hit, so it neither binds nor reads the hardware shadow material table. Transparent occluders evaluate the material surface hook through the cook-generated shadow transmittance dispatch in the software traversal, multiply the running RGB transmittance, and continue traversal. Opaque occluders zero transmittance and terminate standalone software traversal, while the hardware opaque path treats any opaque hit as fully blocked.
+Software shadows, GI, and caustics use shared per-instance material records. The hardware opaque-shadow fast path instead marks non-transparent TLAS instances `FORCE_OPAQUE` and accepts the first opaque RayQuery hit, so it neither binds nor reads the hardware shadow material table. Staged hardware transparent evaluation and software traversal evaluate the material surface hook through the cook-generated surface dispatch. Both integrate Fresnel transmission and Beer-Lambert absorption over geometric crossings to produce RGB transmittance. Opaque occluders zero transmittance and terminate standalone software traversal, while the hardware opaque path treats any opaque hit as fully blocked.
 
 Transparent shadow integration uses geometric face normals for interval pairing and keeps the material hook's shading normal input stable, which preserves hard normals across transparent occluders.
 
 The adaptive software economizer is transparent-only. It traces a coarse transparent layer, classifies full-resolution edge pixels, and can launch only the compacted edge list through an indirect pass. The opaque software pre-pass stays full-resolution and hard; soft opaque shadows are handled by the separate half-resolution jittered trace and resolve path.
 
 The deferred lighting pass samples the same visibility image either way. When no shadow backend writes it for a frame, the image is cleared to an all-lit white state so lighting does not read stale data.
-
-In debug builds, the ray tracing subsystem can run BVH self-tests: a sort self-test, a build self-test (which also validates refit as a second phase), and a scene BVH self-test.
 
 ### GPU task-graph scheduling
 
@@ -250,4 +248,4 @@ Testbed registers render passes in this order:
 2. `RendererSystem`
 3. `UiLayerSystem`
 
-The renderer therefore receives skinned runtime mesh data after the skinning pass has updated it, and UI is drawn after scene rendering and composition.
+The renderer receives skinned runtime mesh data after the skinning pass has updated it. Testbed's scene UI prepares an independent layer; graph dependencies join it with mapped scene color in the renderer's terminal presentation pass.

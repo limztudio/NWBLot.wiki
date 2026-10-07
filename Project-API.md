@@ -53,6 +53,7 @@ Testbed creates the initial world in the `Testbed::Project` constructor, verifie
 
 - graphics runtime
 - input dispatcher
+- clipboard and native text-input services
 - project object arena
 - frame-owned `CpuTaskScheduler`
 - frame-owned `GpuTaskScheduler`
@@ -111,7 +112,9 @@ That order is important:
 
 - skinning updates runtime mesh buffers before scene rendering
 - renderer draws the scene into deferred/transparency/composite targets
-- UI renders after scene composition
+- UI prepares an independent display-linear layer that final presentation blends with mapped scene color
+
+Testbed uses `UiLayerPresentation::Scene`: the UI contributes its layer to the renderer graph and does not submit a separate backbuffer draw or presentation. Render-pass registration order establishes preparation and skinning inputs; graph resource dependencies join the UI layer at final presentation.
 
 Testbed also registers `RendererSystem` as a frame graph contributor so telemetry capture can include renderer frame-graph information.
 
