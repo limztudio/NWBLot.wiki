@@ -11,9 +11,13 @@ Read:
 - `loader/project_entry.cpp`
 - `global/terminal_entry.h`
 - `core/common/application_entry.h`
+- `engine_namespace.h` and the engine-domain `global.h` umbrellas
+- `CoolStuff/Testbed/namespace.h`
 - `CoolStuff/Testbed/entry.cpp`
 - `CoolStuff/Testbed/project.h`
 - `CoolStuff/Testbed/runtime.cpp`
+
+Root `engine_namespace.h` owns the engine namespace wrappers; Testbed's independent local namespace header owns its application wrappers. The entry adapter supplies the required `NWB` loader functions while ordinary application code belongs to `Testbed`.
 
 These files show crash/log setup, `ConfigureProjectRuntime`, graphics initialization, cooked-volume mounting through `IFilesystem`, asset registration, `ProjectRuntimeContext`, project callbacks, world creation, `onUpdate`, and shutdown.
 

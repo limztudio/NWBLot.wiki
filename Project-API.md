@@ -2,6 +2,12 @@
 
 NWBLot projects plug into the loader through a small callback surface. The Testbed is the current project using that API, and it is the best reference for how projects should create a world, register systems, and request shutdown.
 
+## Namespace Ownership
+
+Project classes and helpers belong to the application namespace. Testbed owns `CoolStuff/Testbed/namespace.h`, which defines `TESTBED_BEGIN`/`TESTBED_END` for `namespace Testbed` without including the engine namespace header. Testbed uses engine types through the relevant API headers; those headers may include root `engine_namespace.h` transitively.
+
+The required functions below form the loader integration adapter and keep their declarations in `NWB`. Their application implementations delegate to project-owned code. Ordinary application types are not declared inside `NWB` or exposed through compatibility aliases. Public features under `NWB::Impl`, such as UI and renderer systems, remain valid application-facing engine APIs; private/detail and selected graphics-provider boundaries still apply.
+
 ## Required Project Functions
 
 The project-facing API consists of:
@@ -19,7 +25,7 @@ The project-facing API consists of:
 
 `ConfigureProjectRuntime(ProjectStartupContext&)` runs after the loader creates its `Core::Frame` but before graphics/device initialization. The context provides `graphics`, the project object arena, and `filesystemFactory`. Use it for pre-device policies such as the required bindless heap ABI, an HDR10 request, or a project-owned `IFilesystem` factory; return false to stop startup. Testbed sets the bindless heap ABI and requests HDR10 through this callback, and leaves `filesystemFactory` empty so every mount uses `VolumeFileSystem`. See [HDR10 Presentation](HDR10-Presentation) and [Filesystem](Filesystem).
 
-`CreateProjectEntryCallbacks` returns an `IProjectEntryCallbacks` implementation. Testbed returns `ProjectTestbed`.
+`CreateProjectEntryCallbacks` returns an `IProjectEntryCallbacks` implementation. Testbed returns `Testbed::Project`.
 
 `CreateInitialProjectWorld` creates and wires the ECS world.
 
@@ -39,7 +45,7 @@ The default implementation returns success and does nothing. Real projects norma
 - `onUpdate` to update project-side state and return whether runtime should continue.
 - `onShutdown` to release project-only resources.
 
-Testbed creates the initial world in the `ProjectTestbed` constructor, verifies the required systems are present, creates scene entities during `onStartup`, and destroys the world during shutdown/destruction.
+Testbed creates the initial world in the `Testbed::Project` constructor, verifies the required systems are present, creates scene entities during `onStartup`, and destroys the world during shutdown/destruction.
 
 ## Project Runtime Context
 
