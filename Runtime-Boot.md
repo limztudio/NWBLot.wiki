@@ -168,4 +168,4 @@ If project update returns failure or requests quit, the frame loop exits through
 
 Shutdown order matters because render passes, ECS systems, asset objects, graphics resources, and backend command work reference each other.
 
-The project world shutdown path removes frame graph contributors and render passes, waits for graphics work, waits for the graphics device to idle when available, joins the world CPU task scope while clearing the ECS world, and releases the world. The loader then lets project callbacks and engine-owned objects leave scope in a controlled order.
+On normal exit, the loader joins its project CPU task scope, calls the project's `onShutdown`, and joins that scope again. Testbed destroys its world inside this callback: it removes frame graph contributors and render passes, calls `GraphicsRuntime::waitForIdle()` and requires a successful join or terminal device loss, joins the world CPU task scope while clearing the ECS world, and releases the world. Project callbacks and engine-owned objects then leave scope in a controlled order.

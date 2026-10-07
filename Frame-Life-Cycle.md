@@ -127,7 +127,7 @@ Presentation displays the final backbuffer image.
 
 Shutdown is ordered because systems reference each other.
 
-On a normal exit, the project removes frame graph contributors and render passes, waits for graphics work, idles the device when needed, clears the ECS world, runs its shutdown callback, and joins CPU task scopes so asynchronous failures remain observable. Then loader-owned services leave scope.
+On normal exit, the loader joins its project CPU task scope before and after calling `onShutdown`. Testbed destroys its world inside that callback: it removes frame graph contributors and render passes, requires a successful `GraphicsRuntime::waitForIdle()` join or terminal device loss, joins the world CPU task scope while clearing the world, and releases it. Loader-owned services then leave scope. Native worker exceptions remain terminal at their worker boundary; joining does not deliver deferred worker failures.
 
 An unexpected exception follows a different terminal path. RAII guards skip new throwing callbacks, drain outstanding CPU scheduler captures without rethrowing a second failure, perform callback-free platform cleanup, and let the original exception reach the common application-entry boundary. The runtime does not catch an unexpected exception in the middle, convert it to a normal frame failure, and continue. See [CPU Task Scheduler](CPU-Task-Scheduler).
 

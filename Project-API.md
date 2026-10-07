@@ -121,10 +121,9 @@ Testbed also registers `RendererSystem` as a frame graph contributor so telemetr
 
 1. unregisters renderer frame graph contribution
 2. removes skinning, renderer, and UI render passes
-3. waits for graphics work
-4. waits for the graphics device to idle when available
-5. clears the ECS world
-6. releases the world pointer
+3. calls `GraphicsRuntime::waitForIdle()` and requires either a successful join or terminal device loss
+4. joins the world's CPU task scope while clearing the ECS world
+5. releases the world pointer
 
 This avoids destroying ECS-owned renderer state while backend command work may still reference it.
 
