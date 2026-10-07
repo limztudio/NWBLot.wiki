@@ -79,7 +79,9 @@ Every UASTC block is 16 bytes and edge blocks use the encoder's normal clamped 4
 
 The 7x5 example has a derived 7x5, 3x2, and 1x1 mip chain: 64 bytes at offset 0, 16 bytes at offset 64, and 16 bytes at offset 80. Its primary stream is exactly 96 bytes. A variable-alpha HDR texture of those dimensions appends another 96-byte stream. The cooker computes the complete layout from the semantic fields and rejects a missing, malformed, or size-mismatched sidecar. HDR masks must mirror the entire RGB mip/slice layout; no authored offset can relocate them.
 
-`tex_conv` writes that byte order directly to one temporary `.tex` sidecar: RGB first, followed by the optional alpha stream. This avoids a second concatenated payload allocation. Metadata is written to its own temporary file, and both outputs are finalized with cleanup on failure. Existing-output protection and the `--force` requirement are unchanged.
+`tex_conv` writes that byte order directly to one temporary `.tex` sidecar: RGB first, followed by the optional alpha stream. This avoids a second concatenated payload allocation. Both `.tmp` files are created exclusively, written, flushed, and closed before either destination changes. With `--force`, existing outputs are preserved as `.old` backups until both replacements are published. A failure restores the previous destinations and removes only work files created by that invocation; cleanup also runs during exception unwind. Occupied `.tmp` or `.old` paths are rejected, including dangling links on Linux.
+
+The rollback contract assumes a single writer for the output pair and covers ordinary operation failure or exception unwind. It does not coordinate concurrent writers or provide a crash-atomic two-file filesystem transaction. If filesystem removal or restoration fails, the converter reports the error and retains the previous output at its backup path for recovery. Successful publication removes the backups; a failed backup removal produces a warning. Existing-output protection and the `--force` requirement remain.
 
 ## Cook And Runtime
 
@@ -93,6 +95,6 @@ At Vulkan device initialization, the backend probes each ASTC and BC candidate f
 
 If creating a selected compressed image still fails, the loader retries the next viable fallback. A material declares a plain `texture2d` field in its `material_constant` `.bind` block and supplies the cooked 2D asset's `project/` or `engine/` path through the corresponding block/field entry in `asset.parameters`. Cube and volume assets are supported by the loader but need a consumer with the corresponding bindless descriptor class.
 
-The `nwb_tex_conv_uastc_mips` CTest covers generated metadata, LDR and Radiance/OpenEXR HDR sources, alpha modes, mips, cube/volume layout, overwrite protection, and color-space handling. The visible `nwb_texture_capture_smoke` then verifies a cooked texture asset through material binding and rendering.
+The `nwb_tex_conv_uastc_mips` CTest covers generated metadata, LDR and Radiance/OpenEXR HDR sources, alpha modes, mips, cube/volume layout, overwrite protection, and color-space handling. Its publication regression checks occupied backups, Linux dangling backup links, Windows sharing-denied failure on the second backup after the first was moved, unchanged previous bytes, and successful recovery after the obstruction is removed. The visible `nwb_texture_capture_smoke` then verifies a cooked texture asset through material binding and rendering.
 
 See [Asset Pipeline](Asset-Pipeline), [Asset Types](Asset-Types), and [Shader and Material System](Shader-and-Material-System) for the wider cook, runtime, and material-binding contracts.

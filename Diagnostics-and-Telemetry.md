@@ -15,6 +15,16 @@ Important expectations:
 
 The loader can attach telemetry upload through the logger client. Smoke tests may launch a log server when the target exists, or run with `--no-logserver`.
 
+The Windows log-server frame waits for native messages through `GetMessage` instead of polling an empty update hook. `WM_CLOSE` destroys the window; `WM_DESTROY` releases the font, clears the window handles, and ends the message loop. Linux retains signal-driven exit with its existing sleep cadence. Concrete logger workers supply their actual initialization/update/shutdown behavior; queued workers still wake, drain, and join before client resources and files are closed, while the server stops its daemon and crash-ingest worker before joining the log worker.
+
+The server enqueues its listening message after successful frame initialization, so the worker cannot consume it before the message store and native list exist. The Windows logger smoke sends real HTTP log messages before and after an active idle interval and requires an HTTP 200 empty response, fresh file output, additional visible rows, and painted glyphs in the captures. It also checks idle process CPU and clean `WM_CLOSE` shutdown; file output alone cannot satisfy the display check.
+
+If application startup fails, the launcher closes the profile logserver it created for that run. This includes a requested process-stop failure before application creation, even when detach was requested.
+
+Processed log-file writes are checked. The standalone client reports write failure to stderr; the server reports it through the log frame and, on Windows, stderr. Linux emits one console diagnostic through the frame. Failure reporting does not enqueue another message into the failing file.
+
+The FBX converter routes semantic argument rejection through the existing CLI validation-error/exit contract. Required invalid-argument explanations go to stderr even when ordinary warning/error logger output is compiled out in `fin`. Retired asset-type spellings remain rejected, and argument rejection preserves an existing destination.
+
 Smoke-contract route/dispatch logs are `NWB_LOGGER_ESSENTIAL_INFO` (not plain `INFO`) so capture smokes can assert them in `fin`/`GLB_FINAL` builds, where `GLB_OCCUR_INFO` is false and ordinary `INFO` lines compile out. `GraphicsRuntime: Back buffer resized to WxH` is likewise `ESSENTIAL` so the stress-resize smoke can poll for it in `fin`.
 
 The loader exposes `--gpudbg` only in `dbg` and `opt`; `fin` rejects the option. CSG, caustic, and UI capture wrappers default validation on; use `--no-gpu-validation` with a `fin` executable. The generic `window_capture_smoke.py` defaults validation off and accepts `--gpu-validation` for `dbg`/`opt`. Verify requested validation through `Loader: GPU debug validation enabled`. Continue rejecting warnings, errors, assertions, and native validation diagnostics; external loader/layer environment configuration remains part of runtime admission.
