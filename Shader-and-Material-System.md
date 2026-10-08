@@ -57,11 +57,10 @@ Fixed engine transport switches are selected in source. Hardware ray shaders def
 
 ## Shader Compilation
 
-Shader compilation happens in cook targets under `NWB_COOK`. The Slang process-compilation backend lives in its own `SlangShaderCompiler` class (`impl/assets_shader/slang_compiler.h` and `impl/assets_shader/slang_compiler.cpp`: stage/profile/option mapping, argv build, BOM overlay, process launch, bytecode validation, include scan); `cook.cpp` keeps the metadata front-end (metascript parse, define/variant combinatorics, dependency collection) and consumes the backend through its explicit create/resolve/extract contract. The shader cooker creates compiler requests containing:
+Shader compilation happens in cook targets under `NWB_COOK`. The single direct `SlangShaderCompiler` module (`impl/assets_shader/slang_compiler.h` and `impl/assets_shader/slang_compiler.cpp`) owns stage/profile/option mapping, argv construction, BOM overlays, process launch, bytecode validation, and include scanning. `shader_volume_writer.cpp` calls `SlangShaderCompiler::CompileVariant` directly; dependency scanning uses the module's `ExtractIncludeDirective` and `ResolveIncludeFile`. `ShaderCook` consumes an already-parsed metascript `Document` and owns metadata validation, define/variant combinations, dependencies, and checksums. There is no compiler interface, factory, injection path, compile forwarding method, or production file parser overload. All 14 physical stages remain part of the current compiler/archive contract. Compilation requests contain:
 
 - shader name
 - stage
-- target profile
 - entry point
 - variant name
 - macro definitions

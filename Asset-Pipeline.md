@@ -84,6 +84,8 @@ The declaration determines the physical stage. Generic `shader` declarations and
 
 The cooker captures compiler stdout/stderr per variant. A nonzero compiler result is a cook failure with its captured diagnostics, and warnings are enabled as errors, so emitted diagnostics also prevent publication. It asks Slang to preserve the exact entry-point name in SPIR-V; runtime pipeline creation uses the recorded name rather than assuming a normalized `main` entry point.
 
+Common metadata discovery parses the metascript document before passing it to `ShaderCook`; the shader front-end owns validation, variants, dependencies, and checksums. Shader volume writing calls the single `SlangShaderCompiler::CompileVariant` implementation directly. Include scanning uses that module's direct extraction/resolution functions. Compiler interfaces, factories, injection paths, forwarding methods, and production file-parsing convenience overloads are absent. All 14 physical stages remain supported by the compiler and archive mappings.
+
 Before accepting a compiler result, the cooker clears stale output, reads the new binary, and rejects malformed output such as a non-word-aligned payload or missing SPIR-V magic. This makes a successful process exit insufficient on its own to publish a shader asset.
 
 Shared CPU/GPU shader ABI constants live under `impl/assets/graphics` in macro-only headers usable by both C++ and Slang.

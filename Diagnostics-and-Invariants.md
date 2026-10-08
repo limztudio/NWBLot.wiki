@@ -141,6 +141,8 @@ Shader archive roles remain distinct from physical types: `mesh_compute` selects
 
 Shader dependency checks use stable alias roots. Cooked asset payloads are expected to be deterministic for isolated cook checks.
 
+Shader volume writing calls the single direct Slang compiler module; `ShaderCook` validates already-parsed documents and owns variants/dependencies/checksums. Do not reintroduce unused compiler interfaces, factories, injection paths, compile forwarding methods, or production file parser convenience overloads. Test-owned parsing helpers remain under `tests/`. Preserve all 14 current physical stages, including those without authored fixtures.
+
 Texture metadata contains semantic format/dimension/color/alpha choices and its same-directory UASTC `.tex` filename. The cooker derives the complete contiguous mip chain, fixed block geometry, slice counts, offsets, sizes, and HDR alpha range with checked arithmetic, then validates the exact sidecar byte count before publication. Authored layout, mip records/counts, copied HDR flags, and version/revision fields are rejected. Runtime graphics loads the cooked typed `Texture` payload rather than the source pair.
 
 CSG shape type ids are a canonical name-derived cooked/runtime ABI. Do not restore insertion-order ids; both the cooker and runtime registry must reject a canonical-id collision.
