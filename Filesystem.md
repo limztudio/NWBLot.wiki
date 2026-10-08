@@ -80,8 +80,10 @@ Paths are canonical engine `Name` keys, including in optimized builds where exac
 - `writeFileDeferred` can postpone metadata publication until `flush` or `unmount`.
 - `flush` persists pending writes. The volume backend also compact-trims its segments.
 - `unmount` persists pending metadata before releasing the mount and reports failure. Callers that need to act on persistence failures must call `flush` or `unmount` before destroying the object.
-- `readFile(path, offset, buffer, capacity, outBytesRead)` reads a range without shared cursor state. A successful read can be shorter than requested at EOF. Reading at EOF succeeds with zero bytes; reading beyond EOF fails.
-- `openFile` creates a `FileCursor` bound to that filesystem. Cursors own no backend resources and are invalid after unmount, remount, or destruction.
+- `readFile(path, offset, buffer, capacity)` returns `Expected<usize>` with the copied byte count, without shared cursor state. A successful read can be shorter than requested at EOF. Reading at EOF succeeds with zero bytes; reading beyond EOF returns an unexpected failure. Check admission before consuming the count.
+- `openFile(path)` returns `Expected<FileCursor>` bound to that filesystem. Cursor reads return `Expected<usize>` and advance only after success. Cursors own no backend resources and are invalid after unmount, remount, or destruction.
+
+`fileSize(path)` returns `Expected<u64>`, with zero valid for an empty file. Whole-container reads and `IAssetBinarySource::readAssetBinary` retain caller-owned buffers and their supplied arena/capacity. Host helpers such as `FileExists` and `FileSize` use `Expected<bool, ErrorCode>` and `Expected<u64, ErrorCode>`; successful missing-path false is distinct from a host error. See [Diagnostics and Invariants](Diagnostics-and-Invariants#produced-values-and-expected-failures).
 
 The default backend serializes individual operations with an internal `Futex`. A cursor is caller-owned and requires caller synchronization when shared between threads. Runtime asset volumes are normally immutable while mounted.
 

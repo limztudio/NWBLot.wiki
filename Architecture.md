@@ -37,6 +37,12 @@ The core service layer under `core/` owns reusable engine infrastructure. It doe
 
 `Testbed` is an engine client. It links the loader, asset modules, scene/mesh/model/skinning/render/UI ECS modules, and authored project assets. The Testbed does not directly parse authored assets at runtime; it asks the loader-provided `AssetManager` for cooked typed assets.
 
+## Result and error contracts
+
+Global `Expected<T, E>`, `Unexpected<E>` and `MakeUnexpected(error)` from `global/expected.h` define fallible producer results. The default error is empty `Failure`; meaningful domain enums, `ErrorCode`, diagnostic aggregates and guaranteed borrowed error text remain explicit. Return answers, owned candidates and coherent reports directly, and check admission before value/error access. Successful false, zero, empty and documented no-work values remain valid. Preserve supplied arenas, borrowed lifetimes, publication/partial-progress semantics, complete `noexcept` contracts and terminal exception unwinding. Genuine buffer reuse, lifecycle mutation and required SDK/callback signatures remain in/out contracts; fallible mutators can return `Expected<void, E>`. Retired status-plus-answer/error overloads and adapters are removed with all callers migrated. See [Diagnostics and Invariants](Diagnostics-and-Invariants#produced-values-and-expected-failures) and the [source result guide](https://github.com/limztudio/NWBLot/blob/main/docs/expected_results.md).
+
+Repeated scratch-arena results preserve reclamation order: destroy the prior owned result before producing its replacement when it is no longer needed. Clearing a container retains its storage, and replacing that live allocation can retain non-LIFO scratch memory. Production operations that need capacity reuse keep that state explicit.
+
 ## Namespace Ownership
 
 | Owner | Header and namespace |
@@ -183,7 +189,7 @@ The backend contract covers:
 - GPU crash diagnostics hooks
 - feature queries
 
-Feature queries expose the active backend capabilities used by the renderer, including meshlets, ray query, ray tracing acceleration structures, ray tracing pipelines, variable rate shading, shader specializations, wave/subgroup lane counts, cooperative vector support, and advanced ray tracing extensions. The Vulkan backend reports the lane count from core Vulkan subgroup properties; `GraphicsRuntime::queryWaveLaneCount()` returns that value or a conservative 64-lane value when a backend cannot report one.
+Feature queries expose the active backend capabilities used by the renderer, including meshlets, ray query, ray tracing acceleration structures, ray tracing pipelines, variable rate shading, shader specializations, wave/subgroup lane counts, cooperative vector support, and advanced ray tracing extensions. `queryFeatureSupport(feature)` is a direct `bool` predicate with a `const noexcept` contract, with no feature-info output parameter. `Device::getWaveLaneCounts()` returns an infallible `WaveLaneCountRange` containing minimum and maximum lane counts. The Vulkan backend obtains them from core subgroup properties. `GraphicsRuntime::queryWaveLaneCount()` consumes the range, using the maximum when present and its existing conservative 64-lane numerical default otherwise.
 
 For target and GPU policy, see [Platform and GPU Support](Platform-and-GPU-Support). For loader details, see [Runtime Boot](Runtime-Boot). For project callbacks and world creation, see [Project API](Project-API).
 

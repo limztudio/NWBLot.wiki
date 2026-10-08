@@ -21,12 +21,14 @@ Common tools:
 - Git with Git LFS
 - CMake 3.25 or newer
 - Ninja
-- LLVM/Clang, including `clang`, `clang++`, `llvm-ar`, and `llvm-ranlib`
+- LLVM/Clang, including `clang`, `clang++`, `llvm-ar`, and `llvm-ranlib`, with C++23-or-newer standard-library `std::expected` support
 - `lld-link` for Windows
 - Python 3.8 or newer for `python -m launcher` and the string-literal compiler pipeline
 - The compiler host's LLVM C API shared library matching both C and C++ Clang exactly
 - `slangc` when `NWB_BUILD_PIPELINE=ON`, which is the default
 - A Vulkan loader and compatible Vulkan driver for runtime rendering
+
+Configuration selects a supported latest/C++23 frontend flag and compiles a real `std::expected` success/error probe. Both compiler mode and target standard library must provide `__cpp_lib_expected >= 202202L`; accepting a flag alone does not qualify a toolchain. `global/expected.h` enforces the same requirement.
 
 Run `git lfs pull` after checkout so the LFS-managed third-party runtime files are present.
 

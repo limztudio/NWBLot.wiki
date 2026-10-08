@@ -23,6 +23,10 @@ Prepared draw and trace paths declare the exact bindless resource sets they may 
 
 Typed payload tasks use the exact signature `TaskT::Record(const Payload&, CommandList&, const GpuTaskRecordContext&) -> bool` and can optionally implement the exact signatures `Accepted(Payload&, const QueueSubmissionToken&) -> void` and `Discarded(Payload&) -> void`. Default arguments, implicitly convertible parameters, and differently qualified payloads do not satisfy those contracts. One payload lifecycle belongs to one graph-owned recording attempt; a retry begins only after the prior unaccepted attempt is terminal. An unexpected callback exception terminalizes the exact lifecycle state it reached and then continues toward the application-entry exception boundary.
 
+## Produced graph results
+
+Graph builders return `Expected<Result>` aggregates or scalar resource/task identities, while the graph and explicit frame-lived callback state remain mutable inputs. `IGpuTaskGraphOutputLayerContributor::declareTaskGraphOutputLayer(graph)` returns `Expected<GpuTaskGraphOutputLayer>`: successful empty or upload-only layers retain their existing meaning; an unexpected result rejects graph construction. `GraphicsRuntime::submitStandaloneTaskGraph` returns `Expected<QueueSubmissionToken>`, and `Device::executeCommandLists` returns `Expected<QueueSubmissionReceipt>` carrying the accepted token and emitted timeline-wait count. Consume tokens and commit state only after admission. Task `Record`/accepted/discarded callback signatures remain the contracts above. Borrowed declaration bytes from `uploadBlobData(blob)` use `Expected<BinaryByteView>` and remain valid only for the declaration view lifetime.
+
 ## Declaration Lifetime
 
 Graph declaration writers and compiler readers use one declaration-admission gate. A compiler entry observes a coherent declaration, while a writer is rejected during compile access, teardown, or an active recording plan. Every successful compile-relevant mutation advances `declarationRevision`, so a compiled graph is valid only for the exact graph generation and declaration revision it analyzed.

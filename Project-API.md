@@ -27,7 +27,7 @@ The project-facing API consists of:
 
 `CreateProjectEntryCallbacks` returns an `IProjectEntryCallbacks` implementation. Testbed returns `Testbed::Project`.
 
-`CreateInitialProjectWorld` creates and wires the ECS world.
+`CreateInitialProjectWorld(context)` creates and wires the ECS world, returning `Expected<UniquePtr<Core::ECS::World>, TStringView>`. The admitted value owns the world; failure carries guaranteed borrowed diagnostic text. The loader checks admission before publishing the owner. `ShaderPathResolveCallback` returns `Expected<Name>` for the requested shader/variant/stage, without an output path parameter.
 
 `DestroyInitialProjectWorld` unregisters render passes and frame graph contributors, waits for graphics work, clears the world, and releases it.
 

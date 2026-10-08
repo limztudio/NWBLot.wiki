@@ -271,6 +271,10 @@ Several modules support asset cooking:
 
 The concrete pipeline flags are listed in [Build and Verification](Build-and-Verification).
 
+## Library result contracts
+
+Fallible path, parsed metadata, dependency selection, prepared payload and volume-write producers return values through global `Expected<T, E>`. The volume writer returns `AssetVolumeWriteResult`; built-asset reads return identity/payload-offset reports while keeping caller-owned byte storage. Registered metadata accumulation, reusable serialization buffers and project merge callbacks keep their actual mutation contracts. Check producer results before moving candidates or publishing manifests/volumes, and preserve owning arenas and detailed errors. See [Diagnostics and Invariants](Diagnostics-and-Invariants#produced-values-and-expected-failures).
+
 ## Determinism Expectations
 
 Cooked payloads are expected to be deterministic. Determinism work includes:

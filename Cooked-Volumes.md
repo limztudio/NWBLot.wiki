@@ -99,7 +99,7 @@ UniquePtr<IFilesystem> graphicsFilesystem = CreateFilesystem(
 On success, it creates a binary source backed by that filesystem:
 
 ```text
-readAssetBinary(virtualPath) -> graphicsFilesystem.readFile(virtualPath)
+readAssetBinary(virtualPath, reusedBytes) -> graphicsFilesystem.readFile(virtualPath, reusedBytes)
 ```
 
 The asset manager then performs typed deserialization on those bytes.
@@ -119,13 +119,13 @@ The virtual path is stable across runtime loading. It does not need to match a p
 
 Runtime loading flow:
 
-1. `AssetManager::loadSync(assetType, virtualPath, outAsset)`
+1. `AssetManager::loadSync(assetType, virtualPath) -> Expected<UniquePtr<IAsset>>`
 2. `IAssetBinarySource::readAssetBinary(virtualPath, bytes)`
 3. `IFilesystem::readFile(virtualPath, bytes)`
-4. `AssetRegistry::deserializeAsset(assetType, virtualPath, bytes, outAsset)`
+4. `AssetRegistry::deserializeAsset(assetType, virtualPath, bytes) -> Expected<UniquePtr<IAsset>>`
 5. typed codec constructs and loads the asset
 
-Async loading uses request IDs and `AssetLoadResult`, but the same binary-source and codec path applies.
+The manager, registry and codec return the freshly constructed owning asset through `Expected`; callers check admission before moving it into runtime state. The binary source and whole-file read retain the supplied `AssetBytes` arena and reusable capacity. Async loading uses request IDs and `AssetLoadResult`; `tryPopResult(requestId)` returns `Expected<AssetLoadResult>`, while the same binary-source and codec path applies.
 
 The mounted volume is therefore only the byte source; type selection and object construction stay in the asset registry and codec layer:
 
