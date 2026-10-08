@@ -293,7 +293,7 @@ The optional `nwb_namesym` target creates readable sidecars for optimized and fi
 python -m launcher build nwb_namesym --arch arm64 --config opt
 ```
 
-Use `--arch x64` on Windows x64, or `python3 -m launcher build nwb_namesym --arch x64 --config opt` on Linux. The default `full` domain selects the normal build tree. Python 3 is required. GUI capture workloads may skip without a display, while the headless pipeline cook capture remains available. Expected sidecars include `dependency_computer.namesym`, `asset_builder.namesym`, `asset_gatherer.namesym`, and `testbed.namesym`.
+Use `--arch x64` on Windows x64, or `python3 -m launcher build nwb_namesym --arch x64 --config opt` on Linux. The default `full` domain selects the normal build tree. Python 3 is required. GUI capture workloads may skip without a display, while the headless pipeline cook capture remains available. Expected sidecars include `dependency_computer.namesym`, `asset_builder.namesym`, `asset_gatherer.namesym`, and `testbed.namesym`. Before new capture workloads run, old sidecars must be removed successfully; a cleanup failure aborts capture and publication, preserving the previously published destination sidecars.
 
 ## Adding source files
 
