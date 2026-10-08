@@ -28,7 +28,7 @@ Common tools:
 - `slangc` when `NWB_BUILD_PIPELINE=ON`, which is the default
 - A Vulkan loader and compatible Vulkan driver for runtime rendering
 
-Configuration selects a supported latest/C++23 frontend flag and compiles a real `std::expected` success/error probe. Both compiler mode and target standard library must provide `__cpp_lib_expected >= 202202L`; accepting a flag alone does not qualify a toolchain. `global/expected.h` enforces the same requirement.
+Configuration selects a supported latest/C++23 frontend flag and compiles a real `std::expected` success/error probe. Both compiler mode and target standard library must provide `__cpp_lib_expected >= 202202L`; accepting a flag alone does not qualify a toolchain. `global/expected.h` enforces the same requirement, and `global/compile.h` explicitly rejects non-Clang compilers. CMake owns real compiler/frontend detection; headers query Clang attributes/builtins and use current SIMD implementations directly, without compiler-ID/frontend adapter macros or older-compiler emulations. The C++23 filesystem `Path` API always supports `char8_t` input, and `genericU8String()` returns `std::u8string`.
 
 Run `git lfs pull` after checkout so the LFS-managed third-party runtime files are present.
 
@@ -159,7 +159,7 @@ python -m launcher build nwb_global_tests nwb_cpu_task_tests nwb_gpu_task_tests 
 | `opt` | `NWB_OPTIMIZE` | `-O2` | Enabled | Kept |
 | `fin` | `NWB_FINAL` | `-O3` | Enabled | Omitted |
 
-CMake emits these canonical configuration macros directly, without intermediate aliases. Required compiler/runtime spellings such as `_DEBUG` and `NDEBUG` remain toolchain contracts.
+CMake emits these canonical configuration macros directly, without intermediate aliases. First-party headers do not infer NWB modes from `DEBUG`, `_DEBUG`, `NDEBUG`, or `_NDEBUG`. Required compiler/runtime uses of those spellings remain toolchain contracts.
 
 Configuration names are exactly lowercase `dbg`, `opt`, and `fin`. In a single-config tree, omitted or explicitly empty `CMAKE_BUILD_TYPE` defaults to `dbg`. Every other nonempty value fails configuration, including `Debug`, `Release`, unknown names, `OFF`, `0`, and case variants; a false-like CMake value is still explicit input. Multi-config trees expose the same canonical names. Imported third-party libraries retain mappings to their vendor `Debug`, `Release`, and related artifact configurations. Those mappings are current dependency integration and do not create alternate first-party configuration names.
 
