@@ -56,7 +56,7 @@ Install Visual Studio 2022 Build Tools or Visual Studio 2022 with:
 - The MSVC ARM64 tools for ARM64 targets.
 - A Windows SDK that provides headers, libraries, `rc.exe`, and `mt.exe`.
 
-CMake, Ninja, and LLVM may be installed separately or supplied through Visual Studio. The project invokes `clang` and `clang++`, uses `lld-link`, and targets the Windows/MSVC ABI, so the Microsoft C++ runtime and Windows SDK remain required.
+CMake, Ninja, and LLVM may be installed separately or supplied through Visual Studio. The presets invoke `clang` and `clang++`, use `lld-link`, and target the Windows/MSVC ABI, so the Microsoft C++ runtime and Windows SDK remain required. First-party compilation requires a Clang-based compiler; GNU-style Clang/AppleClang and clang-cl frontend handling remain current. Native `cl.exe` compilation is unsupported.
 
 The Vulkan SDK is optional because Vulkan headers and Volk are vendored. Installing it is useful for `slangc`, validation layers, and Vulkan diagnostic tools.
 
@@ -158,6 +158,8 @@ python -m launcher build nwb_global_tests nwb_cpu_task_tests nwb_gpu_task_tests 
 | `fin` | `NWB_FINAL` | `-O3` | Enabled | Omitted |
 
 CMake emits these canonical configuration macros directly, without intermediate aliases. Required compiler/runtime spellings such as `_DEBUG` and `NDEBUG` remain toolchain contracts.
+
+Configuration names are exactly lowercase `dbg`, `opt`, and `fin`. In a single-config tree, omitted or explicitly empty `CMAKE_BUILD_TYPE` defaults to `dbg`. Every other nonempty value fails configuration, including `Debug`, `Release`, unknown names, `OFF`, `0`, and case variants; a false-like CMake value is still explicit input. Multi-config trees expose the same canonical names. Imported third-party libraries retain mappings to their vendor `Debug`, `Release`, and related artifact configurations. Those mappings are current dependency integration and do not create alternate first-party configuration names.
 
 ### String-literal pooling and obfuscation
 

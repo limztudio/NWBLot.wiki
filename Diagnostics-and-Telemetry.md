@@ -6,6 +6,8 @@ NWBLot diagnostics cover logging, crash packaging, GPU crash reports, telemetry 
 
 Engine tools and runtime executables use the logger client/server system where available. Standalone logger support exists for tools and non-server runs.
 
+The shared logging contracts belong to `NWB::Core::Common` in `core/common/log.h`: `ILogger`, `LoggerRegistrationGuard`, and `LogType`. Logger clients and servers consume these owners directly. The former `NWB::Log::ILogger`, `NWB::Log::LoggerRegistrationGuard`, and `NWB::Log::Type` namespace adapters are retired. Current logger-domain `LogArena`, `LogString`, and `BreakPolicy` aliases continue to express its allocation, text, and diagnostic policies.
+
 Important expectations:
 
 - tools should use `NWB_LOGGER_*` APIs where practical
