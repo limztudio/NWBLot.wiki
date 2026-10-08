@@ -106,7 +106,7 @@ The loader's runtime binary source is a mounted `IFilesystem`, so assets are loa
 
 More detail:
 
-- `TypedAsset<T>` binds a C++ type to an asset type name such as `shader`, `material`, `mesh`, `skin`, `skeleton`, or `model`.
+- `TypedAsset<T>` binds a C++ type to an asset type name such as `material`, `mesh`, `skin`, `skeleton`, or `model`. Shader assets use shared `interface IShader` storage and `TypedShader<T>` with final stage types such as `ComputeShader`/`compute_shader` and `PixelShader`/`pixel_shader`; each type supplies a compile-time physical stage and its registered codec.
 - `AssetCodec<T>` owns binary deserialization for one typed asset class.
 - cook builds can also use codecs for serialization.
 - Asset modules register runtime codecs through `AssetCodecAutoRegistrar`. The asset builder drains `CookEntryAutoRegistrar` entries into `CookEntryRegistry` and graphics-specific cook preparation through `AssetVolumePrepareAutoRegistrar`. The common `CreateAssetCodec<T>` helper constructs the standard codec factory product, while collection deduplicates factories before registration.

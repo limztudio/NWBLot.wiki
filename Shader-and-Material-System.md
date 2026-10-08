@@ -31,15 +31,23 @@ Shared engine shader assets live under `impl/assets/graphics`, including:
 
 Shader `.nwb` metadata describes the author's shader choices:
 
+```cpp
+compute_shader asset;
+
+asset.entry_point = "main";
+```
+
+The declaration selects the physical shader stage. Use the matching concrete type, such as `pixel_shader`, `vertex_shader`, `mesh_shader`, or a ray tracing shader type; [Asset Types](Asset-Types#shader) lists every supported declaration. Generic `shader` declarations and authored `asset.stage` fields are rejected.
+
 | Field | Contract |
 | --- | --- |
-| `stage`, `entry_point` | Required shader stage and exact entry-point spelling. |
+| `entry_point` | Required exact entry-point spelling; the concrete asset declaration determines the physical stage. |
 | `include_roots`, `defines` | Optional include roots and explicit define value sets. |
 | `ray_query` | Optional integer 0 or 1, default 0. Set 1 when the shader requires RayQuery capability. |
 | `optimization_level` | Optional `none`, `default`, `high`, or `maximal`; omission uses `default`. |
 | `emit_mesh_compute_shadow` | Mesh stages only: optional integer 0 or 1, default 1, controlling compute-shadow generation. Rejected on other stages; the fixed engine shared mesh requires 1. |
 
-Shader identity and the paired `.slang` path come from the metadata location. Archive stage follows `stage`; implicit defines and the fixed engine shared-mesh object vertex stage are derived during cooking. These internal values are not author fields.
+Shader identity and the paired `.slang` path come from the metadata location. The ordinary archive role follows the concrete physical stage; implicit defines and the fixed engine shared-mesh object vertex stage are derived during cooking. These internal values are not author fields. Auxiliary archive roles remain separate: `mesh_compute` is `ComputeShader` assets, while `mesh_object_vertex` is a `VertexShader`.
 
 The cooker expands define combinations into shader variants and computes dependency/source checksums for cache and determinism. Dependency checks use stable alias roots for the repository, generated cook cache, generated material bind includes, and generated CSG modules.
 
@@ -61,7 +69,7 @@ Shader compilation happens in cook targets under `NWB_COOK`. The Slang process-c
 - source path
 - output path
 
-The compiler is invoked with warnings enabled as errors and with the option that preserves the authored entry-point identifier in SPIR-V. A nonzero compiler exit or any emitted diagnostic prevents that variant from being cooked. The runtime `Shader` asset stores a versioned payload containing that entry-point identifier and validated SPIR-V bytecode; it does not own source strings, include roots, define combinations, or compiler state.
+The compiler is invoked with warnings enabled as errors and with the option that preserves the authored entry-point identifier in SPIR-V. A nonzero compiler exit or any emitted diagnostic prevents that variant from being cooked. `interface IShader` owns shared entry-point text and bytecode; final physical-stage types use one internally versioned payload layout and shared serialization. The concrete asset validates the complete bounded SPIR-V stream and exact entry point for its `static constexpr s_Stage` before publishing state, preserving prior storage on failure. Validation consumes unaligned byte views directly. Runtime assets do not own source strings, include roots, define combinations, or compiler state, and retain no per-object stage field. Backend shader-module validation remains at the selected API boundary.
 
 Shared CPU/GPU ABI and SPIR-V protocol constants are centralized in macro-only headers under `impl/assets/graphics`. Those headers are included by both C++ and Slang, so descriptor, AVBOIT, and renderer protocol values have one source of truth rather than parallel language-specific declarations.
 
@@ -75,7 +83,7 @@ Renderer systems resolve shader assets by:
 - variant name
 - stage name
 
-The resolver returns a cooked virtual path, which is then loaded through `AssetManager`.
+The resolver returns a cooked virtual path, which is then loaded through `AssetManager` with the concrete shader type and its registered codec. `ShaderAssetLoader::Load<ComputeShader>(...)` and other typed calls derive the physical stage; `LoadForStage(...)` handles genuinely dynamic stage selection. An explicit archive role affects lookup without changing the concrete asset's physical stage. Known references use types such as `AssetRef<PixelShader>`; heterogeneous material stage storage uses `AssetRef<IShader>`. Shared storage and direct getters avoid extra allocation layers, bytecode copies, and per-frame virtual stage dispatch.
 
 ## Surface And BXDF Authoring
 

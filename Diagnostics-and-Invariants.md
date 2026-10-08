@@ -135,7 +135,9 @@ Software scene-BVH construction uses a binned-SAH split policy with primitive-co
 
 Runtime graphics consumes cooked SPIR-V bytecode. Project-specific authored assets, including material interfaces, surfaces, and BXDFs, live under project trees such as `CoolStuff/Testbed/assets` and `tests/smoke/assets`. Engine-owned renderer shader infrastructure and shared CPU/GPU ABI assets live under `impl/assets`.
 
-Shader assets validate basic bytecode shape at asset load, while backend shader-module creation validates the SPIR-V instruction stream and stage-specific entry point. Do not replace the backend module check with only magic-word validation or report malformed modules as ordinary missing-entry-point failures.
+Shader metadata declares a concrete physical-stage type, such as `compute_shader` or `pixel_shader`; generic `shader` declarations and authored `asset.stage` are rejected. Runtime `interface IShader` shares entry-point/bytecode storage among final concrete types with `static constexpr s_Stage`. Concrete admission validates the current payload, complete bounded SPIR-V stream, and exact entry point for that physical stage before publishing state. Wrong-stage or malformed loads preserve previously loaded storage. Read unaligned byte views without a temporary word copy; retain backend shader-module validation through the selected graphics API and keep validation out of steady rendering paths. Do not report malformed modules as ordinary missing-entry-point failures.
+
+Shader archive roles remain distinct from physical types: `mesh_compute` selects `ComputeShader`, while `mesh_object_vertex` selects `VertexShader`. Known stage references and loaders use concrete types; heterogeneous stage arrays use `AssetRef<IShader>` and explicit dynamic-stage loading. Share payload/codec/compiler machinery without adding a per-object stage field, duplicate bytecode, allocation layer, or per-frame virtual stage dispatch.
 
 Shader dependency checks use stable alias roots. Cooked asset payloads are expected to be deterministic for isolated cook checks.
 

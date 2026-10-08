@@ -6,7 +6,7 @@ This page defines common NWBLot terms in plain language. Most pages use these wo
 
 An asset is named content that the engine can load. Examples include shaders, materials, textures, meshes, skins, skeletons, models, and CSG shapes.
 
-NWBLot assets are typed. A shader asset is loaded as a shader asset, a material as a material, and so on.
+NWBLot assets are typed. A compute shader is loaded as `ComputeShader`, a pixel shader as `PixelShader`, a material as `Material`, and so on. Concrete shader types share the `IShader` interface and entry-point/bytecode storage.
 
 ## Authored Asset
 
@@ -56,6 +56,8 @@ Virtual paths let cooked assets refer to each other without depending on physica
 An asset codec knows how to load one asset type from binary payload bytes.
 
 For example, material assets and shader assets have different runtime payload formats, so they use different codecs.
+
+Concrete shader types have separate registered codecs, such as `ComputeShaderAssetCodec` and `PixelShaderAssetCodec`, sharing the same shader payload/serialization implementation. The concrete type validates the payload's physical stage at admission.
 
 ## Asset Registry
 
@@ -116,6 +118,8 @@ Backend code owns device selection, swapchain handling, buffers, textures, pipel
 ## Shader Archive
 
 The shader archive maps cooked shader names, variants, and stages to cooked shader asset paths.
+
+Its stage names may denote archive roles: `mesh_compute` maps to `ComputeShader` assets, while `mesh_object_vertex` maps to a `VertexShader`. Physical stages come from concrete shader types, not an authored `asset.stage` field.
 
 Runtime renderer code resolves shaders through this archive instead of compiling shader source.
 

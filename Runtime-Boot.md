@@ -128,6 +128,8 @@ The resolver maps:
 
 to a cooked virtual path. Renderer systems use that callback when they need to load a shader asset for a material, skinning pass, deferred pass, CSG pass, AVBOIT pass, custom UI pass, or shadow pass.
 
+Known physical stages load through `ShaderAssetLoader::Load<TShader>(...)`, deriving the stage and registered codec from concrete types such as `ComputeShader`, `PixelShader`, or `VertexShader`. Genuinely dynamic stage requests use `LoadForStage(...)`. Archive roles such as `mesh_compute` and `mesh_object_vertex` select lookup keys independently of the physical compute/vertex type. Concrete admission validates that type against the exact recorded SPIR-V entry point; `IShader` supplies shared entry-point and bytecode access without per-frame virtual stage dispatch.
+
 ## Project Runtime Context
 
 The loader builds `ProjectRuntimeContext` after assets and shader archive records are ready. The context exposes:

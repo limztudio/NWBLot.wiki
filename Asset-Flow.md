@@ -56,6 +56,7 @@ Validation examples:
 
 - metadata fields must match the asset schema
 - shader stages and variants must be named consistently
+- shader metadata must declare a concrete physical-stage type, such as `compute_shader` or `pixel_shader`; generic `shader` declarations and authored `stage` fields are rejected
 - material metadata must use the fields defined by the material metadata header
 - `.bind` files must declare typed blocks and instances correctly
 - material `surface` and `bxdf` paths must resolve through asset roots
@@ -128,7 +129,7 @@ Runtime asset loading uses three main pieces:
 
 The codec deserializes the binary payload into a typed runtime asset object.
 
-This keeps runtime loading explicit. A material request should produce a material asset. A shader request should produce a shader asset. If the cooked payload or type registration is wrong, loading should fail clearly.
+This keeps runtime loading explicit. A material request produces a material asset; a compute shader request produces `ComputeShader`, and a pixel shader request produces `PixelShader`. Concrete shader codecs share common `IShader` storage and one payload layout, but validate the exact SPIR-V entry point and physical stage before publishing state. A wrong-stage or malformed payload fails without replacing previously loaded storage.
 
 ## Step 7: Use Assets In ECS And Renderer Systems
 

@@ -1,10 +1,10 @@
 # Asset Types
 
-NWBLot runtime assets derive from `Core::Assets::TypedAsset<T>`. Each asset type exposes a stable asset type name and loads from cooked binary payloads through a registered codec.
+NWBLot runtime assets implement `Core::Assets::IAsset`. Most use `TypedAsset<T>`; shader types use the shared `IShader`/`TypedShader<T>` hierarchy. Each concrete asset type exposes a stable asset type name and loads from cooked binary payloads through a registered codec.
 
 Current core engine asset types include:
 
-- `shader`
+- concrete shader types, including `compute_shader`, `pixel_shader`, `vertex_shader`, and `mesh_shader`
 - `material`
 - `texture`
 - `sampler`
@@ -38,7 +38,26 @@ This keeps references type-aware without embedding asset objects directly inside
 
 ## Shader
 
-`Shader` is a typed asset with type name `shader`.
+`interface IShader` owns the common entry-point and bytecode storage. Final concrete types select their physical stage through `static constexpr s_Stage` and have separate registered codecs sharing one payload and serialization implementation. `IShader` is abstract and has no generic loadable asset type.
+
+| Authored type | C++ asset type |
+| --- | --- |
+| `vertex_shader` | `VertexShader` |
+| `hull_shader` | `HullShader` |
+| `domain_shader` | `DomainShader` |
+| `geometry_shader` | `GeometryShader` |
+| `pixel_shader` | `PixelShader` |
+| `compute_shader` | `ComputeShader` |
+| `amplification_shader` | `AmplificationShader` |
+| `mesh_shader` | `MeshShader` |
+| `ray_generation_shader` | `RayGenerationShader` |
+| `any_hit_shader` | `AnyHitShader` |
+| `closest_hit_shader` | `ClosestHitShader` |
+| `miss_shader` | `MissShader` |
+| `intersection_shader` | `IntersectionShader` |
+| `callable_shader` | `CallableShader` |
+
+Declare `compute_shader asset;`, `pixel_shader asset;`, or the required concrete type. Its declaration determines the physical stage; the generic `shader` declaration and authored `asset.stage` field are rejected. Known stage bindings use concrete references, such as `AssetRef<PixelShader>`; heterogeneous material stage arrays use `AssetRef<IShader>`. `ShaderAssetLoader::Load<ComputeShader>(...)` derives the stage, while `LoadForStage(...)` handles genuinely dynamic stage requests.
 
 Runtime payload:
 
@@ -52,11 +71,15 @@ SPIR-V bytecode validation checks:
 
 - payload magic and supported payload version
 - non-empty entry-point name
-- byte size is at least one 32-bit word
+- bytecode contains a complete SPIR-V header
 - byte size is word-aligned
 - first word matches SPIR-V magic
+- the complete instruction stream scans within bounds
+- the exact entry point exists for the concrete physical stage
 
-The cooker asks Slang to preserve the authored entry-point spelling in SPIR-V, and the backend uses that stored spelling. Backend shader-module creation performs the deeper module check: the SPIR-V word stream must scan cleanly through bounded instructions, and the stored entry point must exist for the requested shader stage. A malformed instruction stream is reported as invalid SPIR-V rather than as a missing entry point.
+The cooker asks Slang to preserve the authored entry-point spelling in SPIR-V, and the backend uses that stored spelling. Concrete asset admission validates directly from a byte view, including unaligned payload offsets, without a temporary word copy. Failure preserves previously loaded entry-point and bytecode storage. Backend shader-module creation retains its independent module/stage check through the selected graphics API. A malformed instruction stream is reported as invalid SPIR-V rather than as a missing entry point.
+
+Archive roles remain distinct from physical types: `mesh_compute` resolves `ComputeShader` payloads, while `mesh_object_vertex` resolves a `VertexShader`. Role names do not introduce additional asset classes. Concrete shader types add no per-object stage field, duplicated bytecode, or per-frame virtual stage dispatch.
 
 ## Material
 

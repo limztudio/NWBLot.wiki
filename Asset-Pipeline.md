@@ -75,12 +75,12 @@ flowchart TD
 
 Shader assets are authored with `.nwb` metadata and Slang source. A shader asset records:
 
-- stage, such as `mesh`, `ps`, `cs`, or ray tracing stages
+- a concrete shader declaration, such as `mesh_shader asset;`, `pixel_shader asset;`, `compute_shader asset;`, or a ray tracing shader type
 - entry point
 - include roots and define value sets
 - optional numeric `ray_query` (0 or 1, default 0), plus optimization and mesh compute-shadow choices
 
-The cook step compiles Slang to SPIR-V bytecode and writes deterministic, versioned runtime shader payloads. Each payload preserves the authored entry-point spelling beside the bytecode; runtime `Shader` assets retain that entry point and bytecode, but never source strings, include roots, define combinations, or compiler state. Authors request RayQuery capability with `asset.ray_query = 1;`; the engine owns the compiler target/profile. Shader identity, paired source path, and archive stage are derived, and the fixed engine shared-mesh object vertex stage is selected internally. Authored `target_profile` and `mesh_object_vertex` fields are rejected.
+The declaration determines the physical stage. Generic `shader` declarations and authored `asset.stage` fields are rejected, including redundant matching values. The cook step compiles Slang to SPIR-V bytecode and writes deterministic, internally versioned runtime payloads shared by all concrete shader types. Each payload preserves the authored entry-point spelling beside the bytecode; `IShader` retains that entry point and bytecode, while concrete types supply the physical stage as `static constexpr s_Stage`. Runtime shader assets never retain source strings, include roots, define combinations, or compiler state. Authors request RayQuery capability with `asset.ray_query = 1;`; the engine owns the compiler target/profile. Shader identity, paired source path, and archive role are derived, and the fixed engine shared-mesh object vertex stage is selected internally. Authored `target_profile` and `mesh_object_vertex` fields are rejected.
 
 The cooker captures compiler stdout/stderr per variant. A nonzero compiler result is a cook failure with its captured diagnostics, and warnings are enabled as errors, so emitted diagnostics also prevent publication. It asks Slang to preserve the exact entry-point name in SPIR-V; runtime pipeline creation uses the recorded name rather than assuming a normalized `main` entry point.
 
@@ -88,7 +88,9 @@ Before accepting a compiler result, the cooker clears stale output, reads the ne
 
 Shared CPU/GPU shader ABI constants live under `impl/assets/graphics` in macro-only headers usable by both C++ and Slang.
 
-Shader bytecode validation is split by responsibility. The runtime `Shader` asset rejects an invalid payload header or version, an empty entry point, non-word-aligned bytecode, or a missing SPIR-V magic word before storing the decoded entry point and bytecode. The graphics backend validates the full SPIR-V word stream before creating a shader module by scanning bounded instructions and resolving that recorded entry point for the requested shader stage.
+Concrete shader admission rejects an invalid payload header or version, empty entry point, non-word-aligned bytecode, missing SPIR-V magic, malformed instruction stream, or an entry point that does not match the concrete physical stage. It reads the complete bounded stream from a byte view without assuming aligned payload storage or copying into temporary words, then publishes the decoded common state only after validation. Failure preserves any previously loaded state. The selected graphics backend retains module validation before shader creation.
+
+Archive roles do not change physical types: `mesh_compute` publishes `ComputeShader` assets, while `mesh_object_vertex` publishes a `VertexShader`. Codecs such as `ComputeShaderAssetCodec` share payload encoding and are selected by the concrete type name. Typed loaders and references derive their stage; heterogeneous calls use the explicit dynamic-stage loader. The type split adds no per-object stage storage, duplicated bytecode, or per-frame virtual stage dispatch.
 
 The material cook can also synthesize shader entries. Materials that declare `surface` get a generated G-buffer pixel shader in the cook cache; surface-authored transparent materials also get generated AVBOIT occupancy, extinction, and accumulate pixel shaders. Generated sources are prepared and compiled like other shader entries.
 
