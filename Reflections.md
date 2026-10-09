@@ -47,6 +47,8 @@ Scene metadata uploads are reused across unchanged frames. `impl/ecs_render/rayt
 
 Material surface hooks supply RGB specular F0 and perceptual roughness. These values are packed into a dedicated G-buffer target and captured for primary glass, so reflection quality is material-driven like every other shading input.
 
+Reflection temporal push data contains ten live `uint` fields (40 bytes), with unchanged offsets 0 through 36. Its CPU mirror, shared size macro and pipeline range agree; spatial postprocessing uses 32 bytes within the shared range. Removing the two unused tail words leaves emitted temporal function bodies identical. See [GPU payload packing](https://github.com/limztudio/NWBLot/blob/main/docs/gpu_payload_packing.md).
+
 ## Screen-Miss Feedback
 
 `screenFeedbackEnabled` lets stable, smooth Hybrid tiles bypass proven screen misses, with periodic probes re-testing the miss so a changed scene recovers. It is disabled by default: paired frame comparisons in the published benchmark did not establish a reduction beyond the predeclared practical threshold.
