@@ -119,6 +119,10 @@ Hardware and software caustic producers share the same optical model and accumul
 
 Diffuse global illumination uses a persistent surfel field. It can trace against the hardware TLAS through inline RayQuery or against the software scene BVH. Both backends write the same surfel records and resolve into the same screen-space irradiance textures.
 
+Spatial hash gathering and history seeding compare each resident's exact cached signed cell against the visited cell. A shared bucket alone is insufficient: hash collisions must not duplicate contributions or introduce lighting discontinuities as a receiver crosses a cell boundary. Hash build refreshes ownership from the full FP32 position each frame; spawn initializes the same cell before publishing its bucket head. Frame-start snapshots retain cells and links together with their matching heads.
+
+The live and snapshot core records retain a compiled 96-byte stride: FP32 position and normal, three FP32 `float4` SH records, full-width links and frame counters, and signed `int3` cell ownership. A shared `sampleState` encodes dead records as zero and live sample counts 0 through 65535 as count plus one. The current radius is the fixed 0.9 world units supplied by frame constants, so it needs no per-record copy; the cell size is 0.6. Reusing the existing record space removes repeated resident position-to-cell quantization without adding pool or snapshot storage. This layout preserves precision and does not by itself establish a frame-rate improvement.
+
 Surfel GI is progressive:
 
 - the spawn pass considers one candidate per 16 x 16 pixel screen tile
@@ -130,7 +134,9 @@ Surfel GI is progressive:
 
 An early capture can therefore look sparse or dim while a stable scene seeds and converges. Time improves the result only while a valid surfel backend and its resources are active. If GI preparation is unavailable, deferred lighting uses hemi-ambient for that frame; waiting does not turn a disabled path on.
 
-No fixed frame count guarantees a complete image. The smoke suite's 360-frame setting is a test warm-up point, not a renderer convergence contract. Motion, visibility changes, surfel recycling, and stochastic sampling continue to affect the field. Persistent surfel storage survives a window resize, although size-dependent resolve targets are recreated. See [Renderer Frame Flow](Renderer-Frame-Flow).
+No fixed frame count guarantees a complete image. For settled CSG/GI visual qualification, the temporal smoke fixture first reaches graphics frame 360, then renders for at least 30 steady-clock seconds before selecting and logging its actual first capture frame. Its 32 captures use the requested spacing relative to that frame. Startup preparation, compilation, and asset loading are outside the timed interval. This is a visual acquisition protocol rather than a renderer convergence contract or a requirement for every test. Motion, visibility changes, surfel recycling, and stochastic sampling continue to affect the field. Persistent surfel storage survives a window resize, although size-dependent resolve targets are recreated. See [Renderer Frame Flow](Renderer-Frame-Flow).
+
+CSG changes also require matched no-CSG performance qualification on the selected route. Feature-specific CPU snapshots, bindings, diagnostics, and GPU arrays must remain conditional on admitted CSG work; ordinary shader variants exclude unused CSG storage and constants. Compare CPU/frame time and GPU pass timings under the same resolution, scene, binary/assets, timing publication, and capture conditions after settling. A visual pass or equivalent ordinary shader output alone does not establish unchanged frame rate, and measurements on one adapter do not qualify other drivers.
 
 ## Framebuffer Capture
 

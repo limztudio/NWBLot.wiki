@@ -89,6 +89,8 @@ Payload:
 
 Skin assets do not represent an animated pose by themselves. They describe how mesh vertices are affected by skeleton joints.
 
+The runtime GPU influence record is 24 bytes with 8-byte alignment: two packed `u32` joint words at byte 0 and four FP32 weights beginning at byte 8. The Slang mirror uses `uint2 packedJoint`, `float2 weight01`, and `float2 weight23` at offsets 0, 8, and 16. Each joint retains its original 16 bits, including index 65535 when the skeleton has 65536 joints; weight packing copies the original FP32 bits, including signed zero. Upload byte sizes and structure strides use the payload type's size. This transport packing changes neither authored skin data nor the skinning equations. It reduces the influence stride from 32 to 24 bytes while preserving all four FP32 weights. Configured compiler layout and runtime checks establish the transport contract; CPU/GPU time and whole-frame performance still require matched measurements.
+
 ## ECS Skeleton Runtime
 
 Runtime skeleton state is held in ECS components:
