@@ -114,7 +114,7 @@ That order is important:
 - renderer draws the scene into deferred/transparency/composite targets
 - UI prepares an independent display-linear layer that final presentation blends with mapped scene color
 
-Testbed uses `UiLayerPresentation::Scene`: the UI contributes its layer to the renderer graph and does not submit a separate backbuffer draw or presentation. Render-pass registration order establishes preparation and skinning inputs; graph resource dependencies join the UI layer at final presentation.
+Testbed uses `UiLayerPresentation::Scene`: the UI contributes its layer to the renderer graph and does not submit a separate backbuffer draw or presentation. Render-pass registration order establishes preparation and skinning inputs; graph resource dependencies join the UI layer at final presentation. The output-layer contributor declares independent raster work and exact-generation consumption at accepted final presentation.
 
 Testbed also registers `RendererSystem` as a frame graph contributor so telemetry capture can include renderer frame-graph information.
 
