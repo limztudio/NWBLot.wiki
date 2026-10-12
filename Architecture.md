@@ -25,7 +25,7 @@ Major source roots:
 
 `global` is the shared substrate. It provides math, containers, string/storage primitives, filesystem helpers, process helpers, synchronization, compiler/platform macros, and shared texture-payload layouts (`global/texture_payload.h`) consumed by both `impl/assets_texture/` and `utilities/tex_conv`. NWBLot-owned utility, configuration, diagnostic, namespace, and shader feature macro APIs use `NWB_`, including `NWB_TEXT`, `NWB_ASSERT`, `NWB_DEBUG`, engine namespace wrappers, logging, and graphics selection. Application-owned macro APIs use their own prefix, such as `TESTBED_`. External/compiler interoperability spellings and existing `g_*` shader resource-view aliases retain their current contracts. The defining header and directory identify each macro's domain. Global utility types and functions retain their existing scopes; the common prefix does not move them into the engine namespace. Root `engine_namespace.h` alone defines `NWB_BEGIN`/`NWB_END`. Each domain reaches those macros through its own umbrella header, including `core/global.h`, rather than redefining them in `global/`.
 
-CMake emits canonical configuration macros `NWB_DEBUG`, `NWB_OPTIMIZE`, and `NWB_FINAL` directly. Project-owned C++ abstract interfaces retain the lowercase `interface` declaration annotation. `global/compile.h` supplies its portable `struct` expansion only when an external SDK has not already defined the spelling. This annotation is the current canonical contract and an intentional exception to the `NWB_` macro-prefix rule; preserve it during naming and compatibility cleanup. Ordinary aggregates and concrete implementations retain their `struct` or `class` declarations.
+CMake emits `NWB_DEBUG`, `NWB_OPTIMIZE`, and `NWB_FINAL` directly for `dbg`, `opt`, and `fin`. Project-owned C++ abstract interface definitions and forward declarations use the canonical lowercase `interface` annotation. `global/compile.h` expands it to `struct` under `#ifndef interface`, preserving an existing SDK definition. This is an intentional exception to the `NWB_` macro-prefix rule. Local push/undef/pop boundaries suspend the annotation around external Wayland headers that use `interface` as an ordinary identifier, then immediately restore it. Existing access, inheritance, destructor, virtual, lifetime, and exception contracts remain explicit. Ordinary aggregates and concrete implementations retain their `struct` or `class` declarations.
 
 The core service layer under `core/` owns reusable engine infrastructure. It does not own production scene content. Its systems are content-agnostic: assets, ECS mechanics, frame ownership, graphics abstractions, CPU and GPU task scheduling, filesystem volumes, logging, crash handling, telemetry, and common runtime utilities.
 
@@ -160,6 +160,10 @@ nwb_graphics (runtime) -> nwb_gpu_task -> nwb_graphics_backend -> nwb_cpu_task -
 ```
 
 Backend code cannot include GPU graph or graphics-runtime headers, GPU tasks cannot include the graphics runtime, and CPU tasks cannot include graphics. Tests mirror the layout under `tests/unit/task/cpu` and `tests/unit/task/gpu`; graphics tests using selected public contracts remain under `tests/unit/graphics`.
+
+### Neutral shader bytecode
+
+The neutral `nwb_shader_bytecode` target owns `core/graphics/spirv_entry_point.h` and `.cpp` and declares a public `nwb_common` dependency, alongside the standard internal target defaults. Shader asset runtime/cook targets use it for admission, and `nwb_graphics_backend` uses the same parser for module validation. Payload encoding, concrete types and codecs remain in `impl/assets_shader`; provider-specific headers remain behind graphics selection.
 
 ### `core/frame`
 

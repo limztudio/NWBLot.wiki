@@ -94,6 +94,8 @@ Dependency discovery splices continued lines and ignores commented directives. L
 
 Shared CPU/GPU shader ABI constants live under `impl/assets/graphics` in macro-only headers usable by both C++ and Slang.
 
+The neutral `nwb_shader_bytecode` target owns `core/graphics/spirv_entry_point.h` and `.cpp` and declares a public `nwb_common` dependency, alongside the standard internal target defaults. Shader asset runtime/cook targets use it for admission, and `nwb_graphics_backend` uses the same parser for module validation. Payload encoding, concrete types and codecs remain in `impl/assets_shader`; provider-specific headers remain behind graphics selection.
+
 Concrete shader admission rejects an invalid payload header or version, empty entry point, non-word-aligned bytecode, missing SPIR-V magic, malformed instruction stream, or an entry point that does not match the concrete physical stage. It reads the complete bounded stream from a byte view without assuming aligned payload storage or copying into temporary words, then publishes the decoded common state only after validation. Failure preserves any previously loaded state. The selected graphics backend retains module validation before shader creation.
 
 Archive roles do not change physical types: `mesh_compute` publishes `ComputeShader` assets, while `mesh_object_vertex` publishes a `VertexShader`. Codecs such as `ComputeShaderAssetCodec` share payload encoding and are selected by the concrete type name. Typed loaders and references derive their stage; heterogeneous calls use the explicit dynamic-stage loader. The type split adds no per-object stage storage, duplicated bytecode, or per-frame virtual stage dispatch.

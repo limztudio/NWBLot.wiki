@@ -69,7 +69,7 @@ The material system also prunes mutable material instance cache data during ECS 
 
 ## Deferred Rendering
 
-The deferred subsystem creates frame targets for scene rendering, lighting, and final composition. It owns deferred lighting and composite pipelines.
+The deferred subsystem creates frame targets for scene rendering, lighting, and final composition. It owns deferred lighting, compute composition, and Graphics presentation pipelines.
 
 Deferred lighting is material-driven through BXDF dispatch. The geometry pass packs a material shading-model id into the G-buffer, and the deferred lighting shader uses the cook-generated BXDF dispatch module to call the `.bxdf` selected by the owning material.
 
@@ -77,9 +77,9 @@ The BXDF surface contract is shared with AVBOIT accumulate shaders. Opaque light
 
 Scene camera and light data are uploaded through renderer-owned buffers. Camera state comes from scene ECS components, not from input/controller state.
 
-The composite pass samples the renderer's accumulated outputs and writes to the presentation framebuffer.
+Compute composition combines the renderer's accumulated outputs into linear `compositeColor`. The final Graphics presentation pass applies display mapping, consumes the optional Scene UI output layer, and writes to the presentation framebuffer.
 
-Deferred targets are recreated when the frame size changes. Composite pipeline creation also depends on presentation framebuffer compatibility.
+Deferred targets are recreated when the frame size changes. Final presentation pipeline creation depends on presentation framebuffer compatibility.
 
 ## HDR10 Presentation
 

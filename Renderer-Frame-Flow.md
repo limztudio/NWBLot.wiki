@@ -20,7 +20,7 @@ Validation work includes:
 2. ignore zero-size frames
 3. create or reuse graph-facing resources and prepared task recording state
 4. create or reuse deferred frame targets
-5. create deferred composite and presentation pipelines for the current presentation framebuffer
+5. create the deferred compute composition pipeline and the Graphics presentation pipeline matched to the current presentation framebuffer
 6. create AVBOIT pipelines
 7. create mesh view buffer
 8. create CSG interval peel resources
@@ -198,7 +198,7 @@ When transparent renderers and refraction or reflection work exist, the AVBOIT d
 
 After material, CSG, shadow, caustic, and surfel GI work, deferred lighting reads scene buffers, G-buffer/deferred targets, shadow visibility, caustic irradiance, and surfel indirect irradiance.
 
-The composite pass combines opaque output, reflection radiance, AVBOIT accumulation, and the refraction resolve into linear `compositeColor`. The graph places deferred lighting, composite, and the terminal presentation task on compatible physical queues while retaining their declared resource and completion dependencies. The terminal Graphics pass joins the optional premultiplied display-linear UI layer after scene mapping. SDR blends in linear Rec.709 before the presentation attachment's sRGB conversion; HDR10 blends scene and UI in linear Rec.2020 nits before one PQ encoding into the 10-bit surface. The optional lagged-lighting path instead consumes prior accepted ray-effect history; see [Frame-lagged async lighting](#frame-lagged-async-lighting) and [HDR10 Presentation](HDR10-Presentation).
+The composite pass combines opaque output, reflection radiance, AVBOIT accumulation, and the refraction resolve into linear `compositeColor`. The graph places deferred lighting, composite, and the terminal presentation task on compatible physical queues while retaining their declared resource and completion dependencies. Independent UI raster work may run separately from scene work; the terminal Graphics pass joins the optional premultiplied display-linear UI layer after scene mapping. SDR blends in linear Rec.709 before the presentation attachment's sRGB conversion; HDR10 blends scene and UI in linear Rec.2020 nits before one PQ encoding into the 10-bit surface. The optional lagged-lighting path instead consumes prior accepted ray-effect history; see [Frame-lagged async lighting](#frame-lagged-async-lighting) and [HDR10 Presentation](HDR10-Presentation).
 
 Once the frame's GPU work is recorded and submitted, device garbage collection resolves the global bindless descriptor heap's retired slots with `device.getDescriptorHeap().collectRetired()` on the live `Device&`. A slot freed during scene mutation returns to the free list only after every earlier command-buffer heap use has completed on its queue timeline or been discarded. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 
