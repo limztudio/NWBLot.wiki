@@ -79,7 +79,7 @@ Read `core/ecs/` for entity lifetime, component pools, systems, queries, message
 - `impl/ecs_model/`
 - `impl/ecs_model_renderer/`
 - `impl/ecs_render/`
-- `impl/ecs_ui/`
+- `impl/ecs_ui/` (input routing contracts in `impl/ecs_ui/toolkit/input/README.md`: identified pointer/contact providers, command press-arm/release-submit, bindings, hover, gestures, and popup policy)
 
 ## 6. Renderer Entry And Frame Pipeline
 

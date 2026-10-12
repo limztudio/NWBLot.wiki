@@ -120,7 +120,7 @@ Surface-authored transparent materials carry cook-generated AVBOIT occupancy, ex
 
 The renderer clears AVBOIT targets when transparent renderers exist or when stale transparent target data needs clearing after a previous transparent frame.
 
-Transparent materials with a surface IOR above 1.0001 also participate in camera-visible refraction. A capture pass retains one primary refractive instance per pixel and removes it from AVBOIT accumulation; a separate resolve owns its transmission through a bounded hardware TLAS trace or a screen-space depth march. See [CSG and Transparency](CSG-and-Transparency#camera-refraction).
+Transparent materials with a finite surface IOR above 1.0 also participate in camera-visible refraction (`nwbRefractionIorEligible` in `impl/assets/graphics/refraction/ior.slangi`). A capture pass retains one primary refractive instance per pixel and removes it from AVBOIT accumulation; a separate resolve owns its transmission through a bounded hardware TLAS trace or a screen-space depth march. See [CSG and Transparency](CSG-and-Transparency#camera-refraction).
 
 ## Reflections
 

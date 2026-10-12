@@ -155,7 +155,7 @@ The reflection trace mode selects how the renderer produces reflection radiance:
 
 ## Optical Volume
 
-An optical volume is authored transparent geometry with a surface IOR above 1.0001. Renderer paths transport bounded secondary transmission through it: camera refraction resolves the primary per-pixel volume, and reflections trace entry, exit, and absorption when a reflected path enters one. Coincident volume handling is shared across render paths.
+An optical volume is authored transparent geometry with a finite surface IOR above 1.0 (`nwbRefractionIorEligible` in `impl/assets/graphics/refraction/ior.slangi`). Renderer paths transport bounded secondary transmission through it: camera refraction resolves the primary per-pixel volume, and reflections trace entry, exit, and absorption when a reflected path enters one. Coincident volume handling is shared across render paths.
 
 ## Shadow Transmittance
 

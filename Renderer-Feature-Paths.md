@@ -83,7 +83,7 @@ Photon emission alternates complementary checkerboard halves of the full grid ac
 
 ## Camera Refraction
 
-Transparent materials with a surface IOR above 1.0001 participate in camera-visible refraction. A depth-tested capture retains one primary refractive instance per pixel and removes it from AVBOIT accumulation; the resolve owns its optical transmission through either the scene TLAS with bounded ray queries or a screen-space depth march. Hardware tracing and the whole feature are project toggles that default to enabled and degrade without changing capability reporting. See [CSG and Transparency](CSG-and-Transparency#camera-refraction).
+Transparent materials with a finite surface IOR above 1.0 participate in camera-visible refraction (`nwbRefractionIorEligible` in `impl/assets/graphics/refraction/ior.slangi`). A depth-tested capture retains one primary refractive instance per pixel and removes it from AVBOIT accumulation; the resolve owns its optical transmission through either the scene TLAS with bounded ray queries or a screen-space depth march. Hardware tracing and the whole feature are project toggles that default to enabled and degrade without changing capability reporting. See [CSG and Transparency](CSG-and-Transparency#camera-refraction).
 
 ## Surfel Global Illumination
 

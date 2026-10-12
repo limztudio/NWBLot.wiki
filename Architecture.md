@@ -77,7 +77,7 @@ Important ownership boundaries:
 
 `global/` contains the low-level substrate used across the repository:
 
-- scalar and SIMD math
+- scalar and SIMD math (`global/simd/`): four-lane `SIMDVectorSingle`/`SIMDVectorDouble` vectors with `SIMDMatrix`/`SIMDMatrixDouble` row-stored matrices, aligned `Float#`/`Double#` storage, and boundary-only `Load`/`Store` conversion
 - row-stored matrix conventions
 - fixed/vector/hash containers
 - string and compact string types
@@ -91,7 +91,7 @@ Important ownership boundaries:
 - synchronization and atomics
 - generic arena base classes, arena object helpers, and allocation accounting in `global/arena_base.h`, `global/arena_object.h`, and `global/arena_memory.h`; concrete arena implementations remain under `core/alloc`
 
-The public math API lives at global scope. `SIMDMatrix` stores row vectors in `v[0..3]`, translation lives in the fourth column, and vector transforms evaluate `result = M * v`. Scene transforms use decomposed position, quaternion rotation, and scale in ECS components, while asset/model transforms use explicit matrix payloads where that better matches authored data.
+The public math API lives at global scope. `SIMDMatrix` stores row vectors in `v[0..3]` (and `SIMDMatrixDouble` the binary64 counterpart), translation lives in the fourth column, and vector transforms evaluate `result = M * v`. Scene transforms use decomposed position, quaternion rotation, and scale in ECS components, while asset/model transforms use explicit matrix payloads where that better matches authored data.
 
 Generic arena foundations are intentionally part of `global`, so low-level code can use their accounting, object construction, and container-allocator propagation without taking a dependency on the higher-level `core/alloc` domain. `ArenaAllocator` propagates on container move-assignment and swap so storage keeps the arena that owns it. `core/alloc` owns the concrete global, persistent, and scratch allocator services plus heap backing. Scratch LIFO reclaim spans chunk boundaries: emptying the active chunk exposes the previous live chunk and caches the empty one for reuse. CPU and GPU execution services live in `core/task`, not in `core/alloc`.
 
