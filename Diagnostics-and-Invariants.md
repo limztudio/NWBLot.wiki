@@ -113,7 +113,7 @@ The material resource slice permits `texture2d` and `sampler` only in `material_
 
 Renderer shading remains material-driven. AVBOIT transparency stays consistent with opaque helper logic, including close-up aliasing mitigation, per-material occupancy/extinction/accumulate shading for surface-authored transparent materials, and transparent multi-object smoke regression coverage.
 
-Transparent shadow transmittance is material-driven. The hardware opaque fast pass handles opaque visibility. Staged hardware transparent evaluation and software GPU-BVH traversal use the cook-generated surface dispatch to obtain optical values and integrate RGB transmittance. Both feed the shared shadow visibility contract.
+Transparent shadow transmittance is material-driven. The hardware opaque fast pass handles opaque visibility. Staged hardware transparent evaluation and software GPU-BVH traversal use the cook-generated surface dispatch to obtain optical values and integrate RGB transmittance. Both feed the shared shadow visibility contract. The software path also supplies the hardware-frame fallback, and no-RT light-space shading resolves its supported depth-captured crossings through the same material surface contract.
 
 Refractive caustics are material-driven. Hardware RT and software GPU-BVH caustic producers should converge through the same accumulator and resolve target, and skinned refractors should use live repacked normals for trace work.
 

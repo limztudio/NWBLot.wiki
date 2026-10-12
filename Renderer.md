@@ -116,7 +116,7 @@ Transparent rendering uses AVBOIT-style passes. The renderer owns AVBOIT targets
 
 Transparent rendering stays material-driven and shares scene lighting data with the deferred path.
 
-Surface-authored transparent materials carry cook-generated AVBOIT occupancy, extinction, and accumulate pixel shaders. Those shaders evaluate the same material `.surface` hook, and the accumulate shader dispatches the material BXDF for the transparent fragment before applying AVBOIT accumulation. Transparent materials authored with explicit `shaders` use the fixed transparent shaders.
+Surface-authored transparent materials carry cook-generated AVBOIT occupancy, extinction, and accumulate pixel shaders. Those shaders evaluate the same material `.surface` hook, and the accumulate shader dispatches the material BXDF for the transparent fragment before applying AVBOIT accumulation. Transparent or refractive materials require a project `surface` hook; explicit `shaders` are allowed only for opaque, non-refractive materials.
 
 The renderer clears AVBOIT targets when transparent renderers exist or when stale transparent target data needs clearing after a previous transparent frame.
 

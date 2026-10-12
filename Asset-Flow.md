@@ -87,7 +87,7 @@ Material cooking packs:
 - typed texture and sampler asset references, their block/field identity, resource kind/source, asset-name hash, and constant-byte offset
 - stable instance identifiers
 
-When a material declares `surface` instead of explicit `shaders`, the cook generates a G-buffer pixel shader from the engine pixel-shader authoring header, the material `.bind`, and the `.surface` hook. It then assigns that generated pixel shader plus the shared engine mesh shader as the material's stage shaders.
+Transparent or refractive materials require a project `surface` hook; explicit `shaders` are allowed only for opaque, non-refractive materials. When a material declares `surface`, the cook generates a G-buffer pixel shader from the engine pixel-shader authoring header, the material `.bind`, and the `.surface` hook. It then assigns that generated pixel shader plus the shared engine mesh shader as the material's stage shaders.
 
 For transparent surface-authored materials, the cook also generates AVBOIT occupancy, extinction, and accumulate pixel shaders from the same `.bind` and `.surface` pair. Shadow paths use the cooked `surfaceDispatchId` to dispatch the surface hook for transparent occluder optical parameters, and caustic paths use the refractive material flag plus `.surface` refraction values to identify and trace refractive casters.
 

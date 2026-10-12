@@ -119,7 +119,7 @@ For transparent materials authored with `surface`, the cook also generates per-m
 - the material's generated `.bind` interface include
 - the material's `.surface` hook
 
-The transparent draw binds these generated shaders so transparent alpha, extinction, and color come from the same surface and BXDF logic as the opaque path. Transparent materials authored with explicit `shaders` receive the engine transparent shader set instead. In both cases the cooked material must contain all three AVBOIT pass references; opaque materials must contain none. The cook, material serializer, and runtime loader reject a partial set.
+The transparent draw binds these generated shaders so transparent alpha, extinction, and color come from the same surface and BXDF logic as the opaque path. Transparent or refractive materials require a project `surface` hook; explicit `shaders` are restricted to opaque, non-refractive materials. The cooked transparent material must contain all three AVBOIT pass references; opaque materials must contain none. The cook, material serializer, and runtime loader reject a partial set.
 
 ## Material Metadata
 
@@ -141,7 +141,7 @@ Material asset metadata supports these fields:
 
 `bxdf` names a project-rooted `.bxdf` lighting model. It is required at cook time and is baked into the material as a shading-model id.
 
-`shaders` maps stages to project-rooted shader assets for explicit materials. A material declares exactly one of `surface` or `shaders`.
+`shaders` maps stages to project-rooted shader assets for explicit materials. A material declares exactly one of `surface` or `shaders`; explicit stages are permitted only when both `transparent` and `refractive` are zero.
 
 `shader_variant` selects the cooked shader define combination.
 

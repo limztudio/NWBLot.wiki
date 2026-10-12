@@ -151,7 +151,7 @@ CSG qualification includes a matched scene with no CSG objects, comparing CPU/fr
 
 Transparent materials use the AVBOIT path. Material assets still drive transparent rendering; transparent rendering is not a separate untyped shader path.
 
-For surface-authored transparent materials, the cook generates transparent occupancy, extinction, and accumulate pixel shaders from the same `.bind` and `.surface` pair. The accumulate shader rejects unused fragments before material evaluation, then evaluates the material `.surface` hook, builds a BXDF surface, and dispatches the material's `.bxdf` before applying AVBOIT accumulation. Explicit-shader transparent materials receive the engine fixed transparent shader set. A cooked transparent material must carry all three AVBOIT shader references, while an opaque material carries none; build, serialization, and load validation reject a partial set.
+For surface-authored transparent materials, the cook generates transparent occupancy, extinction, and accumulate pixel shaders from the same `.bind` and `.surface` pair. The accumulate shader rejects unused fragments before material evaluation, then evaluates the material `.surface` hook, builds a BXDF surface, and dispatches the material's `.bxdf` before applying AVBOIT accumulation. Transparent or refractive materials require a project `surface` hook. Explicit stage maps are accepted only for opaque, non-refractive materials. A cooked transparent material must carry all three AVBOIT shader references, while an opaque material carries none; build, serialization, and load validation reject a partial set.
 
 AVBOIT resources include:
 
