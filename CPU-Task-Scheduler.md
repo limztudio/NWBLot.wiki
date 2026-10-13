@@ -4,13 +4,11 @@
 
 `CpuTaskScheduler` is a peer of `GpuTaskScheduler`. CPU completion does not imply GPU completion. GPU resource readiness continues to use the GPU runtime's submission and device-wait contracts. See [GPU Task Graph](GPU-Task-Graph) for GPU recording, packets, and acceptance.
 
-The retired `Alloc::ThreadPool`, `Alloc::JobSystem`, scheduler facades, and 64-bit affinity-mask APIs are gone. Do not restore them as compatibility surfaces.
-
 ## Task Contract
 
 Include `<core/task/cpu/scheduler.h>` and link `nwb_cpu_task`. Allocator primitives remain in `core/alloc`. Scheduler arena identities live in `core/task/cpu/arena_names.h`:
 
-- core/task/cpu/scheduler (the former core/task/cpu/dependencies arena identity is gone; `core/task/cpu/arena_names.h` now exposes only `TaskArenaScope::s_CpuTaskScheduler`)
+- `core/task/cpu/scheduler`, exposed by `TaskArenaScope::s_CpuTaskScheduler` in `core/task/cpu/arena_names.h`
 
 `CpuTaskOptions` declare cost, priority, and execution target independently:
 
@@ -78,7 +76,7 @@ Use bounded batches or `parallelFor` for fine-grained collections. Individual ti
 
 ## ECS And Graphics
 
-ECS preparation remains a serial caller phase because preparation can create entities and change component storage. Updates are dependency tasks: every conflicting component access preserves system registration order; read/read accesses can overlap. UI updates explicitly target the main thread. `View::parallelEach` takes a `CpuTaskScope` rather than a retired pool.
+ECS preparation remains a serial caller phase because preparation can create entities and change component storage. Updates are dependency tasks: every conflicting component access preserves system registration order; read/read accesses can overlap. UI updates explicitly target the main thread. `View::parallelEach` takes the owning `CpuTaskScope`.
 
 `GraphicsRuntime` borrows the frame-owned CPU and GPU schedulers. It binds the GPU scheduler after device creation and before resource-validation callbacks, joins GPU work before invalidation, and detaches before device destruction. A failed detach leaves the device binding intact. Swap-chain resizing keeps the same binding.
 
@@ -106,7 +104,7 @@ Frame CPU perf capture enables scheduler profiling automatically. `Perf::Collect
 - `core/graphics/runtime/runtime.h`: borrowed schedulers and GPU device attach/detach
 - `core/perf/cpu_task_profile.h`: owner-thread profile drain into perf timing
 - `global/cpu_topology.h`: processor discovery and placement
-- `docs/cpu_task_scheduler.md`: local verification and measurement notes
+- `docs/cpu_task_scheduler.md`: scheduler contracts, profiling, and verification procedures
 - `tests/unit/task/cpu/`: `nwb_cpu_task_tests`
 
 See [Runtime and ECS](Runtime-and-ECS) for world ticking, [Frame Life Cycle](Frame-Life-Cycle) for startup and shutdown, and [GPU Task Graph](GPU-Task-Graph) for GPU submission.

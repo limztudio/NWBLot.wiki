@@ -236,7 +236,7 @@ CSG shape cooking can emit generated include files so renderer shaders can evalu
 
 ## Asset Pipeline Stages
 
-The retired combined cooker executable is gone. Cooking is three independent tools plus `pipeline/launch.py`:
+Cooking uses three independent tools coordinated by `pipeline/launch.py`:
 
 1. `dependency_computer` returns its inputs unchanged by default, preserving order and duplicates. With `--include-skin-dependencies`, it resolves selected UI skins against the asset roots and adds their referenced texture provider files once; general transitive dependency expansion is not implemented. Its `--output` is a UTF-8 file containing one input per line. The pipeline launcher discovers selected `.nwb` files before invoking this stage and forwards the optional skin dependency flag.
 2. `asset_builder` compiles selected `.nwb` assets into standalone `.nwba` artifacts and an `assets.list` manifest. It does not expand dependencies; related assets required by metadata validation must be included in the inputs. `--asset-root` values under `impl` use the `engine/` virtual namespace; other roots use `project/`. The only supported `--asset-type` is `graphics` (an empty type is accepted as graphics).

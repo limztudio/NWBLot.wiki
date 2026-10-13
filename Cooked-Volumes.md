@@ -42,7 +42,7 @@ This avoids leaving partially written runtime assets in the final `res` director
 - `volume_build.h` provides `BuildVolume` for the all-in-memory case: write a supplied file map into an isolated staged volume, flush it, then publish it.
 - `volume_staging.h` owns stage-directory cleanup plus staged-segment promotion, backup, and rollback behavior.
 
-The retired `VolumeSession` wrapper is gone. The loader mounts through `CreateFilesystem`. The gatherer constructs `VolumeFileSystem` directly for `CookWrite` staging because a pack manifest can stream both in-memory payloads and validated object-cache payloads without first materializing one generic file map. See [Filesystem](Filesystem).
+The loader mounts through `CreateFilesystem`. The gatherer constructs `VolumeFileSystem` directly for `CookWrite` staging because a pack manifest can stream both in-memory payloads and validated object-cache payloads without first materializing one generic file map. See [Filesystem](Filesystem).
 
 ## Cook-Write Call Semantics
 

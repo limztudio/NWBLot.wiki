@@ -67,7 +67,7 @@ CPU cost, priority, and main-thread targeting are independent `CpuTaskOptions`. 
 
 Unexpected native-worker exceptions terminate at the native thread. The CPU scheduler does not capture, store, or defer them. Inline or caller-thread failures unwind to the shared application-entry boundary. Normal owner teardown joins outstanding work; during an existing exception unwind, loader, frame, graphics, and tool owners use callback-free `drain()` so the original exception reaches the application-entry boundary.
 
-The retired `Alloc::ThreadPool` and `Alloc::JobSystem` APIs are gone. Do not restore split graphics/project pools or affinity-mask scheduling.
+Graphics, projects, and ECS systems borrow the shared schedulers rather than owning independent worker pools.
 
 ## ECS Infrastructure
 

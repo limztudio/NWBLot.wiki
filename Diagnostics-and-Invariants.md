@@ -12,7 +12,7 @@ Name-symbol decoding is a logger-server responsibility. Build-mode executables m
 
 ## Produced values and expected failures
 
-Global `Expected<T, E>`, `Unexpected<E>` and `MakeUnexpected(error)` from `global/expected.h` define fallible producer results. The default error is empty `Failure`; meaningful domain enums, `ErrorCode`, diagnostic aggregates and guaranteed borrowed error text remain explicit. Return answers, owned candidates and coherent reports directly, and check admission before value/error access. Successful false, zero, empty and documented no-work values remain valid. Preserve supplied arenas, borrowed lifetimes, publication/partial-progress semantics, complete `noexcept` contracts and terminal exception unwinding. Genuine buffer reuse, lifecycle mutation and required SDK/callback signatures remain in/out contracts; fallible mutators can return `Expected<void, E>`. Retired status-plus-answer/error overloads and adapters are removed with all callers migrated. First-party builds require actual C++23-or-newer `std::expected` library support. See the [source result guide](https://github.com/limztudio/NWBLot/blob/main/docs/expected_results.md).
+Global `Expected<T, E>`, `Unexpected<E>` and `MakeUnexpected(error)` from `global/expected.h` define fallible producer results. The default error is empty `Failure`; meaningful domain enums, `ErrorCode`, diagnostic aggregates and guaranteed borrowed error text remain explicit. Return answers, owned candidates and coherent reports directly, and check admission before value/error access. Successful false, zero, empty and documented no-work values remain valid. Preserve supplied arenas, borrowed lifetimes, publication/partial-progress semantics, complete `noexcept` contracts and terminal exception unwinding. Genuine buffer reuse, lifecycle mutation and required SDK/callback signatures remain in/out contracts; fallible mutators can return `Expected<void, E>`. First-party builds require actual C++23-or-newer `std::expected` library support. See the [source result guide](https://github.com/limztudio/NWBLot/blob/main/docs/expected_results.md).
 
 ## Exception Boundaries
 
@@ -89,7 +89,7 @@ First-party code uses project wrappers from `global/` for standard-library facil
 
 `CpuTaskScheduler` does not capture, store, or defer worker exceptions. Unexpected native-worker failures terminate at the native thread. Inline or caller-thread failures unwind to the application-entry boundary. The owning boundary still joins outside of a task whose completion is required by the wait.
 
-`drain()` is `noexcept` teardown: it stops admission, skips queued callbacks, and waits for outstanding work without observers. A task cannot wait on itself, an ancestor, dependent work that needs its completion, or a scope containing any ancestor. Use `cancel()` plus `wait()` for ordinary scope cancellation; scope `drain()` aborts the shared service because application unwind is terminal. The retired `ThreadPool` and `JobSystem` APIs are gone. See [CPU Task Scheduler](CPU-Task-Scheduler).
+`drain()` is `noexcept` teardown: it stops admission, skips queued callbacks, and waits for outstanding work without observers. A task cannot wait on itself, an ancestor, dependent work that needs its completion, or a scope containing any ancestor. Use `cancel()` plus `wait()` for ordinary scope cancellation; scope `drain()` aborts the shared service because application unwind is terminal. See [CPU Task Scheduler](CPU-Task-Scheduler).
 
 ## Material Invariants
 

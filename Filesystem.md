@@ -1,6 +1,6 @@
 # Filesystem
 
-Runtime asset bytes, shader-archive records, pipeline-cache persistence, and asset gathering all go through `NWB::Core::Filesystem::IFilesystem`. The default implementation is `VolumeFileSystem`, which reads and writes the engine's segmented volume format. The retired `VolumeSession` wrapper is gone.
+Runtime asset bytes, shader-archive records, pipeline-cache persistence, and asset gathering all go through `NWB::Core::Filesystem::IFilesystem`. The default implementation is `VolumeFileSystem`, which reads and writes the engine's segmented volume format.
 
 Host source-file discovery and compiler/cache scratch files continue to use the platform-independent helpers under `global/filesystem`. Those helpers are not virtual runtime asset namespaces.
 

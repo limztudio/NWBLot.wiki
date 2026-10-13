@@ -76,6 +76,8 @@ The compiler keeps all declared and inferred dependency reasons for diagnostics,
 
 Conditional recovery tasks contribute zero estimated normal overlap and queue load because they execute only after normal work fails. Their declarations, legal queue requirements, and accepted-frontier joins still apply.
 
+Resource-range planning can complete first-use selection when the first indexed predecessor fully covers the requested range, after validating the selected history bounds. It preserves source and fragment order and rejects malformed selected prefixes rather than scanning past them to find coverage. Covered terminal states do not add redundant bounds to the result. Scratch storage follows the operation lifetime, including fragmented fan-in.
+
 Queue placement is deterministic for the current device topology. Capability requirements remain mandatory; direct dependency affinity, queue load, and ownership-transfer cost are scoring inputs rather than alternate synchronization rules. A compiled or recorded graph is bound to one device generation, so a retired or unavailable physical queue cannot be reused after device recreation.
 
 Packetization preserves an explicitly requested merge when it is legal. A merge across a consumer frontier requires an explicit immediate-successor opt-in; consumers then wait for the complete packet, while resource transitions and timing remain per task. The optional frontier-scored policy may merge a cheap immediate same-queue successor only when doing so does not hide a cross-queue consumer signal point. This lets a dependent queue begin after its true producer instead of waiting for unrelated same-queue tail work.
@@ -133,10 +135,6 @@ Packet count and queue placement are compiler results. A dedicated topology can 
 
 Output-layer contributors declare independent raster work and an exact produced color version consumed by the final output consumer. Presentation contributors append final Graphics work before the terminal presentation endpoint. Accepted final consumption retires the exact CPU output-layer generation. Acceptance is not GPU completion: output texture, descriptor, and backing versions remain retained through the final-consumer token until GPU completion. Slot reuse also requires completion of every accepted upload, clear, and raster prefix. A rejected or unsubmitted final consumer leaves the immutable CPU generation pending for retry. Timing is packet-owned, so telemetry follows the compiled packet identity and actual queue route. Queue-assignment scoring terms stay independently visible in `timing_feedback.h` so they can be inspected without becoming part of graph correctness. Duration histories remain route-specific, while a Graphics-to-Compute-to-Graphics sequence updates one shared switch timeline.
 
-### Recorded renderer qualification: 2026-10-06
-
-A separate current version-10 telemetry capture of the final M4 workload recorded 103 tasks and 12 accepted submissions, including 27 tasks in two dedicated Compute packets. The accepted wait partition included two emitted timeline waits and three inherited elisions; one additional compiled recovery packet was not executed. These counts describe one completed diagnostic frame, not a fixed topology guarantee. Three serial final Optimize M4 repeats passed the unchanged +3% critical-path gate, with deltas -6.414%, +1.184%, and +0.202%; the original frozen binary failed five recorded repeats. See [Diagnostics and Telemetry](Diagnostics-and-Telemetry#recorded-qualification-2026-10-06) for the workload, measured values, variation, and limits.
-
 ## Acceptance And Recovery
 
 A graph transaction binds one exact graph generation, compiled plan, recording-attempt generation, and transaction reset generation. Every packet in that attempt must become terminal as Accepted or Rejected before the binding can resolve or the transaction can reset. Transaction reset builds replacement packet, accepted-frontier, and external-handoff storage off to the side, then publishes it through non-throwing moves and sets validity last; allocation failure therefore leaves the prior transaction intact.
@@ -190,7 +188,7 @@ Combined depth/stencil uploads select exactly one `Depth` or `Stencil` aspect an
 - `core/task/gpu/packet_runtime*.cpp` and `packet_runtime_internal.h`: preflight, recording, concurrent submission, transactions, and rejection, with the exception finalizer in `packet_runtime_exception_finalizer.cpp`; artifact operations live in `packet_runtime_artifact_operation.cpp`, the recording/submission gate split across `packet_runtime_submission_gate.cpp` and `packet_runtime_recorded_graph.cpp`
 - `core/task/gpu/persistent_state.*`: graph state carried across frames; the accepted snapshot supports in-place same-arena self-filtering via `replaceResourceSubset` (retain new live handles, then compact the snapshot — no cross-cache copy)
 - `core/task/gpu/timing_feedback.h`: queue-assignment scores and route-specific timing history
-- `core/task/gpu/README.md`: buffer byte-range contract; the partial-DAG benchmark map now references `tests/unit/task/gpu/task_graph_queue_partial_dag_tests.cpp`, with compiler benchmark fixtures kept under `tests/`
+- `core/task/gpu/README.md`: buffer byte-range contract; the partial-DAG benchmark map references `tests/unit/task/gpu/task_graph_queue_partial_dag_tests.cpp`, with compiler benchmark fixtures kept under `tests/`
 - `core/graphics/backend_selection/backend.h` and the narrow selected concern headers: concrete device and resource operations behind compile-time selection
 - `core/graphics/rhi/resource.h`: `BufferRange`
 - `core/graphics/rhi/resource_state_selection.h`: operation-owned resource membership

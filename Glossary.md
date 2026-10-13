@@ -37,7 +37,7 @@ The asset pipeline converts authored assets into cooked assets. In this reposito
 - `asset_gatherer` packages those artifacts into the published `graphics` volume
 - `pipeline/launch.py`, discovered as the `pipeline` launcher command, runs the three stages in order
 
-The pipeline validates metadata, compiles shader language, packs binary payloads, and writes cooked volume data. The retired `nwb_resource_cooker` executable is gone.
+The pipeline validates metadata, compiles shader language, packs binary payloads, and writes cooked volume data.
 
 ## Volume
 
@@ -83,7 +83,7 @@ Project code supplies callbacks, creates an ECS world, registers systems, and de
 
 ## CPU Task Scheduler
 
-`CpuTaskScheduler` is the shared CPU execution service owned by `Frame`. Systems own `CpuTaskScope` lifetimes and borrow the scheduler. Cost, priority, and main-thread targeting are independent options. Ready queues accept concurrent producers from any thread. Completion includes descendants and capture retirement. The retired `ThreadPool` and `JobSystem` APIs are gone. See [CPU Task Scheduler](CPU-Task-Scheduler).
+`CpuTaskScheduler` is the shared CPU execution service owned by `Frame`. Systems own `CpuTaskScope` lifetimes and borrow the scheduler. Cost, priority, and main-thread targeting are independent options. Ready queues accept concurrent producers from any thread. Completion includes descendants and capture retirement. See [CPU Task Scheduler](CPU-Task-Scheduler).
 
 ## GPU Task Scheduler
 

@@ -179,7 +179,7 @@ Project material interfaces, surfaces, and BXDFs are under project asset roots s
 
 ## 10. Tests As Contracts
 
-Unit tests exercise concrete edge cases and regressions; routine success checks and source-text wiring assertions are removed. Integration/smoke suites retain actual CLI and runtime workflows, and disabled benchmarks remain explicit performance workloads. `.helper/standard.md` section 20 defines the scope.
+Unit tests exercise concrete edge cases and regressions; routine success checks and source-text wiring assertions fall outside that scope. Integration/smoke suites retain actual CLI and runtime workflows, and disabled benchmarks remain explicit performance workloads. `.helper/standard.md` section 20 defines the scope.
 
 Useful entry points:
 
@@ -187,12 +187,13 @@ Useful entry points:
 - `tests/unit/task/gpu/`: GPU task graph, buffer ranges, packets, and compiler policy
 - `tests/unit/graphics/`: selected public presentation receipts, device-creation and cooperative-vector bounds, resource-sharing input validation, crash markers, and GPU timing
 - `tests/unit/ecs_graphics/`: executable renderer ownership, stale-generation, aliasing, cancellation, and failure-recovery regressions
-- `tests/smoke/REFLECTION_OPTICAL_EXPERIMENT.md`, `tests/smoke/RENDERER_OPTIMIZATION_STEPS.md`, and `tests/RENDERER_VALIDATION.md`: the rejected optical-appearance experiment, the stepwise renderer optimization record (temporal omission, spatial tile eligibility, accepted optical-upload reuse, coverage-atomic rejection, source-frame-bound correction, frozen A/B benchmark), and the September 12 renderer error cleanup
+- `tests/smoke/REFLECTION.md` and `tests/smoke/reflection_smoke.py`: reflection capture contracts, routes, filters, and optical fixture checks
+- `tests/smoke/renderer_ab_benchmark.py` and `tests/integration/renderer_ab_benchmark_tests.py`: frozen paired workloads, timing admission, completed-sample normalization, and control-equivalence checks
 - `tests/unit/filesystem/`: `IFilesystem` and factory mounts
 - `tests/integration/pipeline_cli_tests.py`: pipeline launcher and tool CLI
 - `tests/integration/assets_graphics/`: material, texture, shader, model, and cook contracts
 - `tests/smoke/`: windowed renderer and capture paths
-- `docs/large_source_domain_review.md`: the whole-source domain review of all 72 first-party files >= 30KB (no `.inl` splits remain); `.helper/standard.md` section 18 is the governing split policy
+- `.helper/standard.md` section 18: source ownership and focused domain boundaries
 
 ## First Complete Pass
 
