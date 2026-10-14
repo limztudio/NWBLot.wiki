@@ -66,12 +66,14 @@ Manifest entries have two source kinds:
 Registry-backed typed assets use the object-cache path. Each serialized asset is written under:
 
 ```text
-<cache>/<configuration>/objects/<asset-type-hash>/v2_<cook-key>__<payload-hash>__<payload-size>.nwbobj
+<cache>/<configuration>/objects/<asset-type-hash-lanes>/<payload-size>_<asset-type-hash-lanes>/v2_<cook-key-hash><payload-hash>.nwbobj
 ```
+
+Compact paths encode asset-type hash lanes directly across a two-level directory; the cook key folds every lane and the complete payload identity. The header validation checks the complete asset-type hash before reusing a cached file.
 
 The object file contains a small header followed by the serialized asset payload. The header records the asset type hash, payload size, payload hash, and cook-key hash. Repeated cooks reuse the same object path when the serialized bytes and cook key are unchanged; changed payloads produce a new object path. The volume writer reads the object file back, verifies the identity against the manifest entry, and only then pushes the payload into the staged volume.
 
-Standalone builder outputs are `.nwba` files plus `assets.list`. Artifact names include the virtual-path hash and payload hash. `assets.list` contains relative filenames for only the current successful build and is published after all artifacts have been written, so failed builds leave the previous manifest intact.
+Standalone builder outputs are `.nwba` files plus `assets.list`. Artifact names combine a compact hexadecimal slot with payload and cook hashes. The builder reuses byte-identical artifacts and advances past occupied slots with different contents, preserving artifacts referenced by an earlier manifest. `assets.list` contains relative filenames for only the current successful build and is published after all artifacts have been written, so failed builds leave the previous manifest intact.
 
 ## Volume Segment Naming
 

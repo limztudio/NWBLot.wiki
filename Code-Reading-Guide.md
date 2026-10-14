@@ -179,7 +179,7 @@ Project material interfaces, surfaces, and BXDFs are under project asset roots s
 
 ## 10. Tests As Contracts
 
-Unit tests exercise concrete edge cases and regressions; routine success checks and source-text wiring assertions fall outside that scope. Integration/smoke suites retain actual CLI and runtime workflows, and disabled benchmarks remain explicit performance workloads. `.helper/standard.md` section 20 defines the scope.
+Unit tests exercise concrete edge cases and regressions; routine success checks and source-text wiring assertions fall outside that scope. Integration/smoke suites retain actual CLI and runtime workflows, and standalone benchmark executables remain explicit performance workloads under `tests/performance/` and `tests/smoke/`. `.helper/standard.md` section 20 defines the scope.
 
 Useful entry points:
 
