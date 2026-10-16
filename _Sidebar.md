@@ -7,6 +7,7 @@
 - [Start Here](Start-Here)
 - [Build and Verification](Build-and-Verification)
 - [Platform and GPU Support](Platform-and-GPU-Support)
+- [Graphics Device Selection](Graphics-Device-Selection)
 - [Testbed](Testbed)
 - [Glossary](Glossary)
 - [Code Reading Guide](Code-Reading-Guide)

@@ -18,7 +18,7 @@ Always-required extensions are:
 
 A windowed device additionally requires the platform surface extensions and `VK_KHR_swapchain`. A headless device does not require presentation support.
 
-Windowed runtime selection rejects CPU/software Vulkan adapters. Headless validation may use a CPU adapter when it satisfies the requested headless contract.
+With `DeviceCreationParameters::adapterIndex == -1`, initialization takes the first compatible discrete GPU immediately; otherwise it records the first compatible non-CPU device and the first compatible CPU device and prefers hardware over software regardless of enumeration order, so a software device never hides a compatible integrated or virtual GPU. The policy applies to both headless and windowed devices: windowed rendering may now use a compatible CPU device, and an explicitly requested adapter index restricts selection to that adapter without silent substitution.
 
 The `descriptorBuffer` feature is mandatory. Descriptor buffers are the renderer's only descriptor transport; there is no classic descriptor-set fallback. The bindless path also requires buffer device address, descriptor indexing, runtime descriptor arrays, non-uniform sampled-image and storage-buffer indexing, and scalar block layout. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 

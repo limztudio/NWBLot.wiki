@@ -47,6 +47,7 @@ On Windows ARM64, native mesh shaders are disabled by default. Eligible engine m
 ## Rendering
 
 - [Renderer](Renderer): subsystem overview and data flow.
+- [Graphics Device Selection](Graphics-Device-Selection): hardware preference, CPU fallback, descriptor reservations, and software-rendering verification.
 - [Renderer Frame Flow](Renderer-Frame-Flow): preparation, declaration, recording, submission, and presentation.
 - [Renderer Feature Paths](Renderer-Feature-Paths): mesh, ray, shadow, caustic, and surfel-GI selection.
 - [GPU Task Graph](GPU-Task-Graph): GPU scheduler, dependency analysis, physical queues, packets, barriers, byte ranges, and recovery.

@@ -15,7 +15,7 @@ Device selection requires the descriptor-buffer feature and command entry points
 
 `descriptorBindingPartiallyBound` and `descriptorBindingVariableDescriptorCount` are not part of the required feature floor.
 
-`DescriptorBufferManager` owns persistently mapped resource and sampler segments. It obtains driver-sized bytes through `vkGetDescriptorEXT`, suballocates aligned blocks, binds the segments with `vkCmdBindDescriptorBuffersEXT`, and selects blocks with `vkCmdSetDescriptorBufferOffsetsEXT`.
+`DescriptorBufferManager` owns persistently mapped resource and sampler segments starting from bounded working-size reservations. Before the first heap allocation it reserves the exact driver-reported descriptor-set layout footprints (aligned, including every immutable in-flight TLAS generation); a larger driver representation can grow the initial reservation without reducing configured descriptor capacity, but capacity cannot change after either segment has published an allocation in the current generation. It obtains driver-sized bytes through `vkGetDescriptorEXT`, suballocates aligned blocks, binds the segments with `vkCmdBindDescriptorBuffersEXT`, and selects blocks with `vkCmdSetDescriptorBufferOffsetsEXT`. See [Graphics Device Selection](Graphics-Device-Selection) for the reservation contract.
 
 There is no classic descriptor-set, descriptor-pool, update-after-bind, or variable-count transport in renderer code.
 

@@ -158,9 +158,7 @@ Material runtime payloads contain:
 
 ## Texture Assets
 
-A texture source is a `texture asset;` `.nwb` file paired with a same-directory raw UASTC `.tex` sidecar. Authors choose `format` (`uastc_ldr_4x4` or `uastc_hdr_4x4`), dimension, base width/height, and the `data` filename; only volumes declare depth. LDR additionally declares color space and alpha presence. HDR declares opaque, constant, or separate UASTC LDR alpha, with a value only for constant alpha; linear color space and alpha presence follow that mode.
-
-The `impl/assets_texture` cooker derives fixed block geometry, the complete contiguous mip chain, slice counts, offsets, sizes, and the HDR alpha range, then checks the exact sidecar byte count before serializing a typed `Texture` payload. A separate HDR mask must trail RGB and mirror its mip/slice layout exactly. Metadata rejects fixed layout/address fields, mip records/counts, redundant HDR flags, and version/revision fields; internal binary versions remain codec contracts.
+A texture source is a `texture asset;` `.nwb` file paired with an implicit same-directory, same-basename raw linear UASTC `.tex` sidecar. Authors choose `format` (`uastc_ldr_4x4` or `uastc_hdr_4x4`), `dimension`, `resolution`, and `alpha_mode`; the `.tex` filename is never authored. The `impl/assets_texture` cooker derives the complete contiguous mip chain from the resolution, checks the exact sidecar byte count without image conversion or re-encoding, and serializes a typed `Texture` payload. A separate HDR alpha stream must trail RGB and mirror its mip/slice layout exactly. Metadata rejects source color-space flags, filename/width/height/depth fields, fixed layout/address fields, mip records/counts, sampler fields, and version/revision fields; internal binary versions remain codec contracts.
 
 The current source contract supports `2d`, `cube`, and `volume` dimensions. Cube textures preserve six faces in `+X, -X, +Y, -Y, +Z, -Z` order; volume textures preserve ascending Z slices and reduce depth with each mip. See [Texture Conversion](Texture-Conversion) for authoring commands and the complete metadata contract.
 
