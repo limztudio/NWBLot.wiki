@@ -125,7 +125,7 @@ Runtime renderer code resolves shaders through this archive instead of compiling
 
 ## Material Interface
 
-A material interface describes typed shader/material parameters. In the current material path, binding uses generated typed `.bind` helpers at binding `6`.
+A material interface describes typed shader/material parameters. In the current material path, binding uses generated typed `.bind` helpers over the global descriptor heap (resource set 0, storage-buffer table).
 
 Material and shader interface names must match, and stable authored instance identifiers are part of the contract.
 

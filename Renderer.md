@@ -203,15 +203,15 @@ The field is progressive rather than a single-frame result. A stable scene impro
 
 The graphics layer exposes active feature queries for meshlets, ray query, acceleration structures, ray tracing pipelines, variable rate shading, shader specializations, subgroup lane counts, cooperative vector support, and advanced ray tracing extensions.
 
-Windowed Vulkan initialization rejects CPU-type devices (`VK_PHYSICAL_DEVICE_TYPE_CPU`), which is how software rasterizers such as lavapipe are excluded; there is no by-name check. Native mesh-shader mode remains disabled on devices where the required hardware features are unavailable.
+Windowed Vulkan initialization prefers hardware devices but admits a compatible CPU device as a fallback (hardware-first, never hidden by enumeration order); there is no by-name check. Native mesh-shader mode remains disabled on devices where the required hardware features are unavailable.
 
 ## Material Binding
 
-Material and shader parameter binding is typed-only at binding `6` using generated typed `.bind` helpers. Shaders that include a generated material bind require `NWB_MATERIAL_TYPED_BINDING == 1`.
+Material and shader parameter binding is typed-only through generated typed `.bind` helpers over the global descriptor heap (resource set 0, storage-buffer table). Shaders that include a generated material bind require `NWB_MATERIAL_TYPED_BINDING == 1`.
 
 In generated materials, the pixel shader is the stage that reads typed material data through the `.surface` hook. The shared mesh shader stays generic and interface-free.
 
-The renderer enforces material or shader interface-name matches with stable authored instance identifiers. Typed material data uses binding `6`; string fallback material lookup is unsupported.
+The renderer enforces material or shader interface-name matches with stable authored instance identifiers. Typed material words are addressed by the per-frame material-typed heap slot; string fallback material lookup is unsupported.
 
 Push-constant layouts and heap handles are prepared before draw command recording. Draw code uses the prepared heap-slot contexts and asserts typed upload invariants instead of creating descriptor state inside the draw loop.
 

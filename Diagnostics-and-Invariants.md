@@ -55,15 +55,15 @@ Several current engine rules matter when changing code:
 - Runtime asset bytes go through `IFilesystem`. Do not restore `VolumeSession` or mount cooked volumes by scanning source directories.
 - Shared CPU/GPU shader ABI constants live under `impl/assets/graphics` in macro-only headers usable by C++ and Slang.
 - Material parameters are schema-driven by `.bind` files and typed generated accessors.
-- Material and shader parameter binding is typed-only at binding `6`.
+- Material and shader parameter binding is typed-only through generated `.bind` helpers over the global descriptor heap (resource set 0, storage-buffer table).
 - Shaders that include a generated material bind require `NWB_MATERIAL_TYPED_BINDING == 1`.
-- Generated typed material accessors at binding `6` are the renderer's material-binding interface.
+- Generated typed material accessors over the heap material-typed lane are the renderer's material-binding interface.
 - ECS infrastructure stays generic; production scene/content components live in `impl`.
 - Renderer camera state comes from scene camera components, not input/controller components.
 - `GraphicsRuntime` owns a required backend for its lifetime; required local device access is treated as an invariant.
 - `Frame` owns one `CpuTaskScheduler` and one `GpuTaskScheduler`. Subsystems borrow those services; do not restore `ThreadPool`, `JobSystem`, or private worker pools.
 - Vulkan feature reporting must reflect enabled feature structs and loaded function pointers, not only extension names.
-- CPU/software Vulkan devices are rejected for windowed runtime initialization.
+- Windowed rendering admits a compatible CPU device with hardware preference; it does not reject software devices outright. See [Platform and GPU Support](Platform-and-GPU-Support).
 - Asset and shader authored text files use CRLF line endings in the repository.
 - Configure and build through `python -m launcher`, then run the matching CTest preset with the platform prerequisites listed in [Build and Verification](Build-and-Verification).
 - Project code should request shutdown through `ProjectRuntimeContext::requestQuit`.

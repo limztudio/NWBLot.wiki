@@ -135,7 +135,7 @@ The transparent AVBOIT shader set is an atomic material contract: a transparent 
 
 Material-authored policy paths are project-rooted: `interface`, `surface`, `bxdf`, and explicit stage `shaders` use the `project/` virtual root and are resolved against the supplied asset roots during graphics volume preparation. Generated engine shader pieces are assigned by the cook rather than authored through material metadata.
 
-Typed material data is packed into deterministic block bytes. Static resource fields begin as zero slot words and are patched in a renderer-owned working copy after the referenced texture or sampler assets are resolved into the global descriptor heap. Runtime rendering binds material typed storage through generated typed accessors at binding `6`.
+Typed material data is packed into deterministic block bytes. Static resource fields begin as zero slot words and are patched in a renderer-owned working copy after the referenced texture or sampler assets are resolved into the global descriptor heap. Runtime rendering binds material typed storage through generated typed accessors over the global descriptor heap (resource set 0, storage-buffer table).
 
 Material metadata fields are defined by `impl/assets_material/metadata.h`.
 

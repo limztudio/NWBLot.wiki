@@ -231,7 +231,7 @@ flowchart LR
     Archive["Shader archive index"]
     MaterialAsset["Material asset"]
     Runtime["Runtime renderer"]
-    Binding["Typed binding 6"]
+    Binding["Typed material heap words"]
 
     ShaderSource --> ShaderCook
     ShaderMeta --> ShaderCook --> Archive --> Runtime
@@ -281,7 +281,7 @@ Half fields are packed as 16-bit values. Typed blocks are padded to the material
 
 ## Runtime Material Binding
 
-Material and shader parameter binding is typed-only at binding `6`.
+Material and shader parameter binding is typed-only through generated typed `.bind` helpers over the global descriptor heap (resource set 0, storage-buffer table).
 
 The renderer requires:
 
@@ -292,7 +292,7 @@ The renderer requires:
 
 In the generated material path, the pixel shader reads typed material data through the `.surface` hook and therefore carries the typed material bind. The shared mesh shader is generic and interface-free.
 
-Generated typed accessors at binding `6` are the renderer's material-binding path.
+Generated typed accessors over the heap material-typed lane are the renderer's material-binding path.
 
 ## Material Instances
 

@@ -66,7 +66,7 @@ Validation examples:
 - texture metadata selects UASTC LDR or HDR, `resolution`, and `alpha_mode` for its implicit same-basename `.tex` sidecar; the cooker derives the complete mip layout, and a variable HDR alpha stream must mirror RGB
 - shader dependencies must resolve through stable asset roots
 
-For material binding, the current path is typed-only at binding `6`. Generated typed `.bind` helpers are part of the contract. Shaders that include a generated material bind receive `NWB_MATERIAL_TYPED_BINDING == 1`; in the generated material path this is the pixel shader, while the shared mesh shader stays interface-free.
+For material binding, the current path is typed-only through generated typed `.bind` helpers over the global descriptor heap (resource set 0, storage-buffer table). Shaders that include a generated material bind receive `NWB_MATERIAL_TYPED_BINDING == 1`; in the generated material path this is the pixel shader, while the shared mesh shader stays interface-free.
 
 ## Step 4: Compile And Pack Runtime Payloads
 

@@ -132,7 +132,7 @@ Volume publishing is staged. The asset gatherer builds a volume in an empty stag
 
 ### `core/metascript`
 
-Metascript is the parser/lexer layer used for authored `.nwb` metadata. Cookers parse source metadata through this layer and validate asset-specific schemas before producing runtime binaries.
+Metascript parses authored `.nwb` metadata into an arena-backed `Document` of declarations, values, and struct/attribute records. The parser records type names as text and attaches no special meaning to `asset` or to declaration order; each cooker owns its own entry convention (commonly the `asset` variable). Callers read variables by name through `Document::findVariable()`, declaration type/variable pairs through `findDeclaration()`, and source order through `declarations()`. See `core/metascript/readme.md` for the authoring syntax and C++ API.
 
 ### `core/ecs`
 
