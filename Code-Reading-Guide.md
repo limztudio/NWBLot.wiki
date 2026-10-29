@@ -64,8 +64,8 @@ Then read cook and publication:
 - `pipeline/asset_builder/build.cpp`
 - `pipeline/asset_gatherer/gather.cpp`
 - `core/assets/cook_entry_registry.*`
-- `core/assets/volume/`
-- `core/filesystem/volume_build.cpp`
+- `core/assets/volume/` (staged volume writer)
+- `core/filesystem/volume_build.h` (`BuildVolume` batch builds)
 - `core/filesystem/volume_staging.cpp`
 
 Concrete codecs and cookers live under `impl/assets_shader`, `impl/assets_material`, `impl/assets_texture`, `impl/assets_mesh`, `impl/assets_skeleton`, and `impl/assets_model`.
@@ -85,8 +85,7 @@ Read `core/ecs/` for entity lifetime, component pools, systems, queries, message
 
 Start with:
 
-- `impl/ecs_render/module.h`
-- `impl/ecs_render/module.cpp`
+- `impl/ecs_render/module.h` (`RendererSystem`)
 - `impl/ecs_render/renderer_frame_pipeline.h`
 - `impl/ecs_render/renderer_frame_pipeline.cpp`
 - `impl/ecs_render/renderer_frame_pipeline_resources.cpp` (`resetFrameTaskState` lives here)
@@ -125,7 +124,7 @@ Read:
 - `core/graphics/rhi/resource_state_selection.h`
 - `core/graphics/gpu_timing.h`
 
-Then follow the focused compiler and packet-runtime translation units for queue assignment, resource versions, packetization, recording frontiers, concurrent submission, and rejection. `task_contract.h` defines the typed payload `Record`/`Accepted`/`Discarded` shape. The GPU timing implementation is split among `gpu_timing_accumulator.cpp`, `gpu_timing_listener.cpp`, and `gpu_timing_submission.cpp`.
+Then follow the focused compiler and packet-runtime translation units for queue assignment, resource versions, packetization, recording frontiers, concurrent submission, and rejection. `task_contract.h` defines the typed payload `Record`/`Accepted`/`Discarded` shape. The GPU timing implementation lives in `core/graphics/gpu_timing.*` with accumulation, listener delivery, and submission-token handling in the matching `gpu_timing_accumulator.cpp`, `gpu_timing_listener.cpp`, and `gpu_timing_submission.cpp` units.
 
 Renderer task definitions are named `task_graph_*.cpp` within their feature domains.
 

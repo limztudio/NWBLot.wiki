@@ -39,6 +39,10 @@ The asset pipeline converts authored assets into cooked assets. In this reposito
 
 The pipeline validates metadata, compiles shader language, packs binary payloads, and writes cooked volume data.
 
+## ADHD
+
+`adhd` is the repository's value-type source language (`.adhd` files). The compiler in `core/metascript/adhd/` (driven by `pipeline/adhd_compiler/`) emits C++ headers, sources, and reflection tables with arena-based memory management. Asset payload types, ECS components, subsystem descriptors, renderer settings, and UI toolkit value types are authored in `.adhd`. See `doc/adhd_language_design.md` for the language specification.
+
 ## Volume
 
 A volume is a cooked resource container. The loader mounts the `graphics` volume from the runtime `res` directory and serves asset bytes from it.

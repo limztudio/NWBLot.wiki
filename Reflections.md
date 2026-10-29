@@ -2,7 +2,7 @@
 
 NWBLot renders reflections by combining hierarchical screen-space tracing with bounded hardware continuation. One graph domain produces per-frame reflection radiance for opaque surfaces and primary glass; the final composite blends that radiance with deferred lighting, AVBOIT accumulation, and the refraction resolve.
 
-The public contract is `ReflectionSettings` in `impl/ecs_render/reflection/settings.h`, applied through `RendererSystem::setReflectionSettings`. `ValidateReflectionSettings` rejects invalid values before they reach shaders or history state. The fixture-level acceptance contract lives in `tests/smoke/REFLECTION.md`.
+The public contract is `ReflectionSettings` in `impl/ecs_render/reflection/settings.adhd`, applied through `RendererSystem::setReflectionSettings`. `ValidateReflectionSettings` rejects invalid values before they reach shaders or history state. The fixture-level acceptance contract lives in `tests/smoke/REFLECTION.md`.
 
 ## Routes
 

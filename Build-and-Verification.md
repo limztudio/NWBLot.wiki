@@ -321,4 +321,4 @@ Buffer byte-range behavior is covered by ordinary enabled unit tests in `tests/u
 python -m launcher run nwb_gpu_task_tests --config opt --working-directory . -- --gtest_output=xml:gpu_task_tests.xml
 ```
 
-The launcher builds and runs the target; the test executable writes the XML report in the repository root. See `core/task/gpu/README.md` for the buffer byte-range contract and `docs/gpu_task_performance_history.md` for preserved historical measurement evidence.
+The launcher builds and runs the target; the test executable writes the XML report in the repository root. See `core/task/gpu/README.md` for the buffer byte-range contract.

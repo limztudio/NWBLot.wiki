@@ -124,7 +124,7 @@ Shared cook infrastructure also lives here: `core/assets/bunch` expands generic 
 
 ### `core/filesystem`
 
-The filesystem layer separates interface, factory, and volume-backend responsibilities. `filesystem.h` defines `IFilesystem` and resource-free `FileCursor` helpers. `factory.h` owns `FilesystemFactory` and `CreateFilesystem`, including default-backend selection. `volume_types.h` carries shared mount descriptions; `volume_file_system.h` is the default segmented backend; `volume_build.h` handles whole-map batch builds; and `volume_staging.h` owns stage-directory cleanup and transactional segment promotion.
+The filesystem layer separates interface, factory, and volume-backend responsibilities. `filesystem.h` defines `IFilesystem` and resource-free `FileCursor` helpers. `factory.h` owns `FilesystemFactory` and `CreateFilesystem`, including default-backend selection. `volume_types.h` carries shared mount descriptions; `volume_file_system.h` is the default segmented backend; `volume_build.h` (`BuildVolume`) handles whole-map batch builds; and `volume_staging.h` owns stage-directory cleanup and transactional segment promotion.
 
 Runtime assets are stored in cooked volume segments. The loader mounts the `graphics` volume in `res` through `CreateFilesystem` as `RuntimeReadOnly`. Pipeline-cache namespaces use the same factory with `RuntimeReadOnly` or `RuntimeReadWrite`.
 
@@ -133,6 +133,8 @@ Volume publishing is staged. The asset gatherer builds a volume in an empty stag
 ### `core/metascript`
 
 Metascript parses authored `.nwb` metadata into an arena-backed `Document` of declarations, values, and struct/attribute records. The parser records type names as text and attaches no special meaning to `asset` or to declaration order; each cooker owns its own entry convention (commonly the `asset` variable). Callers read variables by name through `Document::findVariable()`, declaration type/variable pairs through `findDeclaration()`, and source order through `declarations()`. See `core/metascript/readme.md` for the authoring syntax and C++ API.
+
+The same domain owns the `adhd` (`.adhd`) value-type language: `core/metascript/adhd/` implements the compiler library (AST, parser, semantic analysis with member-layout optimization, C++ header/source emitters with reflection tables, SIMD bindings), and `pipeline/adhd_compiler/` is the command-line driver that compiles `.adhd` sources into generated C++ for asset, component, subsystem, and renderer value types. See `doc/adhd_language_design.md` for the language specification. Engine enums use the namespace-enum pattern with a trailing `kCount` enumerator for size and range checks.
 
 ### `core/ecs`
 

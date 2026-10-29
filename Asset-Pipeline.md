@@ -246,6 +246,8 @@ The builder uses `CookEntryRegistry` / `CookEntryAutoRegistrar` for typed asset 
 
 `NWB::Pipeline::AssetBuilder::BuildAssets` is the C++ build entry point (`pipeline/asset_builder/build.h`). `NWB::Pipeline::AssetGatherer::GatherAssets` is the gather entry point (`pipeline/asset_gatherer/gather.h`). Shared artifact, cache, manifest, and volume-writing support remains in `core/assets/volume`.
 
+`nwb_adhd_compiler` (`pipeline/adhd_compiler/`, entry `RunAdhdCompiler`) compiles `.adhd` value-type sources into generated C++ headers, sources, and reflection tables. It is a build-time code generator for asset payload types, ECS components, subsystem descriptors, renderer settings, and UI toolkit value types — not an asset-cooking stage. See `doc/adhd_language_design.md` and [Glossary](Glossary#adhd).
+
 Run the complete pipeline through the repository launcher:
 
 ```console

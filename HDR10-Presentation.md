@@ -47,7 +47,7 @@ The SDR path uses the presentation attachment's sRGB conversion. Opaque and AVBO
 
 ## Presentation Settings
 
-`PresentationSettings` in `impl/ecs_render/deferred/presentation_settings.h` controls the display transform at the presentation boundary and is applied through `RendererSystem::setPresentationSettings`:
+`PresentationSettings` in `impl/ecs_render/deferred/presentation_settings.adhd` controls the display transform at the presentation boundary and is applied through `RendererSystem::setPresentationSettings`:
 
 - `toneMap`: `LinearClamp` or `Reinhard` (default).
 - `exposure`: linear multiplier applied at presentation for both output formats (default 1).
