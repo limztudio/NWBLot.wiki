@@ -94,7 +94,7 @@ The resource and sampler backing segments declare their Graphics/Compute sharing
 - `core/graphics/rhi/binding.h`: resource layout contract
 - `core/graphics/vulkan/resource_bindings*.cpp`: layout, write, and bind commands
 - `impl/assets/graphics/bindless/`: host/shader ABI and typed accessors
-- `impl/ecs_render/shared/renderer_frame_types.h`: renderer slot records
+- `impl/ecs_render/shared/frame_types.adhd`: renderer slot records
 - `impl/ecs_render/raytrace/rt_swbvh_scene_swbvh.cpp` and `impl/ecs_render/raytrace/rt_swbvh_mesh_swbvh_prep.cpp`: software scene/mesh BVH traversal-geometry registration (plus `rt_swbvh_scene_tlas.cpp`, `rt_swbvh_mesh_blas.cpp`, `rt_swbvh_mesh_build.cpp`, and `rt_swbvh_bvh_infra.cpp` for the scene TLAS, mesh BLAS, mesh build, and shared BVH infrastructure)
 Startup and rendering coverage uses selected public runtime smoke contracts.
 

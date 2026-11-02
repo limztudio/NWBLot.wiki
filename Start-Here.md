@@ -1,106 +1,76 @@
 # Start Here
 
-This page explains NWBLot in the simplest order. Other pages go deeper after these ideas are clear.
+This page is the easiest starting point for understanding NWBLot. You do not need to know the codebase beforehand.
 
-## What NWBLot Is
+## The Big Picture in One Sentence
 
-NWBLot is a C++ engine that loads cooked assets, creates an ECS scene, and renders it through a Vulkan graphics backend.
+NWBLot compiles `.adhd` schemas and `.nwb` source assets offline into fast binary data, then runs an ECS world and a Vulkan 1.3 renderer that draws scenes from that pre-built data.
 
-The build supports Windows x64, Windows ARM64, and Linux x64. Run builds from the repository root through `python -m launcher` (`python3` on Linux):
+## The Five Main Parts of the Engine
 
-```sh
-python -m launcher testbed --build-only --config opt
-python -m launcher testbed --config opt
-```
+### 1. `.adhd` Schemas and Data Classes
 
-The first command configures and builds Testbed and its assets; the second also starts it. See [Build and Verification](Build-and-Verification) for the host toolchain, all-target and focused builds, and test execution. See [Platform and GPU Support](Platform-and-GPU-Support) for Vulkan capability requirements and fallback behavior.
+Many engine data types—such as ECS components, asset payloads, UI widget styles, and renderer settings—are written in `.adhd` files instead of raw C++ headers.
 
-The engine is built around one important rule:
+During the build, `adhd_compiler` (`pipeline/adhd_compiler/` and `core/metascript/adhd/`) turns each `foo.adhd` file into `foo.adhd.h` and `foo.adhd.cpp`. It automatically sets up memory arenas, reorders class fields to save memory, decides which functions to inline, and generates binary serializers and `.nwb` asset parsers. See [ADHD Language](ADHD-Language).
 
-```text
-runtime code consumes cooked data, not raw authoring files
-```
+### 2. Offline Asset Pipeline
 
-That means source files are prepared before the game or Testbed starts. The runtime then works with binary assets that already have known types, validated layouts, compiled shader bytecode, and stable virtual paths.
+Artists and developers author human-readable `.nwb` files, Slang shaders (`.slang`), material interfaces (`.bind`, `.surface`, `.bxdf`), and UASTC textures (`.tex`).
 
-## The Simplest Flow
+The asset pipeline (`dependency_computer`, `asset_builder`, and `asset_gatherer`) validates and compiles those files into a single cooked `graphics` volume inside `res/`. Because all heavy parsing and shader compilation happen during the cook step, the running application starts quickly and never compiles shaders at runtime. See [Asset Flow](Asset-Flow) and [Asset Pipeline](Asset-Pipeline).
 
-The complete engine can be read as five steps:
+### 3. Loader and Frame Runtime
 
-1. Artists or programmers author source assets.
-2. The asset pipeline converts those assets into cooked volume data.
-3. The loader starts the runtime and mounts the cooked volume.
-4. Project code creates an ECS world.
-5. Renderer systems turn that world into GPU commands.
+`loader` (`loader/main.cpp`) is the startup shell for NWBLot applications. When you launch an app:
 
-In one line:
+1. It installs crash capture and starts logging.
+2. It creates `Core::Frame`, which owns the OS window, input, the Vulkan device (`GraphicsRuntime`), the shared CPU task scheduler (`CpuTaskScheduler`), and the GPU task scheduler (`GpuTaskScheduler`).
+3. It mounts the cooked `graphics` volume from `res/` and creates the `AssetManager`.
+4. It hands `ProjectRuntimeContext` to the application and enters the main frame loop.
 
-```text
-source -> cook -> load -> simulate -> render
-```
+See [Runtime Boot](Runtime-Boot) and [Frame Life Cycle](Frame-Life-Cycle).
 
-In chart form:
+### 4. Application and ECS World
+
+An application (such as `CoolStuff/Testbed`) plugs into the loader through six small callback functions.
+
+Inside its startup callback, the project creates an ECS `World` (`core/ecs/world.h`), registers systems (`MeshSystem`, `ModelSystem`, `MeshSkinningSystem`, `RendererSystem`, `UiLayerSystem`), and spawns scene entities (cameras, lights, 3D models, CSG shapes, and UI panels). Every frame, the project ticks its ECS world to update the scene. See [Project API](Project-API) and [Runtime and ECS](Runtime-and-ECS).
+
+### 5. Task-Graph Renderer
+
+After the ECS world updates, registered render passes prepare their GPU data and build a `GpuTaskGraph` (`core/task/gpu/`).
+
+You can think of `GpuTaskGraph` as an automatic planner for GPU work: renderer systems tell the graph what buffers and images they read or write, and the graph compiler figures out the queue assignments, memory barriers, and submission order. All GPU resources are accessed through one global bindless table (`VK_EXT_descriptor_buffer`). See [Renderer](Renderer) and [GPU Task Graph](GPU-Task-Graph).
 
 ```mermaid
-flowchart LR
-    Source["Source assets"]
-    Cook["Cook"]
-    Load["Load typed assets"]
-    Simulate["Simulate ECS world"]
-    Render["Render through Vulkan"]
+flowchart TD
+    ADHD["1. .adhd files<br/>Compile into C++ classes, reflection, and serializers"]
+    Cook["2. Asset pipeline<br/>Cook .nwb, .slang, .bind, and .tex into res/graphics"]
+    Boot["3. Loader + Core::Frame<br/>Create window, Vulkan device, task schedulers, and AssetManager"]
+    ECS["4. Project + ECS World<br/>Spawn entities and tick systems each frame"]
+    Render["5. Renderer + GpuTaskGraph<br/>Schedule passes, record Vulkan commands, and present"]
 
-    Source --> Cook --> Load --> Simulate --> Render
+    ADHD --> Cook --> Boot --> ECS --> Render
 ```
 
-## What Each Step Means
+## How the Repository Folders Are Organized
 
-### Source
+| Folder | What Lives Here |
+| --- | --- |
+| `global/` | Basic building blocks used everywhere: fixed-size numbers (`u32`, `f32`), math/SIMD, strings, containers, `Expected<T, E>`, and OS helpers. |
+| `core/` | Engine services that do not depend on a specific game: memory arenas (`alloc`), `.nwb`/`.adhd` compiler (`metascript`), virtual filesystem (`filesystem`), asset manager (`assets`), ECS (`ecs`), CPU/GPU task schedulers (`task`), window/frame (`frame`), and graphics/Vulkan (`graphics`). |
+| `impl/` | Concrete asset types (`impl/assets_*`), concrete ECS systems and components (`impl/ecs_*`), and shared engine shader/ABI files (`impl/assets/`). |
+| `loader/` | Common startup executable shell that boots `Core::Frame` and calls into a project. |
+| `pipeline/` | Build-time tools: `adhd_compiler`, `dependency_computer`, `asset_builder`, and `asset_gatherer`. |
+| `utilities/` | Authoring tools: `fbx_to_nwb`, `tex_conv`, `font_builder`, and `ui_skin`. |
+| `CoolStuff/Testbed/` | The sample project that brings all systems together in an interactive scene. |
+| `tests/` | Unit (`tests/unit`), integration (`tests/integration`), smoke (`tests/smoke`), and A/B (`tests/ab`) tests. |
 
-Source assets are human-authored files. Examples include:
+## Recommended Reading Order
 
-- `.nwb` metadata files
-- `.tex` raw UASTC texture sidecars
-- `.slang` shader files
-- `.slangi` shared shader include files
-- `.bind` material/shader interface files
-- `.surface` material surface hook fragments
-- `.bxdf` deferred lighting model fragments
-- mesh, model, skin, skeleton, and CSG authoring data
-
-These files live under shared engine asset roots such as `impl/assets` and project roots such as `CoolStuff/Testbed/assets`.
-
-### Cook
-
-The asset pipeline validates source assets and writes runtime data. `dependency_computer`, `asset_builder`, and `asset_gatherer` compile shader language, check material metadata, pack typed binary payloads, and publish cooked volume segments.
-
-The important idea is that failures should happen here when possible. If a material layout is wrong, a shader interface does not match, or an asset dependency is invalid, the pipeline should catch it before runtime.
-
-### Load
-
-The loader starts the engine process. It initializes crash handling, logging, graphics, input, telemetry, resource mounting, asset codec registration, and shader archive lookup.
-
-The runtime then loads assets through `AssetManager`. The asset manager does not guess file formats. It asks the asset registry for the codec that matches the cooked asset type.
-
-### Simulate
-
-Project code creates an ECS world. The world owns entities, components, systems, message buffers, and update scheduling.
-
-The Testbed project creates a scene with camera state, renderable objects, lights, skinned content, ground geometry, UI controls, and renderer systems.
-
-### Render
-
-The renderer reads ECS state and cooked assets. It prepares frame targets, material pipelines, mesh resources, skinning work, CSG state, transparent passes with camera refraction, shadows, refractive caustics, reflections, and composite work.
-
-The graphics backend then executes command lists through Vulkan.
-
-## What To Read Next
-
-Read [Glossary](Glossary) if the terms are unfamiliar.
-
-Read [Engine Concepts](Engine-Concepts) for a simple map of the main engine parts.
-
-Read [Asset Flow](Asset-Flow) and [Frame Life Cycle](Frame-Life-Cycle) when you want the first detailed walkthroughs.
-
-Read [CPU Task Scheduler](CPU-Task-Scheduler) and [GPU Task Graph](GPU-Task-Graph) for the frame-owned execution services.
-
-Read [Platform and GPU Support](Platform-and-GPU-Support) before qualifying a new GPU or changing an architecture-sensitive renderer path.
+1. **[Engine Concepts](Engine-Concepts)** — Understand each major engine piece in plain words.
+2. **[ADHD Language](ADHD-Language)** — Learn how `.adhd` files work and how they generate C++ code.
+3. **[Frame Life Cycle](Frame-Life-Cycle)** — Follow one frame from input to screen presentation.
+4. **[Asset Flow](Asset-Flow)** — Follow a model, material, or texture from source file to GPU draw call.
+5. **[Code Reading Guide](Code-Reading-Guide)** — Open the key files in your editor with a clear map in hand.

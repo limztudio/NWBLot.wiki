@@ -64,7 +64,8 @@ Several current engine rules matter when changing code:
 - `Frame` owns one `CpuTaskScheduler` and one `GpuTaskScheduler`. Subsystems borrow those services; do not restore `ThreadPool`, `JobSystem`, or private worker pools.
 - Vulkan feature reporting must reflect enabled feature structs and loaded function pointers, not only extension names.
 - Windowed rendering admits a compatible CPU device with hardware preference; it does not reject software devices outright. See [Platform and GPU Support](Platform-and-GPU-Support).
-- Asset and shader authored text files use CRLF line endings in the repository.
+- Asset and shader authored text files (including `.adhd` files) use CRLF line endings in the repository.
+- In `.adhd` files, function/method inlining is decided automatically by the `.adhd` compiler (`ShouldAutoInlineCallable`); never write `[inline]`, `[noinline]`, `inline`, or `noinline` in `.adhd`. See [ADHD Language](ADHD-Language).
 - Configure and build through `python -m launcher`, then run the matching CTest preset with the platform prerequisites listed in [Build and Verification](Build-and-Verification).
 - Project code should request shutdown through `ProjectRuntimeContext::requestQuit`.
 - Runtime graphics should not parse authored `.nwb`, `.bind`, `.slang`, `.slangi`, `.surface`, or `.bxdf` files.
@@ -93,7 +94,7 @@ First-party code uses project wrappers from `global/` for standard-library facil
 
 ## Material Invariants
 
-Material metadata fields are defined by `impl/assets_material/metadata.h`, including `transparent`, `two_sided`, and `refractive`.
+Material metadata and runtime schemas are defined in `impl/assets_material/types.adhd` and `impl/assets_material/cook_types.adhd`, including `transparent`, `two_sided`, and `refractive`.
 
 Material metadata requires a cook-resolved `bxdf`. A material declares exactly one of `surface` or explicit `shaders`: the `surface` path generates the material pixel shader and assigns the shared engine mesh shader, while `shaders` remains the explicit stage map.
 

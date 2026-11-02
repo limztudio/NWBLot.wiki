@@ -246,7 +246,7 @@ python -m launcher build testbed --config opt --build-dir "__cmake/build/custom 
 
 Build-only commands reject application arguments after `--` and contradictory `--skip-build` requests before making changes. Installed toolchain dependencies are still required. See the source-managed [launcher guide](https://github.com/limztudio/NWBLot/blob/main/launcher/README.md) for the complete build workflow.
 
-The root launcher discovers `pipeline/launch.py` as a normal runnable directory. Build and asset options share one argument list. The pipeline launcher configures when needed with `NWB_BUILD_PIPELINE=ON`, builds `nwb_pipeline`, and runs `dependency_computer`, `asset_builder`, then `asset_gatherer`. Use `--skip-build` with `--tool-directory` to reuse already-built tools; `--dry-run` prints planned commands without writing artifacts. The three C++ binaries are `dependency_computer`, `asset_builder`, and `asset_gatherer`.
+The root launcher discovers `pipeline/launch.py` as a normal runnable directory. Build and asset options share one argument list. The pipeline launcher configures when needed with `NWB_BUILD_PIPELINE=ON`, builds `nwb_pipeline`, and runs `dependency_computer`, `asset_builder`, then `asset_gatherer` (while `adhd_compiler` in `pipeline/adhd_compiler` compiles `.adhd` source files during the CMake build). Use `--skip-build` with `--tool-directory` to reuse already-built tools; `--dry-run` prints planned commands without writing artifacts. The four C++ binaries under `pipeline/` are `adhd_compiler`, `dependency_computer`, `asset_builder`, and `asset_gatherer`.
 
 Surfel-GI A/B captures use `python -m launcher renderer-baseline surfel-gi-complex` (closed 20-body skylight scene, `NWB_GI_SMOKE_COMPLEX_SCENE=1`, freeze frame 360; extend settling with `NWB_GI_SMOKE_MIN_SETTLE_SECONDS`, e.g. `100`, keeping the override and GPU-validation choice identical between reference and candidate runs; see `tests/ab/renderer_baseline/README.md`).
 
@@ -305,9 +305,9 @@ Use `--arch x64` on Windows x64, or `python3 -m launcher build nwb_namesym --arc
 
 ## Adding source files
 
-Register each new C or C++ file in the owning target's nearest `CMakeLists.txt` with `target_sources`, then refresh configuration and build it through `python -m launcher build <target> --configure always` with the appropriate architecture, domain, and configuration options. Visual Studio can open the repository root directly as a CMake project, but it is not a second source-list authority: do not add or maintain duplicate Visual Studio project source rules.
+Register each new C or C++ file in the owning target's nearest `CMakeLists.txt` with `target_sources`, and register each new `.adhd` file with `nwb_target_adhd_sources(<target> NAMESPACE "NWB::..." SOURCES ...)`. Then refresh configuration and build it through `python -m launcher build <target> --configure always` with the appropriate architecture, domain, and configuration options. Visual Studio can open the repository root directly as a CMake project, but it is not a second source-list authority: do not add or maintain duplicate Visual Studio project source rules.
 
-Before changing project code, read [`.helper/standard.md`](https://github.com/limztudio/NWBLot/blob/main/.helper/standard.md) and the other applicable `.helper` guides. Use project wrappers from `global/` at engine boundaries; `BitCast` from [`global/bit.h`](https://github.com/limztudio/NWBLot/blob/main/global/bit.h) is the wrapper for `std::bit_cast`.
+Before changing project code, read [`.helper/standard.md`](https://github.com/limztudio/NWBLot/blob/main/.helper/standard.md), [`.helper/adhd.md`](https://github.com/limztudio/NWBLot/blob/main/.helper/adhd.md) (see [ADHD Language](ADHD-Language)), and the other applicable `.helper` guides. Use project wrappers from `global/` at engine boundaries; `BitCast` from [`global/bit.h`](https://github.com/limztudio/NWBLot/blob/main/global/bit.h) is the wrapper for `std::bit_cast`.
 
 ## Third-party packages
 

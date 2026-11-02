@@ -1,155 +1,143 @@
 # Engine Concepts
 
-This page explains the main parts of NWBLot before going into file-level detail.
+This page explains the main building blocks of NWBLot in plain, everyday language. Read this before diving into subsystem details.
 
-## The Engine Has Three Kinds Of Work
+---
 
-NWBLot can be understood as three connected workflows:
+## 1. `.adhd` Language and `adhd_compiler`
 
-1. Build-time asset work
-2. Runtime world work
-3. Runtime rendering work
+Instead of writing repetitive C++ structs, reflection macros, and serialization code by hand, NWBLot uses `.adhd` files.
 
-The build-time workflow turns authored content into stable binary data. The runtime world workflow creates and updates scene state. The runtime rendering workflow turns that scene state into GPU work.
+- **What you write**: Classes, ECS components, asset schemas (`[asset("...")]`, `[component_asset("...")]`, `[subsystem("...")]`), binary layouts (`[serialize]`), enums, flags, and helper functions.
+- **What `adhd_compiler` generates**: A `<name>.adhd.h` header and `<name>.adhd.cpp` source file.
+- **What happens automatically**:
+  - Containers use engine memory arenas automatically (`s_ClassArena` on classes, `ScratchArena` inside functions).
+  - Class fields are automatically reordered by alignment and size to avoid wasted padding bytes (unless marked `[serialize]` for exact 1-byte packed binary layout).
+  - Inlining is decided automatically by the `.adhd` compiler itself—users never write `[inline]` or `[noinline]`.
+  - Safe parameter passing (`in` for read-only, `mut` for writable), mandatory `this.` for member access, and no raw pointers or `null`.
 
-## Build-Time Asset Work
+See [ADHD Language](ADHD-Language).
 
-The asset workflow starts from authored content:
+---
 
-```text
-.nwb / .slang / .slangi / .bind / .surface / .bxdf -> asset pipeline -> cooked volume
-```
+## 2. Loader
 
-The pipeline is responsible for validation. That includes asset metadata, shader compilation, material interface binding, typed material layout, material surface and BXDF source resolution, mesh payload packing, dependency tracking, and deterministic output.
+`loader` is the startup program that launches an NWBLot application.
 
-The runtime benefits from that work because it can load known binary formats instead of re-validating every source format during startup.
+Think of the loader as the stage crew that sets up the theater before the actors walk on stage:
 
-```mermaid
-flowchart LR
-    Authored["Authored files"]
-    Cooker["Pipeline validation"]
-    Binary["Cooked binary records"]
-    Runtime["Typed runtime loading"]
+- It sets up crash reporting and logging first.
+- It creates the window and graphics device.
+- It mounts the cooked `graphics` asset volume from the `res/` folder.
+- It creates the `AssetManager` and loads the shader lookup table.
+- Finally, it calls your project's startup code and runs the main loop.
 
-    Authored --> Cooker --> Binary --> Runtime
-```
+See [Runtime Boot](Runtime-Boot).
 
-## Runtime World Work
+---
 
-The world workflow starts when the loader creates the project context and calls project callbacks.
+## 3. Frame (`Core::Frame`)
 
-```text
-loader -> ProjectRuntimeContext -> project callbacks -> ECS world
-```
+`Core::Frame` owns the main application loop and the core runtime services that live for the whole session:
 
-The ECS world owns scene state. Systems update that state or derive runtime caches from it.
+- the platform window and user input (`InputDispatcher`, clipboard, text input)
+- the graphics runtime (`GraphicsRuntime`) and active Vulkan device
+- the shared CPU thread pool (`CpuTaskScheduler`)
+- the GPU command scheduler (`GpuTaskScheduler`)
+- the list of active render passes
+- performance timing and telemetry capture
 
-Core ECS only provides the generic entity/component/system mechanism. Engine content such as scene transforms, renderable objects, models, skinning, CSG, and UI lives in implementation modules.
+Your project does not write its own OS message loop. Instead, `Core::Frame` runs each frame and calls your project's `onUpdate` function.
 
-```mermaid
-flowchart LR
-    Loader["Loader"]
-    Context["ProjectRuntimeContext"]
-    Project["Project callbacks"]
-    World["ECS World"]
-    Systems["Systems tick and prepare state"]
+See [Frame Life Cycle](Frame-Life-Cycle).
 
-    Loader --> Context --> Project --> World --> Systems
-```
+---
 
-## Runtime Rendering Work
+## 4. Project (`CoolStuff/Testbed`)
 
-The renderer workflow starts from ECS state and typed assets:
+A **project** is the application that runs on top of the engine. `CoolStuff/Testbed` is the reference project in this repository.
 
-```text
-ECS state + material assets + mesh assets + shader archive -> renderer passes -> selected graphics backend
-```
+A project stays small and focused:
 
-The graphics provider is selected at compile time through neutral RHI contracts and selected headers. Vulkan is the default and only implemented provider; Metal remains an unsupported future extension. Selection preserves concrete calls without adding runtime dispatch. See [Architecture](Architecture) for the include boundary.
+- It lives in its own namespace (`namespace Testbed`).
+- It implements six loader entry functions (`QueryProjectFrameClientSize`, `QueryProjectWindowTitle`, `ConfigureProjectRuntime`, `CreateProjectEntryCallbacks`, `CreateInitialProjectWorld`, `DestroyInitialProjectWorld`).
+- It creates the ECS `World`, registers the systems it wants, spawns the initial scene entities, and updates gameplay/camera controls each frame.
 
-The renderer is material-driven. Renderable entities reference material and mesh/model data. Renderer systems resolve those assets, prepare GPU resources, choose feature paths, and record command lists.
+See [Project API](Project-API) and [Testbed](Testbed).
 
-The renderer can use different GPU paths based on device features:
+---
 
-- native mesh shaders when supported and enabled
-- compute/vertex emulation when native mesh shaders are not active
-- hardware ray tracing when acceleration structures, RT pipelines, and ray query support exist
-- software BVH shadow traversal when hardware RT is unavailable or not selected for that path
+## 5. ECS (`World`, `Entity`, `Component`, `System`)
 
-```mermaid
-flowchart LR
-    ECS["ECS state"]
-    Assets["Typed assets"]
-    Archive["Shader archive"]
-    Renderer["Renderer systems"]
-    Backend["Selected graphics backend"]
-    Present["Presented frame"]
+NWBLot uses an **Entity-Component-System (ECS)** architecture to manage scene state:
 
-    ECS --> Renderer
-    Assets --> Renderer
-    Archive --> Renderer
-    Renderer --> Backend --> Present
-```
+- **Entity**: A lightweight ID representing an object in the scene (a camera, a light, a character, a floor mesh, or a UI panel).
+- **Component**: A plain data class (usually defined in `.adhd`, such as `TransformComponent`, `CameraComponent`, `ModelComponent`, or `RendererComponent`) attached to an entity.
+- **System**: Logic that queries entities with specific components and updates them each frame (for example, `ModelSystem`, `MeshSkinningSystem`, `RendererSystem`, or `UiLayerSystem`).
+- **World**: The container that holds all entities, component pools, and systems, and runs system updates in parallel using `CpuTaskScheduler`.
 
-## Repository Layers
+The core ECS framework in `core/ecs/` knows nothing about rendering or 3D models. All concrete scene, mesh, model, CSG, UI, and renderer components live under `impl/ecs_*`.
 
-The source tree has a clear ownership structure:
+See [Runtime and ECS](Runtime-and-ECS).
 
-- `global` is the low-level utility layer.
-- `core` is reusable engine infrastructure.
-- `impl` is concrete engine content and rendering behavior.
-- `pipeline` is the cook workflow: `dependency_computer`, `asset_builder`, and `asset_gatherer`.
-- `loader` is the runtime shell.
-- `Testbed` is the current project.
-- `tests` contains regression and smoke coverage.
-- `utilities` contains standalone tools.
+---
 
-The most important split is the core service layer versus `impl`.
+## 6. Authored Assets vs. Cooked Volumes
 
-The core service layer should stay generic. It lives under `core` and owns asset management, ECS mechanics, graphics abstraction, CPU and GPU task scheduling, frame/window control, the `IFilesystem` volume interface, crash handling, telemetry, and logging.
-
-`impl` owns concrete engine behavior. It provides asset types, material/shader cooking, scene systems, renderer systems, model/skinning systems, CSG, and UI integration.
-
-## Runtime Does Not Go Backward
-
-The intended data direction is one-way:
+NWBLot strictly separates **human-editable source files** from **runtime binary data**:
 
 ```text
-source assets -> cooked volumes -> typed assets -> ECS state -> renderer state -> GPU
+Authored files (.nwb, .tex, .slang, .bind, .surface, .bxdf)
+    -> Offline Asset Pipeline (dependency_computer -> asset_builder -> asset_gatherer)
+    -> Cooked Volume (res/graphics)
+    -> Runtime AssetManager -> Typed C++ / .adhd Asset Objects
 ```
 
-Runtime systems should not silently move backward in that chain. For example:
+- **Authored files** are easy for humans and tools to edit.
+- **The asset pipeline** validates every field, compiles Slang shaders to SPIR-V bytecode, builds meshlets, packs material layouts, and bundles the results into segmented volume files.
+- **At runtime**, the engine mounts the cooked `graphics` volume through `IFilesystem` and loads typed assets (`Mesh`, `Material`, `Texture`, `Skeleton`, `Skin`, `Model`, `Scene`, `IShader`) by virtual path (such as `project/characters/female/model`). Runtime code never compiles shader source or parses `.nwb` text files.
 
-- runtime graphics should consume cooked SPIR-V bytecode, not compile Slang source
-- renderer material binding uses typed cooked metadata and generated typed accessors
-- project assets should be loaded through `AssetManager`, not by ad hoc filesystem reads
-- shared shader ABI constants should come from shared headers, not duplicated runtime definitions
+See [Asset Flow](Asset-Flow), [Asset Pipeline](Asset-Pipeline), and [Cooked Volumes](Cooked-Volumes).
 
-This rule keeps the runtime predictable and makes tests able to verify cook output, asset loading, material binding, and renderer behavior independently.
+---
 
-## How The Main Parts Fit Together
+## 7. Virtual Paths (`engine/` and `project/`)
 
-At startup:
+Once assets are cooked into a volume, runtime code refers to them using clean virtual paths instead of OS disk paths:
 
-1. `loader` initializes engine services.
-2. `loader` mounts the cooked `graphics` volume.
-3. `loader` registers asset codecs.
-4. `loader` loads shader archive records.
-5. `loader` builds `ProjectRuntimeContext`.
-6. `Testbed` creates an ECS world.
-7. Engine systems load assets and prepare runtime resources.
-8. `core/frame` drives update and rendering.
+- `engine/...` — shared engine assets cooked from `impl/assets` (for example, `engine/graphics/mesh/shared_ms`).
+- `project/...` — project assets cooked from a project folder like `CoolStuff/Testbed/assets` (for example, `project/materials/mat_white_opaque`).
 
-During a frame:
+---
 
-1. platform and input state update
-2. project update callback runs
-3. ECS systems tick
-4. render passes prepare resources
-5. command lists are recorded and submitted through the GPU task scheduler
-6. swapchain presentation finishes the frame
-7. telemetry and frame graph data are collected when enabled
+## 8. CPU and GPU Task Schedulers
 
-CPU work during those steps uses the frame-owned `CpuTaskScheduler`. GPU recording, submission, and device waits use the peer `GpuTaskScheduler`. See [CPU Task Scheduler](CPU-Task-Scheduler) and [GPU Task Graph](GPU-Task-Graph).
+NWBLot uses two cooperating schedulers owned by `Core::Frame`:
 
-The detailed versions of those two flows are [Runtime Boot](Runtime-Boot) and [Renderer Frame Flow](Renderer-Frame-Flow).
+- **`CpuTaskScheduler` (`core/task/cpu/`)**: Runs CPU work across worker threads. ECS system updates, asset cooking, and `.adhd` `parallel` / `parallel_for` blocks all share this single scheduler instead of creating private thread pools.
+- **`GpuTaskGraph` & `GpuTaskScheduler` (`core/task/gpu/`)**: Every frame, the renderer describes its GPU passes and which buffers/textures each pass reads or writes. The graph compiler automatically computes hazard barriers, picks Graphics/Compute/Transfer queues, groups tasks into packets, and submits Vulkan command buffers.
+
+See [CPU Task Scheduler](CPU-Task-Scheduler) and [GPU Task Graph](GPU-Task-Graph).
+
+---
+
+## 9. Bindless Descriptor Heap
+
+Instead of binding different Vulkan descriptor sets for every draw call, NWBLot puts all textures, buffers, samplers, and acceleration structures into one device-wide **Bindless Descriptor Heap** backed by `VK_EXT_descriptor_buffer`.
+
+Resources get a lightweight 32-bit `GpuDescriptorHandle` slot index, and shaders read resources directly from the global heap using that index.
+
+See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
+
+---
+
+## 10. Material-Driven Renderer
+
+`RendererSystem` (`impl/ecs_render/`) draws the scene using materials, meshlets, and deferred lighting:
+
+- **Mesh rendering**: Uses hardware mesh shaders (`VK_EXT_mesh_shader`) when supported, or falls back automatically to cached indexed vertex drawing (`VertexIndexed`) or compute-shader mesh expansion (`CS + PS`).
+- **Materials**: Defined by `.bind` parameter layouts, `.surface` hooks (color, roughness, normals, IOR), and `.bxdf` lighting functions.
+- **Shadows, Caustics, GI, Reflections, and Refraction**: Use hardware ray tracing (`VK_KHR_acceleration_structure` + `VK_KHR_ray_query`) when available, and fall back to GPU-built software BVHs or screen/light-space paths when hardware ray tracing is absent.
+- **CSG and Transparency**: Real-time boolean cutters (`CSG`) and order-independent transparency (`AVBOIT`) work directly with the same material system.
+
+See [Renderer](Renderer) and [Renderer Feature Paths](Renderer-Feature-Paths).

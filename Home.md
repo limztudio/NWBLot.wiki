@@ -1,67 +1,108 @@
-# NWBLot Engine Wiki
+# NWBLot Wiki
 
-NWBLot is a C++ engine with a cooked-asset runtime, an ECS scene model, and a renderer using a graphics provider selected at compile time. Vulkan is the default and only implemented provider; Metal remains an unsupported future extension. See [Architecture](Architecture) for the neutral contracts and selection boundary.
+Welcome to the **NWBLot** wiki. This guide explains how the engine works in simple, direct language based on the current `main` branch.
 
-```text
-author assets -> cook typed payloads -> mount a volume -> update an ECS world -> execute CPU and GPU tasks
+## What NWBLot Is
+
+NWBLot is a 64-bit C++23 and Vulkan engine built around four core ideas:
+
+1. **`.adhd` Engine Language (`adhd_compiler`)**: Data classes, ECS components, asset schemas, binary payloads, enums, flags, and helper functions are written in `.adhd` files and compiled into C++ (`.adhd.h` and `.adhd.cpp`) with automatic memory arenas, field layout packing, reflection, and compiler-chosen inlining.
+2. **Offline Asset Cooking**: Source files (`.nwb`, `.tex`, `.slang`, `.bind`, `.surface`, `.bxdf`) are compiled offline by the asset pipeline into a cooked `graphics` volume. The runtime loads ready-to-use binary data instead of parsing text or compiling shaders while running.
+3. **Entity-Component-System (ECS) Runtime**: Projects own an ECS `World` where entities hold data components and systems update transforms, models, animations, UI, and rendering state each frame.
+4. **Task-Driven CPU & GPU Execution**: `Core::Frame` owns one shared `CpuTaskScheduler` and one `GpuTaskScheduler`. The renderer builds a `GpuTaskGraph` every frame to schedule passes, barriers, and Vulkan descriptor-buffer draws automatically.
+
+```mermaid
+flowchart LR
+    ADHD[".adhd schemas & classes<br/>adhd_compiler"]
+    Assets["Authored assets<br/>.nwb / .tex / .slang / .bind"]
+    Pipeline["Asset pipeline<br/>dependency_computer -> asset_builder -> asset_gatherer"]
+    Volume["Cooked graphics volume<br/>runtime/res"]
+    Loader["Runtime loader<br/>Core::Frame + AssetManager"]
+    Project["Project & ECS World<br/>CoolStuff/Testbed"]
+    Renderer["RendererSystem + GpuTaskGraph<br/>Vulkan 1.3 + Descriptor Buffer"]
+
+    ADHD --> Pipeline
+    ADHD --> Loader
+    ADHD --> Project
+    Assets --> Pipeline --> Volume --> Loader --> Project --> Renderer
 ```
 
-This wiki documents the contract on `main`: current build commands, file locations, APIs, and feature paths.
+## Quick Start Commands
 
-## First Run
+Run all build and tool commands from the repository root with `python -m launcher` (`python3` on Linux):
 
-Use these pages first:
+```powershell
+# Build and run the Testbed application
+python -m launcher testbed --config dbg
 
-1. [Build and Verification](Build-and-Verification) for tool requirements, launcher build commands, and test execution.
-2. [Platform and GPU Support](Platform-and-GPU-Support) for Windows ARM64, Vulkan requirements, texture formats, and renderer fallbacks.
-3. [Start Here](Start-Here) for the source-to-runtime mental model.
-4. [Testbed](Testbed) for the interactive engine project and smoke scenes.
-5. [Code Reading Guide](Code-Reading-Guide) for the current implementation entry points.
+# Build everything in debug mode
+python -m launcher build all --arch x64 --config dbg
 
-Supported build targets are Windows x64, Windows ARM64, and Linux x64. Users configure and build through `python -m launcher`; it invokes CMake, Ninja Multi-Config, and Clang/LLVM internally. Visual Studio can open the repository as a CMake project; CMake target definitions are the source-file and project source of truth.
+# Run the unit and integration test suite
+ctest --preset windows-clang-dbg
+```
 
-On Windows ARM64, native mesh shaders are disabled by default. Eligible engine mesh programs use persistent indexed raster; other draws use cooker-derived compute emulation. Native mesh shaders are an explicit pre-instance opt-in for a qualified adapter. Texture upload, ray effects, queue routing, and other Vulkan paths are selected from the active device capabilities rather than the CPU architecture.
+On Linux x64:
 
-## Architecture And Runtime
+```bash
+python3 -m launcher build all --arch x64 --config dbg
+ctest --preset linux-clang-dbg
+```
 
-- [Architecture](Architecture): repository domains and ownership boundaries.
-- [Engine Concepts](Engine-Concepts): build-time, runtime, and GPU work.
-- [Runtime Boot](Runtime-Boot): loader startup, resource mounting, and shutdown.
-- [Project API](Project-API): project callbacks and `ProjectRuntimeContext`.
-- [Runtime and ECS](Runtime-and-ECS): world ownership, systems, scene content, skinning, and UI.
-- [CPU Task Scheduler](CPU-Task-Scheduler): shared CPU execution, scopes, heterogeneous placement, and profiling.
-- [Frame Life Cycle](Frame-Life-Cycle): one frame from project update through presentation.
+## Where to Start Reading
 
-## Assets
+If you are new to the project, read these pages in order:
 
-- [Asset Flow](Asset-Flow): end-to-end authored-to-runtime data flow.
-- [Asset Pipeline](Asset-Pipeline): staged pipeline tools, payload construction, and runtime loading.
-- [Filesystem](Filesystem): project-selectable `IFilesystem` mounts and the default volume backend.
-- [Asset Types](Asset-Types): shader, material, texture, sampler, mesh, skin, skeleton, model, and CSG contracts.
-- [Cooked Volumes](Cooked-Volumes): staged publication, mounting, caches, and virtual paths.
-- [Texture Conversion](Texture-Conversion): UASTC authoring and capability-driven ASTC/BC/uncompressed upload.
-- [FBX to NWB Conversion](FBX-to-NWB-Conversion): mesh import and package generation.
-- [Shader and Material System](Shader-and-Material-System): Slang, `.bind`, `.surface`, `.bxdf`, and typed material storage.
-- [Mesh Model and Skinning](Mesh-Model-and-Skinning): meshlets, models, skeletons, and GPU skinning.
+1. **[Start Here](Start-Here)** — A friendly tour of how NWBLot is organized and how data moves from source files to the screen.
+2. **[Engine Concepts](Engine-Concepts)** — Plain-English explanations of the main building blocks (`.adhd`, Loader, Frame, ECS, Assets, Cooked Volumes, and the Renderer).
+3. **[ADHD Language](ADHD-Language)** — How `.adhd` files are written, what `adhd_compiler` generates automatically, and the rules to follow.
+4. **[Frame Life Cycle](Frame-Life-Cycle)** — Step-by-step walkthrough of startup, a single frame, and shutdown.
+5. **[Asset Flow](Asset-Flow)** — How source files on disk become cooked runtime assets on the GPU.
+6. **[Code Reading Guide](Code-Reading-Guide)** — The exact folders and files to open first when exploring the codebase.
 
-## Rendering
+## All Wiki Pages by Topic
 
-- [Renderer](Renderer): subsystem overview and data flow.
-- [Graphics Device Selection](Graphics-Device-Selection): hardware preference, CPU fallback, descriptor reservations, and software-rendering verification.
-- [Renderer Frame Flow](Renderer-Frame-Flow): preparation, declaration, recording, submission, and presentation.
-- [Renderer Feature Paths](Renderer-Feature-Paths): mesh, ray, shadow, caustic, and surfel-GI selection.
-- [GPU Task Graph](GPU-Task-Graph): GPU scheduler, dependency analysis, physical queues, packets, barriers, byte ranges, and recovery.
-- [Bindless Descriptor Heap](Bindless-Descriptor-Heap): the required descriptor-buffer transport and shader ABI.
-- [HDR10 Presentation](HDR10-Presentation): HDR10 opt-in and SDR fallback.
-- [CSG and Transparency](CSG-and-Transparency): interval rendering, AVBOIT, and camera refraction.
-- [Reflections](Reflections): hybrid screen-space and hardware reflection routing, filtering, and statistics.
+### Getting Started
+* [Start Here](Start-Here) — First-time walkthrough of the engine.
+* [Engine Concepts](Engine-Concepts) — Simple explanations of core engine ideas.
+* [ADHD Language](ADHD-Language) — Guide to NWBLot's `.adhd` language and compiler.
+* [Glossary](Glossary) — Short definitions of NWBLot terms and file extensions.
+* [Code Reading Guide](Code-Reading-Guide) — Suggested order for reading the source files.
 
-## Operations
+### Architecture & Runtime
+* [Architecture](Architecture) — Repository folder layout and how modules depend on each other.
+* [Frame Life Cycle](Frame-Life-Cycle) — Startup, per-frame loop, and ordered shutdown.
+* [Runtime Boot](Runtime-Boot) — How `loader` initializes the window, GPU, filesystem, and project.
+* [Project API](Project-API) — How an application like Testbed plugs into the engine.
+* [Runtime and ECS](Runtime-and-ECS) — Entities, components, systems, scene transforms, and the UI toolkit.
+* [CPU Task Scheduler](CPU-Task-Scheduler) — Shared multi-threaded CPU task execution and `parallel_for`.
+* [Filesystem](Filesystem) — Virtual `IFilesystem` mounts and segmented volume files.
 
-- [Diagnostics and Invariants](Diagnostics-and-Invariants): rules enforced across engine domains.
-- [Diagnostics and Telemetry](Diagnostics-and-Telemetry): logs, crash packages, timing, and frame-graph capture.
-- [Third-Party Packages](Third-Party-Packages): vendored-package policy and update metadata.
+### Assets & Pipeline
+* [Asset Flow](Asset-Flow) — End-to-end journey of an asset from authoring to rendering.
+* [Asset Pipeline](Asset-Pipeline) — How `dependency_computer`, `asset_builder`, and `asset_gatherer` cook assets.
+* [Asset Types](Asset-Types) — Authoring rules for shaders, materials, textures, meshes, models, scenes, and UI assets.
+* [Cooked Volumes](Cooked-Volumes) — How cooked binary assets are packed, cached, and mounted at runtime.
+* [FBX to NWB Conversion](FBX-to-NWB-Conversion) — Importing `.fbx` models and refreshing `.nwb` mesh files.
+* [Texture Conversion](Texture-Conversion) — Converting images into linear UASTC `.nwb` + `.tex` pairs with `tex_conv`.
+* [Shader and Material System](Shader-and-Material-System) — Slang shaders, `.bind` interfaces, `.surface` hooks, and `.bxdf` lighting models.
+* [Mesh, Model, and Skinning](Mesh-Model-and-Skinning) — Meshlets, skeletons, skin weights, model expansion, and GPU skinning.
 
-## Runtime Rule
+### Rendering & GPU
+* [Renderer](Renderer) — Overview of `RendererSystem` and its rendering subsystems.
+* [Renderer Frame Flow](Renderer-Frame-Flow) — Resource validation, frame preparation, and GPU task-graph execution.
+* [Renderer Feature Paths](Renderer-Feature-Paths) — How the renderer adapts to hardware ray tracing, software BVHs, and mesh paths.
+* [GPU Task Graph](GPU-Task-Graph) — Automatic barrier planning, queue assignment, and packet submission.
+* [Bindless Descriptor Heap](Bindless-Descriptor-Heap) — Global `VK_EXT_descriptor_buffer` resource and sampler tables.
+* [CSG and Transparency](CSG-and-Transparency) — Real-time boolean cuts (CSG), AVBOIT transparency, caustics, and refraction.
+* [Reflections](Reflections) — Hybrid screen-space and hardware ray-traced reflections.
+* [HDR10 Presentation](HDR10-Presentation) — HDR10/PQ and SDR swapchain output and display tone mapping.
+* [Platform and GPU Support](Platform-and-GPU-Support) — Supported OS/CPU targets, Vulkan 1.3 baseline, and mobile/tile GPU rules.
+* [Graphics Device Selection](Graphics-Device-Selection) — How the engine picks a hardware or CPU fallback Vulkan adapter.
 
-The runtime consumes cooked, typed data. Shader compilation, material schema validation, source texture conversion, and asset dependency validation belong in authoring or cook tools, not in the frame loop.
+### Build, Tests & Diagnostics
+* [Build and Verification](Build-and-Verification) — Building with `python -m launcher`, presets, CTest, and cook determinism checks.
+* [Testbed](Testbed) — The reference sample application in `CoolStuff/Testbed`.
+* [Third-Party Packages](Third-Party-Packages) — Offline vendored libraries in `3rd_parties/`.
+* [Diagnostics and Telemetry](Diagnostics-and-Telemetry) — Logging, `.namesym` symbol decoding, crash dumps, and GPU timing.
+* [Diagnostics and Invariants](Diagnostics-and-Invariants) — Key coding and architectural rules that keep the engine reliable.

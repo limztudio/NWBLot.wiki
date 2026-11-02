@@ -88,7 +88,7 @@ The Testbed UI is an ECS `UiPaintComponent` with a paint callback (`drawCustomUi
 - character note
 
 with further widget galleries (combo/list/edit/image/popup/slider/radio/progress/skin-preview) beside it.
-Combo, list, nested-popup, popup-tools, and search-combo galleries are backed by focused immutable list/source headers (`ui_immutable_list_source.h`, `ui_nested_popup_source.h`, `ui_popup_tools_source.h`, `ui_search_combo_source.h`); numeric-edit and text-area galleries cover the remaining input widgets.
+Scene and UI gallery constants live in `CoolStuff/Testbed/scene_constants.adhd` and `CoolStuff/Testbed/ui_gallery_constants.adhd`. Combo, list, nested-popup, popup-tools, and search-combo galleries are backed by focused headers (`ui_immutable_list_source.h`, `ui_nested_popup_gallery.h`, `ui_popup_tools_gallery.h`, `ui_search_combo_gallery.h`); numeric-edit and text-area galleries cover the remaining input widgets.
 
 The UI system follows the scene renderer in the render pass list and uses `UiLayerPresentation::Scene`. It prepares an independent display-linear layer; the renderer graph joins that layer with mapped scene color in final presentation rather than issuing a second backbuffer draw. The layer is frozen before recording.
 
