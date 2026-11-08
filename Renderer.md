@@ -124,7 +124,7 @@ Transparent materials with a finite surface IOR above 1.0 also participate in ca
 
 ## Reflections
 
-Reflections combine hierarchical screen-space tracing with a bounded hardware ray queue under one graph domain. `RendererSystem::setReflectionSettings` applies `ReflectionSettings`: the `Disabled`, `ScreenSpace`, `Hardware`, and `Hybrid` (default) trace modes, temporal and spatial filtering, budgets, and analytic environment colors for exterior misses. The zone posts solid and glass glow marks from took packs only. It shows done-frame walk counts through `tryGetLatestReflectionStatistics`, and degrades to a prepared fallback pipeline when hardware preparation is not ready. See [Reflections](Reflections).
+Bounces join stepped screen-space track with a capped card ray line in one plan zone. `RendererSystem::setReflectionSettings` applies `ReflectionSettings`: the `Disabled`, `ScreenSpace`, `Hardware`, and `Hybrid` (default) trace modes, temporal and spatial filtering, budgets, and analytic environment colors for exterior misses. The zone posts solid and glass glow marks from took packs only. It shows done-frame walk counts through `tryGetLatestReflectionStatistics`, and degrades to a prepared fallback pipeline when hardware preparation is not ready. See [Reflections](Reflections).
 
 ## Ray Tracing and Shadows
 
@@ -156,7 +156,7 @@ Transparent shadow integration uses geometric face normals for interval pairing 
 
 The adaptive software economizer is transparent-only. It traces a coarse transparent layer, classifies full-resolution edge pixels, and can launch only the compacted edge list through an indirect pass. The opaque software pre-pass stays full-resolution and hard. soft opaque shadows are handled by the separate half-resolution jittered trace and resolve path.
 
-The deferred lighting pass samples the same visibility image either way. When no shadow backend writes it for a frame, the image is cleared to an all-lit white state so lighting does not read stale data.
+The deferred lighting pass samples the same visibility image either way. When no dark back-end writes it for a frame, the shot is wiped to an all-lit white state. So light does not read old notes.
 
 ### GPU task-graph scheduling
 
