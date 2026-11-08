@@ -58,7 +58,7 @@ Main steps:
 9. refresh opaque material pass resources after transparent preparation when transparent renderers exist
 10. verify graph-facing frame resources and packet-callback prerequisites
 11. prepare shadow visibility and caustic resources
-12. freeze the frame-local inputs that graph tasks will retain through recording
+12. hold the frame-home ins that plan jobs will keep through write
 
 Dark and burn trace stores are readied first, with no plan note yet. So BLAS/TLAS or soft-BVH jobs can eat held ins and told states in the draw phase. The plan keeps took state seeds for past-frame ins. It does not mark readied outs as `Unknown`/`UNDEFINED`. It posts a new seed only past the make pack take.
 
