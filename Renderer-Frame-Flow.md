@@ -66,7 +66,7 @@ Material preparation also creates or reuses material pipelines, push-constant la
 
 ### Prepared binding lifetime
 
-AVBOIT preparation can grow the shared instance and typed-material buffers used by both transparency classes. A replacement buffer requires a fresh heap handle so an in-flight graph packet never observes a rewritten descriptor. Therefore, a frame with transparent renderers prepares the opaque pass once, prepares AVBOIT, then refreshes opaque heap-slot resources before any `PreparedOnly` opaque draw gathering occurs. New preparation work that can grow either shared buffer must preserve this ordering or refresh every affected heap-slot context before recording draws.
+AVBOIT preparation can grow the shared instance and typed-material buffers used by both transparency classes. A replacement buffer requires a fresh heap handle so an in-flight graph packet never observes a rewritten descriptor. So a frame with clear draws readies the solid pass once. It readies AVBOIT. Then it renews solid heap-slot stores first, with no `PreparedOnly` solid draw take yet. New preparation work that can grow either shared buffer must preserve this ordering or refresh every affected heap-slot context before recording draws.
 
 ## GPU Task Graph Execution
 
