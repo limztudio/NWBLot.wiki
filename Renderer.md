@@ -50,7 +50,7 @@ The render path choice is material/device dependent:
 - `CS + PS` through compute emulation when the device does not support mesh shaders.
 - `VertexIndexed` persistent indexed raster on the fixed engine mesh program: cached object-space vertices plus a trailing index region, decoded once and reused across ordinary instance/view changes with no steady-state dispatches.
 
-If native mesh shaders are unavailable, the renderer derives compute-emulation resources from the mesh shader internally, or reuses the persistent indexed cache when the fixed engine program and draw set qualify. The authored material and shader remain the source of truth. Windows ARM64 selects this portable path by default. a qualified adapter can opt into native mesh shaders only before graphics instance creation. See [Platform and GPU Support](Platform-and-GPU-Support#windows-arm64-mesh-policy).
+If home mesh shaders are gone, the draw builds fake-compute stores from the mesh shader in-house. It reuses the kept list stash when the fixed engine code and draw set fit. The authored material and shader remain the source of truth. Windows ARM64 selects this portable path by default. a qualified adapter can opt into native mesh shaders only before graphics instance creation. See [Platform and GPU Support](Platform-and-GPU-Support#windows-arm64-mesh-policy).
 
 Material pass work includes:
 
@@ -128,7 +128,7 @@ Reflections combine hierarchical screen-space tracing with a bounded hardware ra
 
 ## Ray Tracing and Shadows
 
-Hardware ray tracing is optional. The renderer queries these graphics features independently:
+Hardware ray tracing is optional. The draw asks these card skills each on its own:
 
 - acceleration structures
 - ray tracing pipeline
