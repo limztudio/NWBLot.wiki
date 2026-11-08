@@ -42,7 +42,7 @@ Each frame builds a bounded `GpuTaskGraph`. Renderer code declares semantic work
 
 ## Mesh and Material Pass
 
-The mat pass eats ECS draw state from mesh/model/skin parts and mat files. Materials expose only the mesh and pixel stages for the ECS renderer. In the plain made path, the mat pixel step comes from the made `.surface` hook. The mesh step is the shared engine mesh shader.
+The mat pass eats ECS draw state from mesh/model/skin parts and mat files. It shows only the mesh and pixel steps for the ECS draw. In the plain made path, the mat pixel step comes from the made `.surface` hook. The mesh step is the shared engine mesh shader.
 
 The draw path pick rests on mat/card:
 
