@@ -47,7 +47,7 @@ flowchart LR
     Declare --> Analyze --> Compile --> Record --> Submit --> Commit
 ```
 
-`GpuTaskScheduler::scheduleGraph` (in `core/task/gpu/scheduler_compilation.cpp`) is the single execution-admission entry: it runs deterministic analysis, freezes queue assignment against a current physical-queue pressure snapshot, and initializes the caller-owned runtime artifacts for the resulting immutable plan. Explicit queue loads in `GpuTaskGraphCompileOptions` override automatic timeline sampling for deterministic tooling and tests. The renderer calls it once per frame from `renderer_frame_pipeline_graph_schedule.cpp` with `FrontierSafe` packetization and a packet-timing envelope spanning the shadow-prepare task through the frame-timing-end task. `GpuTaskGraphCompiler` performs the deterministic analysis step and produces the immutable compiled graph. It:
+`GpuTaskScheduler::scheduleGraph` (in `core/task/gpu/scheduler_compilation.cpp`) is the single execution-admission entry: it runs deterministic analysis, freezes queue assignment against a current physical-queue pressure snapshot, and initializes the caller-owned runtime artifacts for the resulting immutable plan. Explicit queue loads in `GpuTaskGraphCompileOptions` override automatic timeline sampling for deterministic tooling and tests. The draw calls it once per frame from `renderer_frame_pipeline_graph_schedule.cpp`. It uses `FrontierSafe` pack split and a pack-time ring past the dark-prepare task through the frame-timing-end task. `GpuTaskGraphCompiler` performs the deterministic analysis step and produces the immutable compiled graph. It:
 
 1. combines set dependencies with resource hazards
 2. assigns compatible physical Graphics, Compute, or Transfer queues

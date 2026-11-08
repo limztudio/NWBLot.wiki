@@ -82,7 +82,7 @@ Handle the result according to the operation's contract: propagate it, branch on
 
 NWBLot-owned utility, configuration, diagnostic, namespace, and shader feature macro APIs use `NWB_`; application macro APIs use their own prefix, such as `TESTBED_`. Preserve external/compiler spellings and existing `g_*` shader resource-view aliases. CMake emits `NWB_DEBUG`, `NWB_OPTIMIZE`, and `NWB_FINAL` directly for `dbg`, `opt`, and `fin`; project-owned C++ abstract interfaces retain the lowercase `interface` declaration annotation. `global/compile.h` supplies the portable `struct` expansion only when an external SDK has not already defined it. The annotation is an intentional exception to the macro-prefix rule and remains the canonical spelling during compatibility cleanup. See [Architecture](Architecture#namespace-ownership) for engine/application namespace ownership.
 
-Borrow text through `StringView` or the matching `BasicStringView<CharT>` when a known length fits the API. Static literals can use `constexpr` views. Choose borrowed or owned member storage from the backing lifetime and CPU/memory cost, preserve external C-string termination requirements, and never retain a view into temporary or asynchronously released bytes. Mark a C++ function `noexcept` only after its complete implementation, callees, callbacks, and construction/destruction prove that guarantee.
+Borrow text through `StringView` or the matching `BasicStringView<CharT>` when a known length fits the API. Static literals can use `constexpr` views. Pick took or held part store from the back life and CPU/store cost. Keep far C-text end rules. Never keep a look to temporary or asynchronously released bytes. Mark a C++ function `noexcept` only after its complete implementation, callees, callbacks, and construction/destruction prove that guarantee.
 
 First-party code uses project wrappers from `global/` for standard-library facilities. Representation-preserving casts use `BitCast<To>(value)` from `global/bit.h`; direct `std::bit_cast` belongs only inside that wrapper.
 
@@ -100,7 +100,7 @@ Material metadata requires a cook-resolved `bxdf`. A material declares exactly o
 
 `refractive` is a caster classification, not a replacement for `transparent`. The material `.surface` hook returns `refractionIor`, `shadowAbsorptionTint`, and `renderCoverage`. A transparent surface with finite `refractionIor` above 1.0 (`nwbRefractionIorEligible` in `impl/assets/graphics/refraction/ior.slangi`) becomes a camera-refraction primary: the renderer retains at most one primary per pixel, omits it from AVBOIT occupancy/extinction/color accumulation, and resolves its transmission separately. `renderCoverage` is the AVBOIT opacity parameter, not an optical transmission mask, so clear glass may report zero coverage.
 
-Reflection and presentation settings are external control boundaries: `ValidateReflectionSettings` and `ValidatePresentationSettings` reject invalid values before they reach shaders, history state, or the display transform.
+Bounce and show knobs are far rule edges. Their check calls turn down bad values first, with no passach shaders, history state, or the display transform.
 
 Material-bind parsing normalizes typed block declarations into structs and instances, clears parser output state between parses, enforces unique symbols, and requires string-only bind-attribute arguments.
 
