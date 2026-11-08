@@ -2,7 +2,7 @@
 
 Build projects and targets from the repository root with `python -m launcher` (`python3` on Linux). The launcher selects the matching preset, configures when needed, and builds the requested targets and their dependencies. Users do not need to run CMake commands themselves.
 
-Real native launches require an executable artifact in the selected CMake build and configuration's File API reply, unless `--executable` supplies an set path. Missing metadata or artifacts fail before launch. dry runs retain executable naming previews. The pipeline likewise accepts set tool paths or `--tool-directory`.
+True home starts need a run file in the picked CMake make and set File API note, but `--executable` gives a set path. Missing metadata or artifacts fail before launch. dry runs retain executable naming previews. The pipeline likewise accepts set tool paths or `--tool-directory`.
 
 The build uses CMake with Ninja Multi-Config and LLVM/Clang internally. `CMakePresets.json` defines the supported build variants, and each target's `CMakeLists.txt` defines its sources and link dependencies.
 
@@ -165,7 +165,7 @@ Configuration names are exactly lowercase `dbg`, `opt`, and `fin`. In a single-c
 
 ### String-literal pooling and obfuscation
 
-Clang's ordinary C/C++ literal pooling applies on every target; clang-cl also receives `/GF`. `NWB_OBFUSCATE_STRING_LITERALS=ON` is the default in all three configurations. The compiler launcher emits optimized LLVM bitcode, pools and encodes eligible surviving literal globals, and emits the requested object with its original code-generation level and without another LLVM optimization pipeline. One runtime object per executable or shared library decodes its records before application static start. Literal-backed `constexpr StringView` retains frontend compile-time evaluation and direct pointer/length access, with no per-access decode guard or heap string allocation.
+Clang's ordinary C/C++ literal pooling applies on every target; clang-cl also receives `/GF`. `NWB_OBFUSCATE_STRING_LITERALS=ON` is the default in all three configurations. The tool launcher sends tuned LLVM bit-code. It pools and codes fit live true-worlds. It sends the asked thing with its first code-make level and without another LLVM optimization pipeline. One runtime object per executable or shared library decodes its records before application static start. Literal-backed `constexpr StringView` retains frontend compile-time evaluation and direct pointer/length access, with no per-access decode guard or heap string allocation.
 
 Enabled builds require a Ninja or Makefiles generator, Python 3.8 or newer, and a loadable compiler-host LLVM C API library with exactly the same major, minor, and patch version as both Clang compilers. Configuration checks the library's required API exports and rejects missing libraries, version mismatches, unsupported generators, and competing compiler/linker launchers. Library discovery searches beside the compiler and in toolchain library directories. supply an set path if needed:
 
