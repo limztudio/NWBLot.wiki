@@ -55,7 +55,7 @@ Dependency discovery splices escaped line endings and masks comments before reso
 
 The engine owns the current SPIR-V target/profile and adds the set RayQuery capability when `ray_query` is 1. Authors do not maintain compiler versions, backend profile names, or fixed object-stage selectors. The field validator rejects `target_profile`, `mesh_object_vertex`, per-asset compiler selectors, and other unknown fields.
 
-Fixed engine transport switches are selected in source. Card ray shaders set `NWB_BINDLESS_TLAS` first, with no holds yet. Made `defines` turns down this kept name, still with a one-value list. Archive and caller keys omit that fixed switch: non-reflection hardware shaders use `default`, while reflection shaders retain `NWB_REFLECTION_OPTICAL_TRANSPORT=0`, `NWB_REFLECTION_OPTICAL_TRANSPORT=1`, or `NWB_REFLECTION_OPTICAL_TRANSPORT=2` as meaningful transport variants. `ray_query` remains the semantic capability requirement.
+Fixed engine transport switches are selected in source. Card ray shaders set `NWB_BINDLESS_TLAS` first, with no holds yet. Made `defines` turns down this kept name, still with a one-value list. Store and call keys drop that fixed switch. Non-bounce card shaders use `default`. Bounce shaders keep `NWB_REFLECTION_OPTICAL_TRANSPORT=0`, `NWB_REFLECTION_OPTICAL_TRANSPORT=1`, or `NWB_REFLECTION_OPTICAL_TRANSPORT=2` as true move forms. `ray_query` remains the semantic capability requirement.
 
 ## Shader Compilation
 
