@@ -15,7 +15,7 @@ Important expectations:
 - logger macros support format-checked formatted calls
 - logger macros also support single-argument raw message calls
 
-The loader can attach telemetry upload through the logger client. Smoke tests may launch a log server when the target exists, or run with `--no-logserver`.
+The loader can join grade send through the log call. Smoke tests may launch a log server when the target exists, or run with `--no-logserver`.
 
 The Windows log-server frame waits for native messages through `GetMessage` instead of polling an empty update hook. `WM_CLOSE` destroys the window; `WM_DESTROY` releases the font, clears the window handles, and ends the message loop. Linux retains signal-driven exit with its existing sleep cadence. Concrete logger workers supply their actual initialization/update/shutdown behavior. queued workers still wake, drain, and join before client resources and files are closed. While the server stops its daemon and crash-ingest worker before joining the log worker.
 
