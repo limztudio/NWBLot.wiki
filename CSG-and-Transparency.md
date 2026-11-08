@@ -36,9 +36,9 @@ Built-in shape assets:
 - sphere
 - capsule
 
-Each cooked shape entry provides a shape name, shader module include, eval include, and generated module include. At runtime the shape registry pairs each shape with a descriptor (`CsgShapeTypeDesc`: parameter byte size, default parameter bytes, and a required CPU bounds callback) and assigns it a shape type id on the registry wrapper (`CsgShapeTypeInfo`). The compact GPU id is a deterministic projection of the canonical shape-name hash, not a registration-order ordinal, so cook and runtime agree even when registration order differs. Both sides reject a collision. registration also rejects a null bounds callback.
+Each cooked shape entry provides a shape name, shader module include, eval include, and generated module include. At run time the shape list pairs each shape with a note (`CsgShapeTypeDesc`: arg byte size, base arg bytes, and a must-have CPU edge call). It sets a shape kind ID on the list cover (`CsgShapeTypeInfo`). The small card ID is a fixed map of the set shape-name hash. It is not a join-rank count. So cook and run time match still when join rank moves. Both sides reject a collision. registration also rejects a null bounds callback.
 
-Generated CSG include files allow renderer shaders to evaluate the active registered shape set consistently. The cooker preflights canonical generated include paths before clearing or writing the tree, so two different modules cannot silently overwrite each other's generated include.
+Generated CSG include files allow renderer shaders to evaluate the active registered shape set consistently. The cooker checks set made hold paths first. Then it clears or writes the tree. So two split parts cannot hush-swap each made hold's generated include.
 
 ## CSG Frame State
 
@@ -52,7 +52,7 @@ Renderer prepare builds CSG frame state when CSG candidates exist in the world. 
 
 Receiver/cutter grouping is held separately in a `CsgFrameReceiverLookup` (a map from receiver group to cutter ranges), and the affected screen-space work region lives on the GPU-side `CsgFrameGpuData`, not on `CsgFrameState`.
 
-Preparation resolves each candidate cutter against the receiver's local/world bounds and its registered shape bounds. A finite cutter that does not intersect a finite receiver is skipped. an intersecting finite cutter clips the CSG work bounds. While an unbounded cutter uses the receiver bounds. A valid but non-finite receiver bound cannot safely cull, so it remains in the CSG path rather than being rejected by an invalid early-out. This keeps peel, clear, and cap work limited to meaningful receiver/cutter overlap without losing viable work.
+Preparation resolves each candidate cutter against the receiver's local/world bounds and its registered shape bounds. A finite cutter that does not intersect a finite receiver is skipped. an intersecting finite cutter clips the CSG work bounds. While an unbounded cutter uses the receiver bounds. A good but free catch edge cannot safely cut. So it stays in the CSG path. It is not cut by a bad early-out. This keeps peel, clear, and cap work limited to meaningful receiver/cutter overlap without losing viable work.
 
 If no CSG candidates exist, renderer work uses an empty CSG frame state and skips interval work.
 

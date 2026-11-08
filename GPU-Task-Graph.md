@@ -1,6 +1,6 @@
 # GPU Task Graph
 
-`Core::GpuTaskGraph` is the renderer's scheduling and resource-state model. Renderer code declares semantic work and resource use. the graph compiler derives dependencies, physical-queue placement, native packets, barriers, ownership transfers, and submission waits. `Core::GpuTaskScheduler` records and submits compiled packets. It lives in `core/task/gpu` beside the graph compiler and is a peer of `CpuTaskScheduler`; `GraphicsRuntime` owns the device and presentation lifecycle and borrows both schedulers. See [CPU Task Scheduler](CPU-Task-Scheduler).
+`Core::GpuTaskGraph` is the renderer's scheduling and resource-state model. Renderer code declares semantic work and resource use. the graph compiler derives dependencies, physical-queue placement, native packets, barriers, ownership transfers, and submission waits. `Core::GpuTaskScheduler` records and submits compiled packets. It sits in `core/task/gpu` near the plan tool. It is a mate of `CpuTaskScheduler`. `GraphicsRuntime` holds the card and show life. It takes both set runners. See [CPU Task Scheduler](CPU-Task-Scheduler).
 
 GPU task code uses neutral RHI contracts and the narrow headers under `core/graphics/backend_selection/` to call the selected device and command list directly. Native handles, flags, and check remain inside the provider. Vulkan is the default and only implemented provider. the Metal selection is reserved and rejected until implemented. The selection boundary adds no runtime dispatch or per-resource storage. See [Architecture](Architecture).
 
@@ -29,9 +29,9 @@ Graph builders return `Expected<Result>` aggregates or scalar resource/task iden
 
 ## Declaration Lifetime
 
-Graph declaration writers and compiler readers use one declaration-admission gate. A compiler entry observes a coherent declaration. While a writer is rejected during compile access, teardown, or an active recording plan. Every successful compile-relevant mutation advances `declarationRevision`, so a compiled graph is valid only for the exact graph generation and declaration revision it analyzed.
+Graph declaration writers and compiler readers use one declaration-admission gate. A compiler entry observes a coherent declaration. While a writer is rejected during compile access, teardown, or an active recording plan. Each good make-touch move lifts `declarationRevision`. So a built plan stays good only for the true plan age and tell form it read.
 
-The first native recording claim freezes the declaration for that compiled plan. Imports, tasks, built-in operations, uploads, resource sets, pipelines, and presentation endpoints cannot mutate while any packet in the attempt is recording, recorded, submitting, accepting, or awaiting terminal discard. `GpuTaskGraph::tryReset()` likewise refuses concurrent declaration/compile access, discard notification, an unresolved submission binding, or an in-flight packet. A retry or different compiled plan begins only after every task in the prior attempt reaches its required terminal state.
+The first native recording claim freezes the declaration for that compiled plan. Ins, jobs, in-house runs, sends, store sets, pipes, and show ends cannot move while a pack in the try notes, noted, submitting, accepting, or awaiting terminal discard. `GpuTaskGraph::tryReset()` likewise refuses concurrent declaration/compile access, discard notification, an unresolved submission binding, or an in-flight packet. A retry or different compiled plan begins only after every task in the prior attempt reaches its required terminal state.
 
 ## Compile, Record, Submit
 
