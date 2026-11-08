@@ -33,7 +33,7 @@ The loader exposes `--gpudbg` only in `dbg` and `opt`; `fin` rejects the option.
 
 ## Name Symbols
 
-Optimized and final builds can emit `.namesym` sidecars so hash-style `Name` debug tokens can be decoded back to readable strings. `NWB_BUILDMODE` installs the runtime name-symbol registry and writes a sidecar on normal executable shutdown. The on-demand `nwb_namesym` target drives a separate build-mode preset, runs a headless pipeline cook (`pipeline/launch.py` over `impl/assets` and `tests/smoke/assets`) and selected graceful window-capture workloads, then copies sidecars such as `dependency_computer.namesym`, `asset_builder.namesym`, `asset_gatherer.namesym`, and `testbed.namesym` next to the normal configuration outputs. Build-mode symbol export includes retained arena owner names. Before new capture workloads run, old sidecars must be removed successfully. a cleanup failure aborts capture and publication, preserving the previously published destination sidecars.
+Optimized and final builds can emit `.namesym` sidecars so hash-style `Name` debug tokens can be decoded back to readable strings. `NWB_BUILDMODE` installs the runtime name-symbol registry and writes a sidecar on normal executable shutdown. The spare `nwb_namesym` mark runs a split make-mode preform. It runs a no-show pipe cook (`pipeline/launch.py` past `impl/assets` and `tests/smoke/assets`) and selected graceful window-capture workloads, then copies sidecars such as `dependency_computer.namesym`, `asset_builder.namesym`, `asset_gatherer.namesym`, and `testbed.namesym` next to the normal configuration outputs. Build-mode symbol export includes retained arena owner names. Before new capture workloads run, old sidecars must be removed successfully. a cleanup failure aborts capture and publication, preserving the previously published destination sidecars.
 
 Name-symbol resolution is server-owned in the current logger flow. The log server loads sidecars from its executable directory at startup and decodes hash tokens as it formats incoming log lines. The logger client should not load or upload its own name-symbol table in normal operation. if a client cannot see a sidecar, `Name::c_str()` falls back to hash text in optimized/final builds.
 
@@ -51,7 +51,7 @@ Crash packages can include:
 - NVIDIA Aftermath dump
 - Vulkan device fault details
 
-The crash path should always emit at least a minimal `gpu_crash.txt` when GPU crash capture is invoked, even if richer vendor diagnostics are unavailable.
+The crash path must still send at least a small `gpu_crash.txt` when card crash grab runs. This holds still when rich firm checks stay gone.
 
 ### Log Server Crash Retention
 
@@ -75,7 +75,7 @@ The Vulkan backend emits one authored nested marker path through:
 - AMD buffer-marker breadcrumbs
 - internal marker tracking
 
-Each `CommandList` owns only its active marker text and nesting offsets. The `Device` owns the marker dictionary for its complete lifetime. That concurrent dictionary is append-only: an exact repeated path reuses its id, a real hash collision probes to another nonzero id, and a published string never moves or disappears. Resolved string views therefore remain valid while other command lists insert markers and after the command list that authored a marker is destroyed. Resetting a command-list marker stack does not erase device history needed by in-flight crash reports.
+Each `CommandList` owns only its active marker text and nesting offsets. The `Device` owns the marker dictionary for its complete lifetime. That joined word-book only grows: a true same path reuses its id. A true hash hit walks to one more live id. A sent text never moves or disappears. Fixed text looks thus stay good while more call lists add marks. They stay good past the end of the call list that made a mark. Resetting a command-list marker stack does not erase device history needed by in-flight crash reports.
 
 Every marker owner receives an exact token containing the command-list recording lease serial, native recording id, and marker serial. Ending or abandoning a stale or mismatched token cannot pop another owner's marker, including after command-list reuse. Command-list exception/destruction cleanup closes native labels where possible and clears active nesting without logging, allocation, callbacks, or GPU polling. the device history remains available to NVIDIA, AMD, and internal report resolution.
 

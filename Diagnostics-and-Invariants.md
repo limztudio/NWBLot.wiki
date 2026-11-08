@@ -6,7 +6,7 @@ This page captures engine-wide rules that matter when changing NWBLot. For opera
 
 Logging is centralized through the logger client/server system, with standalone logger support for tools and non-server runs.
 
-Tools and non-interactive executables should route output through logger APIs instead of ad hoc console output when they are part of the engine/tooling ecosystem.
+Tools and no-talk runs must send out-notes through logger APIs, not free-form shell text, when they sit in the engine/tool world.
 
 Name-symbol decoding is a logger-server responsibility. Build-mode executables may write `.namesym` sidecars, and the server loads them to decode hash tokens in formatted log lines. The logger client must not depend on the `core/common/name_symbols.h` implementation or carry client-side name-symbol upload bookkeeping in normal operation.
 
