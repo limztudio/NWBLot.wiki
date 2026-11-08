@@ -1,6 +1,6 @@
 # Asset Pipeline
 
-NWBLot separates human-editable source assets from runtime binary payloads. You edit source files (`.nwb`, `.slang`, `.bind`, `.surface`, `.bxdf`, `.tex`), and the offline asset pipeline compiles and packs them into a cooked `graphics` volume that the runtime loads through `IFilesystem` and `AssetManager`.
+NWBLot separates human-editable source assets from runtime binary payloads. You fix true files (`.nwb`, `.slang`, `.bind`, `.surface`, `.bxdf`, `.tex`). The off-line file pipe makes and packs them to a cooked `graphics` bulk that the runtime loads through `IFilesystem` and `AssetManager`.
 
 Detailed contracts for specific asset domains live in:
 
@@ -73,7 +73,7 @@ Material schemas and metadata structures live in `impl/assets_material/types.adh
 - `shader_variant` and `parameters`
 - set `0`/`1` flags for `transparent`, `two_sided`, and `refractive`
 
-When a material uses `surface`, the cooker wraps the `.surface` hook with the engine pixel-shader header and the generated `.bind` header, and assigns the shared engine mesh shader (`engine/graphics/mesh/shared_ms`). If `transparent = 1`, the cooker also generates the three AVBOIT pixel shaders (occupancy, extinction, accumulate). A transparent material must carry all three AVBOIT shader references, and an opaque material must carry none.
+When a mat uses `surface`, the cooker coats the `.surface` hook with the engine pixel-shader head and the made `.bind` head. It sets the shared engine mesh shader (`engine/graphics/mesh/shared_ms`). If `transparent = 1`, the cooker also generates the three AVBOIT pixel shaders (occupancy, extinction, accumulate). A transparent material must carry all three AVBOIT shader references, and an opaque material must carry none.
 
 The cooker also assigns deterministic IDs for each unique `.bxdf` and `.surface` file and generates `deferred/generated/bxdf_dispatch.slangi` and `shadow/generated/surface_dispatch.slangi`. Static `texture2d` and `sampler` fields in `material_constant` blocks are stored as asset references with byte offsets. at runtime, the renderer resolves their global descriptor heap slots and patches a working copy of the material constant bytes.
 

@@ -2,7 +2,7 @@
 
 NWBLot selects renderer paths from enabled Vulkan features, loaded entry points, surface formats, and queue topology. Optional features may choose an implemented alternate path. required features fail device creation instead of changing the renderer contract.
 
-See [Platform and GPU Support](Platform-and-GPU-Support) for the supported CPU targets, exact Vulkan baseline, Windows ARM64 policy, texture-format order, tile-GPU behavior, GI convergence, and framebuffer-capture limits.
+See [Platform and GPU Support](Platform-and-GPU-Support). It lists the kept CPU marks, true Vulkan base, Windows ARM64 rule, art-form rank, tile-card behavior, GI convergence, and framebuffer-capture limits.
 
 ## Descriptor Transport
 
