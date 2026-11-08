@@ -98,11 +98,15 @@ flag<u32> WidgetStateFlags{
 }
 
 class WidgetBox{
-    public f32 width = 0.0f;
-    public f32 height = 0.0f;
-    public AlignmentMode mode = AlignmentMode::Leading;
+    public f32 width;
+    public f32 height;
+    public AlignmentMode mode;
 
-    public WidgetBox() = default;
+    public WidgetBox(){
+        this.width = 0.0f;
+        this.height = 0.0f;
+        this.mode = AlignmentMode::Leading;
+    }
 
     public WidgetBox(in f32 w, in f32 h, in AlignmentMode m){
         this.width = w;
@@ -170,7 +174,7 @@ When a value can be missing or an operation can fail, use:
 Use NWBLot's fixed-size types instead of native C types (`bool`, `int`, `float`, `double`, `char`, `short`, `long`, `unsigned` are rejected):
 
 - **Scalars**: `b8`, `i8`, `u8`, `i16`, `u16`, `i32`, `u32`, `i64`, `u64`, `isize`, `usize`, `f32`, `f64`, `void`
-- **SIMD Vectors & Matrices**: `f32x4`, `i32x4`, `u32x4`, `f32x3_i32`, `f32x3_u32`, `f32x3x4`, `f32x4x4`, `f64x2`, `f64x3`, `f64x4`, `i64x4`, `u64x4`, `f64x3_i64`, `f64x3_u64`, `f64x3x3`, `f64x3x4`, `f64x4x4` (with lane swizzles like `.xyz` and built-in math functions like `dot`, `cross`, `normalize`, `mul`, `transpose`, `inverse`, `min`, `max`, `clamp`, `lerp`, `sqrt`)
+- **SIMD Vectors & Matrices**: Calculation registers (`VectorSingle`, `VectorDouble`, `MatrixSingle`, `MatrixDouble`) and memory-layout storage types (`f32x4`, `i32x4`, `u32x4`, `f32x3_i32`, `f32x3_u32`, `f32x3x4`, `f32x4x4`, `f64x2`, `f64x3`, `f64x4`, `i64x4`, `u64x4`, `f64x3_i64`, `f64x3_u64`, `f64x3x3`, `f64x3x4`, `f64x4x4`, plus `*u` unaligned types), with lane swizzles like `.xyz` and built-in math functions like `dot`, `cross`, `normalize`, `mul`, `transpose`, `inverse`, `min`, `max`, `clamp`, `lerp`, `sqrt`, `isFinite`, `any`, and `all`. SIMD `isFinite` uses integer exponent-mask comparisons, and the compiler emits `#pragma STDC FENV_ACCESS ON` for SIMD floating-point blocks and lambdas so inactive or short-circuited lanes never raise spurious `FE_INVALID` traps.
 - **Strings**: UTF-8 `String`, `StringView`, `CompactString`, `Name`, and `Path` with plain `"..."` string literals
 - **Containers**: `Array<T, N>`, `FixedVector<T, N>`, `Vector<T>`, `HashMap<K, V>`, `HashSet<T>`, `Map<K, V>`, `Set<T>`, `List<T>`, `Deque<T>`, `Queue<T>`, `Span<T>` (read-only view), and parallel containers (`ParallelVector<T>`, `ParallelHashMap<K, V>`, `ParallelHashSet<T>`, `ParallelQueue<T>`)
 
@@ -235,6 +239,6 @@ Notice that `.adhd` files never write `namespace` inside the source file—the t
 ## Where to Read More
 
 - [`.helper/adhd.md`](https://github.com/limztudio/NWBLot/blob/main/.helper/adhd.md) — concise authoring checklist and formatting rules.
-- [`doc/adhd_language_design.md`](https://github.com/limztudio/NWBLot/blob/main/doc/adhd_language_design.md) — full `.adhd` language and compiler design reference.
+- [`docs/adhd_language_design.md`](https://github.com/limztudio/NWBLot/blob/main/docs/adhd_language_design.md) — full `.adhd` language and compiler design reference.
 - `core/metascript/adhd/` — the lexer, AST, parser, semantic analyzer, and C++ header/source code generators.
 - `pipeline/adhd_compiler/` — the standalone `adhd_compiler` executable invoked during builds.

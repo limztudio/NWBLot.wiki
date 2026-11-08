@@ -86,7 +86,7 @@ Imported exclusive-owner state is validated twice. Compilation verifies that eac
 
 Command-list resource-state selection (`CommandListResourceSelection`) is operation-owned membership for whole-resource filtering. Finish adding identities before any other scratch allocations, and destroy the selection before reusing that scratch for another operation such as state fan-in. Vulkan command buffers retain GPU-visible resources through `CommandBufferResourceReferences`, which indexes membership instead of scanning retained lists on every retain.
 
-Recording telemetry distinguishes the sum of packet recording spans from ready-frontier wall time. It also records observed packet overlap and worker utilization, so parallel-recording reports are not mistaken for operating-system CPU time.
+Recording telemetry distinguishes the sum of packet recording spans from ready-frontier wall time. It also records observed packet overlap and worker load, so parallel-recording reports are not mistaken for operating-system CPU time.
 
 ## Physical Queues And Ownership
 
