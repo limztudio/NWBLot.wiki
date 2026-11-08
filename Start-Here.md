@@ -41,7 +41,7 @@ Inside its startup callback, the project creates an ECS `World` (`core/ecs/world
 
 After the ECS world updates, registered render passes prepare their GPU data and build a `GpuTaskGraph` (`core/task/gpu/`).
 
-You can think of `GpuTaskGraph` as an automatic planner for GPU work: renderer systems tell the graph what buffers and images they read or write, and the graph compiler figures out the queue assignments, memory barriers, and submission order. All GPU resources are accessed through one global bindless table (`VK_EXT_descriptor_buffer`). See [Renderer](Renderer) and [GPU Task Graph](GPU-Task-Graph).
+You can think of `GpuTaskGraph` as an automatic planner for GPU work: renderer systems tell the graph what buffers and images they read or write. The graph compiler figures out the queue assignments, memory barriers, and submission order. All GPU resources are accessed through one global bindless table (`VK_EXT_descriptor_buffer`). See [Renderer](Renderer) and [GPU Task Graph](GPU-Task-Graph).
 
 ```mermaid
 flowchart TD

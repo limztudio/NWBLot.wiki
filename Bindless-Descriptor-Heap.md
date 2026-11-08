@@ -15,7 +15,7 @@ Device selection requires the descriptor-buffer feature and command entry points
 
 `descriptorBindingPartiallyBound` and `descriptorBindingVariableDescriptorCount` are not part of the required feature floor.
 
-`DescriptorBufferManager` owns persistently mapped resource and sampler segments starting from bounded working-size reservations. Before the first heap allocation it reserves the exact driver-reported descriptor-set layout footprints (aligned, including every immutable in-flight TLAS generation); a larger driver representation can grow the initial reservation without reducing configured descriptor capacity, but capacity cannot change after either segment has published an allocation in the current generation. It obtains driver-sized bytes through `vkGetDescriptorEXT`, suballocates aligned blocks, binds the segments with `vkCmdBindDescriptorBuffersEXT`, and selects blocks with `vkCmdSetDescriptorBufferOffsetsEXT`. See [Graphics Device Selection](Graphics-Device-Selection) for the reservation contract.
+`DescriptorBufferManager` owns persistently mapped resource and sampler segments starting from bounded working-size reservations. Before the first heap allocation it reserves the exact driver-reported descriptor-set layout footprints (aligned, including every immutable in-flight TLAS generation). a larger driver representation can grow the initial reservation without reducing configured descriptor capacity, but capacity cannot change after either segment has published an allocation in the current generation. It obtains driver-sized bytes through `vkGetDescriptorEXT`, suballocates aligned blocks, binds the segments with `vkCmdBindDescriptorBuffersEXT`, and selects blocks with `vkCmdSetDescriptorBufferOffsetsEXT`. See [Graphics Device Selection](Graphics-Device-Selection) for the reservation contract.
 
 There is no classic descriptor-set, descriptor-pool, update-after-bind, or variable-count transport in renderer code.
 
@@ -32,7 +32,7 @@ Readiness and bind checks scan only allocated slots below the per-namespace `nex
 5. Accepted submission associates that use with a queue timeline; abandoned recording discards it.
 6. A freed slot returns to the free list only after every earlier registered use completes or is discarded.
 
-Heap-use admission IDs increase, and collection preserves their order. Retirement decisions advance one completed prefix through the relevant uses for the locked queue-completion snapshot, instead of rescanning the same uses for each retired slot. The first incomplete use blocks only slots whose required admission range includes it. Uses from queues absent from the snapshot remain incomplete; slot freeing and later heap-use compaction retain their existing order.
+Heap-use admission IDs increase, and collection preserves their order. Retirement decisions advance one completed prefix through the relevant uses for the locked queue-completion snapshot, instead of rescanning the same uses for each retired slot. The first incomplete use blocks only slots whose required admission range includes it. Uses from queues absent from the snapshot remain incomplete. slot freeing and later heap-use compaction retain their existing order.
 
 When a backing resource grows or a target is recreated, the owner publishes a new handle before retiring the prior one.
 
@@ -70,7 +70,7 @@ The cooker stores:
 - asset-name hash
 - constant-byte offset
 
-It does not store a heap handle. Runtime loading reconstructs `AssetRef<Texture>` or `AssetRef<Sampler>`; the renderer loads and caches that typed asset, resolves its heap slot, and patches a working copy of the material constant bytes.
+It does not store a heap handle. Runtime loading reconstructs `AssetRef<Texture>` or `AssetRef<Sampler>`. the renderer loads and caches that typed asset, resolves its heap slot, and patches a working copy of the material constant bytes.
 
 ## Shader Access
 

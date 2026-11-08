@@ -49,8 +49,8 @@ flowchart TD
 
 `impl/` builds concrete engine features on top of `core/` inside `namespace NWB::Impl`:
 
-- **Asset modules (`impl/assets_*`)**: Concrete `.adhd` schemas, offline cookers, and runtime codecs/loaders for shaders (`assets_shader`), materials (`assets_material`), textures (`assets_texture`), samplers (`assets_sampler`), meshes and skins (`assets_mesh`), skeletons (`assets_skeleton`), models (`assets_model`), CSG shapes (`assets_csg`), scenes (`assets_scene`), scene subsystems (`assets_subsystem`), fonts (`assets_font`, `assets_font_atlas`), UI skins (`assets_ui_skin`), and shared graphics volume metadata (`assets_graphics`).
-- **ECS modules (`impl/ecs_*`)**: Concrete `.adhd` components and systems for scene transforms/cameras/lights (`ecs_scene`), meshes and GPU skinning (`ecs_mesh`), skeletons (`ecs_skeleton`), models (`ecs_model`), CSG and deformable cuts (`ecs_csg`), custom UI (`ecs_ui`), and the deferred/ray-tracing renderer (`ecs_render`).
+- **Asset modules (`impl/assets_*`)**: Concrete `.adhd` schemas, offline cookers,. And runtime codecs/loaders for shaders (`assets_shader`), materials (`assets_material`), textures (`assets_texture`), samplers (`assets_sampler`), meshes and skins (`assets_mesh`), skeletons (`assets_skeleton`), models (`assets_model`), CSG shapes (`assets_csg`), scenes (`assets_scene`), scene subsystems (`assets_subsystem`), fonts (`assets_font`, `assets_font_atlas`), UI skins (`assets_ui_skin`), and shared graphics volume metadata (`assets_graphics`).
+- **ECS modules (`impl/ecs_*`)**: Concrete `.adhd` components and systems for scene transforms/cameras/lights (`ecs_scene`), meshes and GPU skinning (`ecs_mesh`), skeletons (`ecs_skeleton`), models (`ecs_model`), CSG and deformable cuts (`ecs_csg`), custom UI (`ecs_ui`). The deferred/ray-tracing renderer (`ecs_render`).
 - **Shared engine assets (`impl/assets/graphics`)**: Engine Slang shaders (`.slang`, `.slangi`) and shared C++/Slang ABI headers (bindless heap slots, meshlet constants, push-constant layouts).
 
 ### 4. `loader/` — Common Application Shell
@@ -87,4 +87,4 @@ Code outside `core/graphics/vulkan/` never includes Vulkan SDK or Volk headers d
 
 ### Named Memory Arenas
 
-Dynamic allocations route through explicit arenas (`CoreArena`, `GlobalArena`, `CustomArena`, `ScratchArena`) tagged with stable `Name` identifiers for memory telemetry (such as `core/task/cpu/scheduler` in `core/task/cpu/arena_names.h`). In `.adhd` code, owning class containers automatically use `s_ClassArena` and local containers use `ScratchArena`.
+Dynamic allocations route through set arenas (`CoreArena`, `GlobalArena`, `CustomArena`, `ScratchArena`) tagged with stable `Name` identifiers for memory telemetry (such as `core/task/cpu/scheduler` in `core/task/cpu/arena_names.h`). In `.adhd` code, owning class containers automatically use `s_ClassArena` and local containers use `ScratchArena`.

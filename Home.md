@@ -90,7 +90,7 @@ If you are new to the project, read these pages in order:
 
 ### Rendering & GPU
 * [Renderer](Renderer) — Overview of `RendererSystem` and its rendering subsystems.
-* [Renderer Frame Flow](Renderer-Frame-Flow) — Resource validation, frame preparation, and GPU task-graph execution.
+* [Renderer Frame Flow](Renderer-Frame-Flow) — Resource check, frame preparation, and GPU task-graph execution.
 * [Renderer Feature Paths](Renderer-Feature-Paths) — How the renderer adapts to hardware ray tracing, software BVHs, and mesh paths.
 * [GPU Task Graph](GPU-Task-Graph) — Automatic barrier planning, queue assignment, and packet submission.
 * [Bindless Descriptor Heap](Bindless-Descriptor-Heap) — Global `VK_EXT_descriptor_buffer` resource and sampler tables.

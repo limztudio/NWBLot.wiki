@@ -84,7 +84,7 @@ asset.parameters = {
 ```
 
 - `transparent`, `two_sided`, and `refractive` must always be written explicitly (`0` or `1`).
-- A material declares either `surface` (which generates the G-buffer pixel shader, plus AVBOIT occupancy/extinction/accumulate pixel shaders when `transparent = 1`) or explicit `shaders` (allowed only when `transparent = 0` and `refractive = 0`).
+- A material declares either `surface` (which generates the G-buffer pixel shader, plus AVBOIT occupancy/extinction/accumulate pixel shaders when `transparent = 1`) or set `shaders` (allowed only when `transparent = 0` and `refractive = 0`).
 - `texture2d` and `sampler` fields live in `material_constant` blocks inside the `.bind` file and are resolved into global bindless heap slots at runtime.
 
 See [Shader and Material System](Shader-and-Material-System).
@@ -118,7 +118,7 @@ See [Texture Conversion](Texture-Conversion).
 - **`mesh`**: Vertex streams (positions, normals, tangents, `uv0`, colors) compiled into GPU meshlets (`MSH7` payload format).
 - **`skeleton`**: Joint hierarchy, parent indices, and local bind poses.
 - **`skin`**: Binds a `mesh` and a `skeleton` with 4 joint indices/weights per vertex and inverse bind matrices.
-- **`model`**: Composes named `skeletons`, `static_meshes`, and `skinned_meshes` (`MDL2` payload format). Static mesh entries name their `mesh` and optional parent attachment; skinned mesh entries name their `skin` and local `skeleton` object (the `skin` asset supplies the mesh).
+- **`model`**: Composes named `skeletons`, `static_meshes`, and `skinned_meshes` (`MDL2` payload format). Static mesh entries name their `mesh` and optional parent attachment. skinned mesh entries name their `skin` and local `skeleton` object (the `skin` asset supplies the mesh).
 
 See [FBX to NWB Conversion](FBX-to-NWB-Conversion) and [Mesh, Model, and Skinning](Mesh-Model-and-Skinning).
 

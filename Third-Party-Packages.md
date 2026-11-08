@@ -40,10 +40,10 @@ Vendored CMake is adapted to the repository:
 
 - remove `FetchContent`, downloads, and nested dependency builds
 - link shared top-level dependency targets
-- expose package includes through explicit targets
+- expose package includes through set targets
 - use `nwb_disable_vendor_warnings(<target>)`
 - use `nwb_match_engine_runtime(<target>)` for static C/C++ libraries linked into engine binaries
-- keep platform- or architecture-specific flags behind explicit CMake conditions
+- keep platform- or architecture-specific flags behind set CMake conditions
 - copy optional runtime libraries only when a supported binary exists
 
 `nwb_match_engine_runtime` maps the engine's `dbg`, `opt`, and `fin` configurations to the matching Windows runtime and debug macro contract without applying first-party warning, RTTI, or exception policy to vendor code.
@@ -53,18 +53,18 @@ Vendored CMake is adapted to the repository:
 Architecture support is evaluated package by package.
 
 - NVIDIA Aftermath ships runtime binaries for Windows x64 and Linux x64. Its CMake target remains header-available, while ARM64 builds omit `NWB_WITH_AFTERMATH` and do not copy a runtime.
-- Windows oneTBB builds on x64 and ARM64. ITT notification, RTM, and WAITPKG compile settings are enabled only for x64; ARM64 uses the portable source path.
+- Windows oneTBB builds on x64 and ARM64. ITT notification, RTM, and WAITPKG compile settings are enabled only for x64. ARM64 uses the portable source path.
 - Linux still links the system TBB runtime (`tbb` and `tbbmalloc`), but consumers include the vendored header tree so NWB-local allocator patches apply. Read `3rd_parties/oneTBB/nwb_update.txt` for the current patch notes.
 - Vendor SIMD flags must be gated by `NWB_OUTPUT_ARCH` and the compiler capability. An x64 flag must never leak into an ARM64 target.
-- Optional vendor diagnostics remain optional at runtime and must not make adapter initialization depend on a vendor-specific GPU.
+- Optional vendor diagnostics remain optional at runtime and must not make adapter start depend on a vendor-specific GPU.
 
 ## Logger Transport And Allocators
 
-`curl` is the log-client HTTP transport. `oneTBB` supplies the scalable allocator used by CoreAlloc. Windows compiles the vendored TBB sources; Linux links the system TBB runtime against the vendored headers. Record NWB-local patches in each package's `nwb_update.txt` instead of copying versions into this page.
+`curl` is the log-client HTTP transport. `oneTBB` supplies the scalable allocator used by CoreAlloc. Windows compiles the vendored TBB sources. Linux links the system TBB runtime against the vendored headers. Record NWB-local patches in each package's `nwb_update.txt` instead of copying versions into this page.
 
 ## Vulkan Packages
 
-`vulkan_headers` provides the canonical vendored Vulkan headers and is exposed as `nwb::vulkan_headers`. `volk` supplies loader sources and links those headers publicly. A Vulkan SDK is therefore not required for compilation, though it remains useful for `slangc`, validation layers, and diagnostic tools.
+`vulkan_headers` provides the canonical vendored Vulkan headers and is exposed as `nwb::vulkan_headers`. `volk` supplies loader sources and links those headers publicly. A Vulkan SDK is so not required for compilation, though it remains useful for `slangc`, check layers, and diagnostic tools.
 
 `VulkanMemoryAllocator` is a separate top-level package. Renderer capability policy is implemented by engine code rather than by package-specific CPU architecture assumptions.
 
@@ -83,7 +83,7 @@ Architecture support is evaluated package by package.
 7. Configure and build every supported architecture affected by the package through `python -m launcher build <targets...> --arch <architecture> --configure always` (`python3` on Linux), using `all` when every target is affected.
 8. Run the focused unit, integration, tool, or smoke tests for its consumers.
 
-For Windows ARM64 changes, verify that compiler flags, prebuilt binaries, assembly sources, and runtime-copy steps all have an explicit ARM64-safe route.
+For Windows ARM64 changes, check that compiler flags, prebuilt binaries, assembly sources, and runtime-copy steps all have an set ARM64-safe route.
 
 ## Review Checklist
 

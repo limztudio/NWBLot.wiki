@@ -68,7 +68,7 @@ When you want to inspect the retained/immediate UI layer and widgets:
 
 - `impl/ecs_ui/components.adhd`, `layer_types.adhd`, `edit_types.adhd`, `clipboard_types.adhd`, `skin_selection.adhd` — UI ECS components and layer settings
 - `impl/ecs_ui/layer_system.h` — `UiLayerSystem` input routing, text editing, and render pass integration
-- `impl/ecs_ui/toolkit/id.adhd`, `paint_types.adhd`, `layout/types.adhd`, `layout/validation.adhd` — UI element IDs, paint commands, and layout math
+- `impl/ecs_ui/toolkit/id.adhd`, `paint_types.adhd`, `layout/types.adhd`, `layout/check.adhd` — UI element IDs, paint commands, and layout math
 - `impl/ecs_ui/toolkit/input/control.adhd`, `pointer.adhd`, `popup.adhd`, `commands.adhd`, `input.adhd` — pointer hit-testing, active control capture, keyboard focus, and nested popup stacks
 - `impl/ecs_ui/toolkit/widgets/*.adhd` — widget style schemas (window, button/style, combo, list, edit box, slider, scrollbar, progress, radio group, image, popup, tooltip)
 
@@ -87,7 +87,7 @@ When you want to see how `.nwb` files are cooked and loaded:
 When you want to understand frame rendering, shaders, or Vulkan execution:
 
 - `impl/ecs_render/module.h` and `impl/ecs_render/components.adhd` — `RendererSystem` and renderer ECS components
-- `impl/ecs_render/renderer_frame_pipeline_resources.cpp` and `renderer_frame_pipeline_graph.cpp` — resource validation, frame preparation, and full-frame graph construction
+- `impl/ecs_render/renderer_frame_pipeline_resources.cpp` and `renderer_frame_pipeline_graph.cpp` — resource check, frame preparation, and full-frame graph construction
 - `impl/ecs_render/shared/frame_types.adhd` — shared renderer frame data and descriptor slot structs
 - `impl/ecs_render/deferred/`, `material/`, `mesh/`, `csg/`, `avboit/`, `shadow/`, `caustic/`, `gi/`, `reflection/`, `refraction/`, `raytrace/` — per-feature renderer domains and `.adhd` settings
 - `core/task/gpu/task_graph.h`, `scheduler.h`, `compiler.cpp`, `packet_runtime_recorded_graph.cpp` — `GpuTaskGraph` planning, queue assignment, barrier generation, and packet submission

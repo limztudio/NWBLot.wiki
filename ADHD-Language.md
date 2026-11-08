@@ -153,7 +153,7 @@ Every function, method, loop, and lambda parameter must say whether it is read-o
 - `in T`: read-only input. Small values pass by value; larger types pass by `const` reference automatically (`CallTraits<T>::param_type`).
 - `mut T`: writable reference (`T&`).
 
-Default parameter values are not allowed—write explicit function overloads instead.
+Default parameter values are not allowed—write set function overloads instead.
 
 ### 4. Mandatory `this.` Inside Classes
 
@@ -174,7 +174,7 @@ When a value can be missing or an operation can fail, use:
 Use NWBLot's fixed-size types instead of native C types (`bool`, `int`, `float`, `double`, `char`, `short`, `long`, `unsigned` are rejected):
 
 - **Scalars**: `b8`, `i8`, `u8`, `i16`, `u16`, `i32`, `u32`, `i64`, `u64`, `isize`, `usize`, `f32`, `f64`, `void`
-- **SIMD Vectors & Matrices**: Calculation registers (`VectorSingle`, `VectorDouble`, `MatrixSingle`, `MatrixDouble`) and memory-layout storage types (`f32x4`, `i32x4`, `u32x4`, `f32x3_i32`, `f32x3_u32`, `f32x3x4`, `f32x4x4`, `f64x2`, `f64x3`, `f64x4`, `i64x4`, `u64x4`, `f64x3_i64`, `f64x3_u64`, `f64x3x3`, `f64x3x4`, `f64x4x4`, plus `*u` unaligned types), with lane swizzles like `.xyz` and built-in math functions like `dot`, `cross`, `normalize`, `mul`, `transpose`, `inverse`, `min`, `max`, `clamp`, `lerp`, `sqrt`, `isFinite`, `any`, and `all`. SIMD `isFinite` uses integer exponent-mask comparisons, and the compiler emits `#pragma STDC FENV_ACCESS ON` for SIMD floating-point blocks and lambdas so inactive or short-circuited lanes never raise spurious `FE_INVALID` traps.
+- **SIMD Vectors & Matrices**: Calculation registers (`VectorSingle`, `VectorDouble`, `MatrixSingle`, `MatrixDouble`). And memory-layout storage types (`f32x4`, `i32x4`, `u32x4`, `f32x3_i32`, `f32x3_u32`, `f32x3x4`, `f32x4x4`, `f64x2`, `f64x3`, `f64x4`, `i64x4`, `u64x4`, `f64x3_i64`, `f64x3_u64`, `f64x3x3`, `f64x3x4`, `f64x4x4`, plus `*u` unaligned types), with lane swizzles like `.xyz` and built-in math functions like `dot`, `cross`, `normalize`, `mul`, `transpose`, `inverse`, `min`, `max`, `clamp`, `lerp`, `sqrt`, `isFinite`, `any`, and `all`. SIMD `isFinite` uses integer exponent-mask comparisons. The compiler emits `#pragma STDC FENV_ACCESS ON` for SIMD floating-point blocks and lambdas so inactive or short-circuited lanes never raise spurious `FE_INVALID` traps.
 - **Strings**: UTF-8 `String`, `StringView`, `CompactString`, `Name`, and `Path` with plain `"..."` string literals
 - **Containers**: `Array<T, N>`, `FixedVector<T, N>`, `Vector<T>`, `HashMap<K, V>`, `HashSet<T>`, `Map<K, V>`, `Set<T>`, `List<T>`, `Deque<T>`, `Queue<T>`, `Span<T>` (read-only view), and parallel containers (`ParallelVector<T>`, `ParallelHashMap<K, V>`, `ParallelHashSet<T>`, `ParallelQueue<T>`)
 
@@ -213,7 +213,7 @@ Multiple attributes on the same declaration must be combined inside a single bra
 When `.adhd` code needs to include a C++ header or call a low-level C++ API:
 
 - **Top-level `native{ ... }`**: Placed near the top of the file after `.adhd` `#include`s. Its contents are emitted directly into the generated `.adhd.h` header.
-- **Statement-level `native(in a, mut b = this.field){ ... }`**: Placed inside a function or method body. Every `.adhd` variable or member used inside the C++ block is listed in `native(...)` with `in` (read-only) or `mut` (writable) so the `.adhd` compiler can still verify mutability and parallel safety.
+- **Statement-level `native(in a, mut b = this.field){ ... }`**: Placed inside a function or method body. Every `.adhd` variable or member used inside the C++ block is listed in `native(...)` with `in` (read-only) or `mut` (writable) so the `.adhd` compiler can still check mutability. And parallel safety.
 
 ---
 

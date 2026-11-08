@@ -68,14 +68,14 @@ During cooking:
 Material schemas and metadata structures live in `impl/assets_material/types.adhd` and `impl/assets_material/cook_types.adhd`. A material `.nwb` file declares:
 
 - `interface` (`project/...` `.bind` file)
-- `surface` (`project/...` `.surface` hook) or explicit `shaders` (never both)
+- `surface` (`project/...` `.surface` hook) or set `shaders` (never both)
 - `bxdf` (`project/...` `.bxdf` lighting model, required)
 - `shader_variant` and `parameters`
-- explicit `0`/`1` flags for `transparent`, `two_sided`, and `refractive`
+- set `0`/`1` flags for `transparent`, `two_sided`, and `refractive`
 
 When a material uses `surface`, the cooker wraps the `.surface` hook with the engine pixel-shader header and the generated `.bind` header, and assigns the shared engine mesh shader (`engine/graphics/mesh/shared_ms`). If `transparent = 1`, the cooker also generates the three AVBOIT pixel shaders (occupancy, extinction, accumulate). A transparent material must carry all three AVBOIT shader references, and an opaque material must carry none.
 
-The cooker also assigns deterministic IDs for each unique `.bxdf` and `.surface` file and generates `deferred/generated/bxdf_dispatch.slangi` and `shadow/generated/surface_dispatch.slangi`. Static `texture2d` and `sampler` fields in `material_constant` blocks are stored as asset references with byte offsets; at runtime, the renderer resolves their global descriptor heap slots and patches a working copy of the material constant bytes.
+The cooker also assigns deterministic IDs for each unique `.bxdf` and `.surface` file and generates `deferred/generated/bxdf_dispatch.slangi` and `shadow/generated/surface_dispatch.slangi`. Static `texture2d` and `sampler` fields in `material_constant` blocks are stored as asset references with byte offsets. at runtime, the renderer resolves their global descriptor heap slots and patches a working copy of the material constant bytes.
 
 ## Texture Assets
 
@@ -99,7 +99,7 @@ The `pipeline/` folder contains four C++ tool executables plus `pipeline/launch.
 
 1. **`adhd_compiler` (`pipeline/adhd_compiler/`)**: Compiles `.adhd` source files into `.adhd.h` and `.adhd.cpp` during the CMake build.
 2. **`dependency_computer` (`pipeline/dependency_computer/`)**: Outputs the list of `.nwb` files to build (and adds UI skin texture dependencies when `--include-skin-dependencies` is set).
-3. **`asset_builder` (`pipeline/asset_builder/build.h`)**: Compiles `.nwb` assets into standalone `.nwba` artifacts (88-byte header with `0x4142574e` magic, version `1`, 64-byte virtual-path `NameHash`, payload size, and FNV checksum) plus an `assets.list` manifest. Roots under `impl` map to `engine/`; other roots map to `project/`.
+3. **`asset_builder` (`pipeline/asset_builder/build.h`)**: Compiles `.nwb` assets into standalone `.nwba` artifacts (88-byte header with `0x4142574e` magic, version `1`, 64-byte virtual-path `NameHash`, payload size, and FNV checksum) plus an `assets.list` manifest. Roots under `impl` map to `engine/`. other roots map to `project/`.
 4. **`asset_gatherer` (`pipeline/asset_gatherer/gather.h`)**: Validates `.nwba` artifacts and cached `.nwbobj` objects, merges identical duplicates or registered graphics metadata via `QueryAutoCollectedAssetGatherMerge()`, writes a staged `VolumeFileSystem`, and atomically promotes the final `graphics` volume into `res/`.
 
 Run the full asset pipeline from the repository root with:

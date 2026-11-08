@@ -13,7 +13,7 @@ Every asset follows a strict one-way path:
     -> 4. Runtime Typed Asset (AssetManager -> ECS / Renderer)
 ```
 
-Runtime code never reads authored `.nwb` files or compiles shader source. All heavy parsing, validation, and compilation happen offline during the cook step.
+Runtime code never reads authored `.nwb` files or compiles shader source. All heavy parsing, check, and compilation happen offline during the cook step.
 
 ```mermaid
 flowchart TD

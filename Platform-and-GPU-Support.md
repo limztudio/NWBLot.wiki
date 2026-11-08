@@ -16,11 +16,11 @@ Always-required extensions are:
 - device: `VK_KHR_maintenance1`
 - device: `VK_EXT_descriptor_buffer`
 
-A windowed device additionally requires the platform surface extensions and `VK_KHR_swapchain`. A headless device does not require presentation support.
+A windowed device also requires the platform surface extensions and `VK_KHR_swapchain`. A headless device does not require presentation support.
 
-With `DeviceCreationParameters::adapterIndex == -1`, initialization takes the first compatible discrete GPU immediately; otherwise it records the first compatible non-CPU device and the first compatible CPU device and prefers hardware over software regardless of enumeration order, so a software device never hides a compatible integrated or virtual GPU. The policy applies to both headless and windowed devices: windowed rendering may now use a compatible CPU device, and an explicitly requested adapter index restricts selection to that adapter without silent substitution.
+With `DeviceCreationParameters::adapterIndex == -1`, start takes the first compatible discrete GPU immediately. otherwise it records the first compatible non-CPU device and the first compatible CPU device and prefers hardware over software regardless of enumeration order, so a software device never hides a compatible integrated or virtual GPU. The policy applies to both headless and windowed devices: windowed rendering may now use a compatible CPU device, and an explicitly requested adapter index restricts selection to that adapter without silent substitution.
 
-The `descriptorBuffer` feature is mandatory. Descriptor buffers are the renderer's only descriptor transport; there is no classic descriptor-set fallback. The bindless path also requires buffer device address, descriptor indexing, runtime descriptor arrays, non-uniform sampled-image and storage-buffer indexing, and scalar block layout. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
+The `descriptorBuffer` feature is mandatory. Descriptor buffers are the renderer's only descriptor transport. there is no classic descriptor-set fallback. The bindless path also requires buffer device address, descriptor indexing, runtime descriptor arrays, non-uniform sampled-image and storage-buffer indexing, and scalar block layout. See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 
 Other required adapter features include:
 
@@ -30,7 +30,7 @@ Other required adapter features include:
 - fragment and vertex pipeline stores and atomics, dual-source and independent blending, and storage-image reads and writes without a format
 - full 32-bit draw indices, multi-draw indirect, and indirect first-instance support
 
-Windowed presentation images require only color-attachment usage. The engine does not request transfer-destination or sampled-image usage for swapchain images. When readback is enabled before device creation and the surface advertises transfer-source usage, that optional usage is added; otherwise framebuffer capture reports unavailable and normal presentation continues.
+Windowed presentation images require only color-attachment usage. The engine does not request transfer-destination or sampled-image usage for swapchain images. When readback is enabled before device creation and the surface advertises transfer-source usage. That optional usage is added. otherwise framebuffer capture reports unavailable and normal presentation continues.
 
 ## Required and Optional Paths
 
@@ -69,13 +69,13 @@ if(!graphics.createInstance(instanceParameters))
     return false;
 ```
 
-The choice is immutable after instance creation. Effective native support still requires the extension, the `meshShader` feature, and the native draw entry point. Task-shader support is opportunistic rather than required. A CPU Vulkan device admitted for headless operation also keeps native mesh shaders disabled and selects an applicable portable route.
+The choice is immutable after instance creation. Effective native support still requires the extension, the `meshShader` feature. The native draw entry point. Task-shader support is opportunistic rather than required. A CPU Vulkan device admitted for headless operation also keeps native mesh shaders disabled and selects an applicable portable route.
 
-Once a mesh-capable configuration selects the native path, a mesh-pipeline failure is an error; the renderer does not change material paths silently in the middle of a frame. See [Mesh Model and Skinning](Mesh-Model-and-Skinning) and [Renderer Feature Paths](Renderer-Feature-Paths).
+Once a mesh-capable configuration selects the native path, a mesh-pipeline failure is an error. the renderer does not change material paths silently in the middle of a frame. See [Mesh Model and Skinning](Mesh-Model-and-Skinning) and [Renderer Feature Paths](Renderer-Feature-Paths).
 
 ## Texture Format Portability
 
-Cooked textures retain a UASTC payload. At load time, the renderer selects a sampled texture format supported by the current device; it does not bake one desktop or mobile GPU format into the asset.
+Cooked textures retain a UASTC payload. At load time, the renderer selects a sampled texture format supported by the current device. it does not bake one desktop or mobile GPU format into the asset.
 
 The LDR order is:
 
@@ -91,17 +91,17 @@ UASTC HDR -> ASTC HDR 4x4 -> BC6H -> RGBA16_FLOAT
 
 HDR textures with constant alpha or a companion UASTC alpha stream decode and merge into `RGBA16_FLOAT`, because one sampled-image descriptor owns the complete RGBA result. Each candidate format must support sampled-image creation and the upload path. If compressed image creation fails after selection, the loader retries the remaining formats in the same order.
 
-ASTC is tried first on every adapter, followed by BC and the uncompressed format shown above. Architecture or vendor name never selects the upload format; reported format support does. See [Texture Conversion](Texture-Conversion).
+ASTC is tried first on every adapter, followed by BC and the uncompressed format shown above. Architecture or vendor name never selects the upload format. reported format support does. See [Texture Conversion](Texture-Conversion).
 
 ## Tile-Based GPU Behavior
 
 The renderer uses vendor-neutral Vulkan dynamic rendering. It does not require Qualcomm tile extensions, a vendor-specific tile-shading path, or memoryless attachments.
 
-G-buffer color and depth initialization is fused into the first raster segment as attachment `CLEAR` load operations. If a barrier divides raster work, the continuation resumes with `LOAD`. The attachments use `STORE` because later graph tasks sample their contents. This avoids a separate transfer clear that would materialize attachment data solely for initialization and is friendly to tile-based renderers without changing the cross-vendor contract.
+G-buffer color and depth start is fused into the first raster segment as attachment `CLEAR` load operations. If a barrier divides raster work, the continuation resumes with `LOAD`. The attachments use `STORE` because later graph tasks sample their contents. This avoids a separate transfer clear that would materialize attachment data solely for start and is friendly to tile-based renderers without changing the cross-vendor contract.
 
 This is a concrete tile-locality optimization, not a claim that every target is transient or that all passes remain on chip. Device memory behavior remains the Vulkan implementation's responsibility.
 
-Portable compute code also avoids assuming that a 64-thread workgroup is one hardware subgroup. The active surfel reduction uses groupshared memory and barriers; its wave-only variant is disabled.
+Portable compute code also avoids assuming that a 64-thread workgroup is one hardware subgroup. The active surfel reduction uses groupshared memory and barriers. its wave-only variant is disabled.
 
 ## Ray Effects and Software BVHs
 
@@ -109,9 +109,9 @@ Hardware ray tracing is optional. The graphics module requests available ray-tra
 
 The renderer selects the hardware shadow backend only when acceleration structures and inline RayQuery are usable. That path builds runtime BLAS/TLAS data and traces opaque visibility with RayQuery compute shaders. Ray-tracing pipeline support is separate and is not required for the inline shadow or surfel trace.
 
-When acceleration structures plus RayQuery are unavailable, the renderer builds or refits per-mesh GPU triangle BVHs and a scene BVH from live geometry, then traverses them in compute shaders. These structures are runtime-built and device-local; they are not cooked assets. The software route provides shadow visibility, refractive caustic photons, and surfel GI without hardware ray tracing. BVH traversal initializes miss outputs (`nwbBvhPickNearChild` zeroes `descendNode`/`farChildIndex` on miss) for Slang definite assignment, and no-RT light-space capture reuses the persistent indexed-raster route with a shared interpolation helper. The BVH inner-node traversal is shared through `nwbBvhPickNearChild` (`bvh_common.slangi`).
+When acceleration structures plus RayQuery are unavailable, the renderer builds or refits per-mesh GPU triangle BVHs and a scene BVH from live geometry, then traverses them in compute shaders. These structures are runtime-built and device-local. they are not cooked assets. The software route provides shadow visibility, refractive caustic photons, and surfel GI without hardware ray tracing. BVH traversal initializes miss outputs (`nwbBvhPickNearChild` zeroes `descendNode`/`farChildIndex` on miss) for Slang definite assignment, and no-RT light-space capture reuses the persistent indexed-raster route with a shared interpolation helper. The BVH inner-node traversal is shared through `nwbBvhPickNearChild` (`bvh_common.slangi`).
 
-Transparent colored shadows use staged hardware ray queries (gather/evaluate/overflow-continuation) when acceleration structures plus RayQuery are usable, and software BVH traversal otherwise. On a hardware frame, the staged path evaluates transparent RGB transmittance; opaque-only hardware scenes skip that transparent tail.
+Transparent colored shadows use staged hardware ray queries (gather/evaluate/overflow-continuation) when acceleration structures plus RayQuery are usable, and software BVH traversal otherwise. On a hardware frame, the staged path evaluates transparent RGB transmittance. opaque-only hardware scenes skip that transparent tail.
 
 Hardware and software caustic producers share the same optical model and accumulator/resolve targets. A missing optional caustic pipeline is non-fatal and leaves the cleared black irradiance target as an additive no-op for that frame. See [Renderer Feature Paths](Renderer-Feature-Paths) and [CSG and Transparency](CSG-and-Transparency).
 
@@ -119,24 +119,24 @@ Hardware and software caustic producers share the same optical model and accumul
 
 Diffuse global illumination uses a persistent surfel field. It can trace against the hardware TLAS through inline RayQuery or against the software scene BVH. Both backends write the same surfel records and resolve into the same screen-space irradiance textures.
 
-Spatial hash gathering and history seeding compare each resident's exact cached signed cell against the visited cell. A shared bucket alone is insufficient: hash collisions must not duplicate contributions or introduce lighting discontinuities as a receiver crosses a cell boundary. Hash build refreshes ownership from the full FP32 position each frame; spawn initializes the same cell before publishing its bucket head. Frame-start snapshots retain cells and links together with their matching heads.
+Spatial hash gathering and history seeding compare each resident's exact cached signed cell against the visited cell. A shared bucket alone is insufficient: hash collisions must not duplicate contributions or introduce lighting discontinuities as a receiver crosses a cell boundary. Hash build refreshes ownership from the full FP32 position each frame. spawn initializes the same cell before publishing its bucket head. Frame-start snapshots retain cells and links together with their matching heads.
 
-The live and snapshot core records retain a compiled 96-byte stride: FP32 position and normal, three FP32 `float4` SH records, full-width links and frame counters, and signed `int3` cell ownership. A shared `sampleState` encodes dead records as zero and live sample counts 0 through 65535 as count plus one. The current radius is the fixed 0.9 world units supplied by frame constants, so it needs no per-record copy; the cell size is 0.6. Reusing the existing record space removes repeated resident position-to-cell quantization without adding pool or snapshot storage. This layout preserves precision and does not by itself establish a frame-rate improvement.
+The live and snapshot core records retain a compiled 96-byte stride: FP32 position and normal, three FP32 `float4` SH records, full-width links and frame counters, and signed `int3` cell ownership. A shared `sampleState` encodes dead records as zero and live sample counts 0 through 65535 as count plus one. The current radius is the fixed 0.9 world units supplied by frame constants, so it needs no per-record copy. the cell size is 0.6. Reusing the existing record space removes repeated resident position-to-cell quantization without adding pool or snapshot storage. This layout preserves precision and does not by itself prove a frame-rate improvement.
 
 Surfel GI is progressive:
 
 - the spawn pass considers one candidate per 16 x 16 pixel screen tile
 - a new field traces every selected surfel on its bootstrap frame
 - steady state updates one quarter of the surfels per frame
-- a surfel starts with up to 64 rays and uses 12 fresh rays after eight accumulated samples (4 uniform explorer + up to 8 guided; each mature guide retrained once per four surfel visits)
+- a surfel starts with up to 64 rays and uses 12 fresh rays after eight accumulated samples (4 uniform explorer + up to 8 guided. each mature guide retrained once per four surfel visits)
 - the running mean retains at most 64 samples of history weight so lighting can respond to change
 - a surfel unseen for 60 frames becomes eligible for recycling
 
-An early capture can therefore look sparse or dim while a stable scene seeds and converges. Time improves the result only while a valid surfel backend and its resources are active. If GI preparation is unavailable, deferred lighting uses hemi-ambient for that frame; waiting does not turn a disabled path on.
+An early capture can so look sparse or dim while a stable scene seeds and converges. Time improves the result only while a valid surfel backend and its resources are active. If GI preparation is unavailable, deferred lighting uses hemi-ambient for that frame. waiting does not turn a disabled path on.
 
-No fixed frame count guarantees a complete image. For settled CSG/GI visual qualification, the temporal smoke fixture first reaches graphics frame 360, then renders for at least 30 steady-clock seconds before selecting and logging its actual first capture frame. Its 32 captures use the requested spacing relative to that frame. Startup preparation, compilation, and asset loading are outside the timed interval. This is a visual acquisition protocol rather than a renderer convergence contract or a requirement for every test. Motion, visibility changes, surfel recycling, and stochastic sampling continue to affect the field. Persistent surfel storage survives a window resize, although size-dependent resolve targets are recreated. See [Renderer Frame Flow](Renderer-Frame-Flow).
+No fixed frame count guarantees a complete image. For settled CSG/GI visual qualification, the temporal smoke fixture first reaches graphics frame 360, then renders for at least 30 steady-clock seconds before selecting and logging its actual first capture frame. Its 32 captures use the requested spacing relative to that frame. Startup preparation, compilation, and asset loading are outside the timed interval. This is a visual acquisition protocol rather than a renderer convergence contract or a requirement for every test. Motion, visibility changes, surfel recycling, and stochastic sampling continue to affect the field. Persistent surfel storage survives a window resize, though size-dependent resolve targets are recreated. See [Renderer Frame Flow](Renderer-Frame-Flow).
 
-CSG changes also require matched no-CSG performance qualification on the selected route. Feature-specific CPU snapshots, bindings, diagnostics, and GPU arrays must remain conditional on admitted CSG work; ordinary shader variants exclude unused CSG storage and constants. Compare CPU/frame time and GPU pass timings under the same resolution, scene, binary/assets, timing publication, and capture conditions after settling. A visual pass or equivalent ordinary shader output alone does not establish unchanged frame rate, and measurements on one adapter do not qualify other drivers.
+CSG changes also require matched no-CSG performance qualification on the selected route. Feature-specific CPU snapshots, bindings, diagnostics, and GPU arrays must remain conditional on admitted CSG work. ordinary shader variants exclude unused CSG storage and constants. Compare CPU/frame time and GPU pass timings under the same resolution, scene, binary/assets, timing publication, and capture conditions after settling. A visual pass or equivalent ordinary shader output alone does not prove unchanged frame rate, and measurements on one adapter do not qualify other drivers.
 
 ## Framebuffer Capture
 

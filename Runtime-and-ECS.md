@@ -21,7 +21,7 @@ An ECS `World` (`core/ecs/world.h`) manages:
 When a project ticks its world (`world.tick(delta)`):
 
 1. **`prepare` phase (serial on the caller thread)**: Systems can safely create/destroy entities and add/remove components.
-2. **`update` phase (parallel task graph on `CpuTaskScheduler`)**: The world schedules system `update` calls based on their declared component reads and writes. Systems that only read the same component can run in parallel; systems with a read/write or write/write conflict run in registration order. UI systems explicitly target `MainThread`.
+2. **`update` phase (parallel task graph on `CpuTaskScheduler`)**: The world schedules system `update` calls based on their declared component reads. And writes. Systems that only read the same component can run in parallel. systems with a read/write or write/write conflict run in registration order. UI systems explicitly target `MainThread`.
 
 ---
 
@@ -72,14 +72,14 @@ Defined in `impl/ecs_render/components.adhd` and domain `.adhd` files (`shared/f
 
 ## 6. Custom UI System and Toolkit (`impl/ecs_ui`)
 
-NWBLot includes a complete GPU-rendered UI layer in `impl/ecs_ui` and `impl/ecs_ui/toolkit/`. Its components, input state, layout validation, and widget styles are authored in `.adhd`:
+NWBLot includes a complete GPU-rendered UI layer in `impl/ecs_ui` and `impl/ecs_ui/toolkit/`. Its components, input state, layout check, and widget styles are authored in `.adhd`:
 
 - **ECS Components (`impl/ecs_ui/components.adhd`, `layer_types.adhd`, `edit_types.adhd`, `clipboard_types.adhd`, `skin_selection.adhd`)**:
   - `UiPaintComponent`: Attaches a custom UI paint callback to an entity.
   - `UiCanvasComponent`, `UiInteractionComponent`, `UiEditStateComponent`: Manage canvas sizing, focus/capture, and text editing state.
 - **Toolkit Core (`impl/ecs_ui/toolkit/`)**:
   - `id.adhd` and `paint_types.adhd`: Stable `UiId` hashing and GPU draw/clip command records.
-  - `layout/types.adhd` and `layout/validation.adhd`: Box layout, padding, scroll clamping, and finite-value validation.
+  - `layout/types.adhd` and `layout/check.adhd`: Box layout, padding, scroll clamping, and finite-value check.
   - `input/control.adhd`, `pointer.adhd`, `popup.adhd`, `commands.adhd`, `input.adhd`: Pointer hit-testing, active control capture, keyboard focus, and nested popup stacks.
   - `widgets/*.adhd`: Style and state schemas for windows (`window_style.adhd`), buttons (`style.adhd`), combo boxes (`combo_style.adhd`), lists (`list_style.adhd`), edit boxes (`edit_box_style.adhd`), sliders (`slider_style.adhd`), scrollbars (`scrollbar_style.adhd`), progress bars (`progress_style.adhd`), radio groups (`radio_group_style.adhd`), images (`image_style.adhd`), popups (`popup_style.adhd`), and tooltips (`tooltip_style.adhd`).
 - **UTF-8 Text & OS Clipboard (`core/os/`)**:

@@ -1,6 +1,6 @@
 # Runtime Boot
 
-The loader is the common runtime shell for NWBLot projects. It owns crash capture, logging, frame initialization, graphics/window setup, project-selectable filesystem mounting, asset codec registration, shader archive lookup, project callback creation, frame-loop execution, and ordered shutdown.
+The loader is the common runtime shell for NWBLot projects. It owns crash capture, logging, frame start, graphics/window setup, project-selectable filesystem mounting, asset codec registration, shader archive lookup, project callback creation, frame-loop execution, and ordered shutdown.
 
 ## Startup Sequence
 
@@ -77,7 +77,7 @@ GPU crash reports are routed through a registered GPU crash sink. The crash pack
 - frame graph registry
 - render pass list
 
-Project code does not run the platform loop directly. It supplies callbacks and world creation/destruction functions; the frame calls those callbacks at the appropriate points.
+Project code does not run the platform loop directly. It supplies callbacks and world creation/destruction functions. the frame calls those callbacks at the appropriate points.
 
 ## Presentation Override
 
@@ -108,7 +108,7 @@ UniquePtr<IFilesystem> graphicsFilesystem = CreateFilesystem(
 
 The mounted filesystem becomes the runtime binary source. A loader-local `FilesystemAssetBinarySource` implements `IAssetBinarySource` by forwarding virtual-path reads to `IFilesystem::readFile`. See [Filesystem](Filesystem).
 
-Runtime asset loading therefore looks like this:
+Runtime asset loading so looks like this:
 
 1. Project or engine system requests a typed asset by virtual path.
 2. `AssetManager` asks the binary source for bytes.

@@ -12,7 +12,7 @@ From the repository root, build the importer without starting it (`python3` on L
 python -m launcher fbx-to-nwb --build-only --config dbg
 ```
 
-The utility owns `utilities/fbx_to_nwb/launch.py`. Its discovered shortcut selects the matching preset, configures when needed, and builds its dependencies; no manual CMake command is needed. The run examples pass `--working-directory .` before `--` so relative input and output paths resolve from the repository root.
+The utility owns `utilities/fbx_to_nwb/launch.py`. Its discovered shortcut selects the matching preset, configures when needed, and builds its dependencies. no manual CMake command is needed. The run examples pass `--working-directory .` before `--` so relative input and output paths resolve from the repository root.
 
 The executable target is `nwb_fbx_to_nwb`. Use the discovered `fbx-to-nwb` repository command so it builds the target as needed; arguments after `--` are passed to the importer:
 
@@ -42,7 +42,7 @@ Inspect visible mesh instances before exporting a scene:
 python -m launcher fbx-to-nwb --working-directory . -- assets/characters/hero.fbx --list-meshes
 ```
 
-`--mesh` (or `-m`) defaults to `all`. It also accepts `first`, a zero-based instance index, a node name, or a mesh name. Matching is case-insensitive: exact matches win, while partial matches export every matching instance. Hidden mesh nodes are excluded unless `--include-hidden` is present.
+`--mesh` (or `-m`) defaults to `all`. It also accepts `first`, a zero-based instance index, a node name, or a mesh name. Matching is case-insensitive: exact matches win. While partial matches export every matching instance. Hidden mesh nodes are excluded unless `--include-hidden` is present.
 
 For a single static mesh from the first instance:
 
@@ -61,7 +61,7 @@ Selected instances are merged into one exported mesh. Polygon faces are triangul
 
 By default, the importer converts to NWB space: `+X` right, `+Y` up, `+Z` forward, with one unit equal to one metre. Use `--preserve-space` to retain source axes and units. Node transforms are baked into the mesh unless `--local` is passed, and `--scale` applies an additional positive uniform scale.
 
-Normal handling is explicit:
+Normal handling is set:
 
 | Mode | Result |
 | --- | --- |
@@ -96,11 +96,11 @@ assets/characters/hero/skin.nwb      # skinned sources only
 
 `bunch`, `model`, `skeleton`, and `skin` selections cannot mix static and skinned meshes. The `skeleton` and `skin` forms require a skinned selection.
 
-The emitted `model` metadata uses the explicit named object maps described in [Mesh Model and Skinning](Mesh-Model-and-Skinning): `skeletons`, `static_meshes`, and `skinned_meshes`. Static objects declare their mesh. Skinned objects declare a Skin reference and local skeleton-object name; their mesh comes from the Skin and is not repeated in the model.
+The emitted `model` metadata uses the set named object maps described in [Mesh Model and Skinning](Mesh-Model-and-Skinning): `skeletons`, `static_meshes`, and `skinned_meshes`. Static objects declare their mesh. Skinned objects declare a Skin reference and local skeleton-object name. their mesh comes from the Skin and is not repeated in the model.
 
 ## Refresh an NWB mesh source
 
-Passing a `.nwb` file automatically enters refresh mode; `--refresh-nwb` can force it. Refresh validates each supported mesh declaration, canonicalizes and deduplicates its streams (including associated skin influences), then rewrites only changed lists while preserving the rest of the document.
+Passing a `.nwb` file automatically enters refresh mode; `--refresh-nwb` can force it. Refresh validates each supported mesh declaration, canonicalizes and deduplicates its streams (including set skin influences), then rewrites only changed lists while preserving the rest of the document.
 
 Create a canonical copy:
 
@@ -111,7 +111,7 @@ python -m launcher fbx-to-nwb --working-directory . -- \
     --yes
 ```
 
-Replace an input in place only with an explicit overwrite acknowledgement:
+Replace an input in place only with an set overwrite acknowledgement:
 
 ```sh
 python -m launcher fbx-to-nwb --working-directory . -- \

@@ -23,7 +23,7 @@ The project-facing API consists of:
 
 `QueryProjectWindowTitle` returns the platform window title. Testbed returns `NWB Testbed`.
 
-`ConfigureProjectRuntime(ProjectStartupContext&)` runs after the loader creates its `Core::Frame` but before graphics/device initialization. The context provides `graphics`, the project object arena, and `filesystemFactory`. Use it for pre-device policies such as the required bindless heap ABI, an HDR10 request, or a project-owned `IFilesystem` factory; return false to stop startup. Testbed sets the bindless heap ABI and requests HDR10 through this callback, and leaves `filesystemFactory` empty so every mount uses `VolumeFileSystem`. See [HDR10 Presentation](HDR10-Presentation) and [Filesystem](Filesystem).
+`ConfigureProjectRuntime(ProjectStartupContext&)` runs after the loader creates its `Core::Frame` but before graphics/device start. The context provides `graphics`, the project object arena, and `filesystemFactory`. Use it for pre-device policies such as the required bindless heap ABI, an HDR10 request, or a project-owned `IFilesystem` factory; return false to stop startup. Testbed sets the bindless heap ABI and requests HDR10 through this callback, and leaves `filesystemFactory` empty so every mount uses `VolumeFileSystem`. See [HDR10 Presentation](HDR10-Presentation) and [Filesystem](Filesystem).
 
 `CreateProjectEntryCallbacks` returns an `IProjectEntryCallbacks` implementation. Testbed returns `Testbed::Project`.
 
@@ -75,7 +75,7 @@ Convenience methods:
 - `setPerfCapture(options)`
 - `gpuTimingView()`
 
-The context is assembled by the loader after graphics initialization, cooked volume mounting, asset codec registration, asset manager creation, and shader archive loading. Project code can therefore assume those services exist when callbacks are created.
+The context is assembled by the loader after graphics start, cooked volume mounting, asset codec registration, asset manager creation, and shader archive loading. Project code can so assume those services exist when callbacks are created.
 
 ## Testbed World Wiring
 
@@ -87,18 +87,18 @@ Testbed creates a `Core::ECS::World` using the context object arena and `cpuTask
 - `MeshSkinningSystem`
 - `UiLayerSystem`
 
-The renderer is constructed with:
+The renderer is made with:
 
 - the world
 - `Core::GraphicsRuntime`
 - `AssetManager`
 - shader path resolver
 
-The model system is constructed with model renderer hooks, so model expansion can create renderer-facing components.
+The model system is made with model renderer hooks, so model expansion can create renderer-facing components.
 
-The mesh skinning system is constructed with graphics, asset manager, the mesh system, and shader path resolver. It registers as a render pass before the main renderer, so skinned runtime mesh data is ready for renderer consumption.
+The mesh skinning system is made with graphics, asset manager, the mesh system, and shader path resolver. It registers as a render pass before the main renderer, so skinned runtime mesh data is ready for renderer consumption.
 
-The UI system (`UiLayerSystem`) is constructed with world, graphics, input, clipboard and text-input services, asset manager, shader path resolver, default skin reference, font references, and a `UiLayerPresentation` mode.
+The UI system (`UiLayerSystem`) is made with world, graphics, input, clipboard and text-input services, asset manager, shader path resolver, default skin reference, font references, and a `UiLayerPresentation` mode.
 
 ## Render Pass Registration
 
@@ -114,7 +114,7 @@ That order is important:
 - renderer draws the scene into deferred/transparency/composite targets
 - UI prepares an independent display-linear layer that final presentation blends with mapped scene color
 
-Testbed uses `UiLayerPresentation::Scene`: the UI contributes its layer to the renderer graph and does not submit a separate backbuffer draw or presentation. Render-pass registration order establishes preparation and skinning inputs; graph resource dependencies join the UI layer at final presentation. The output-layer contributor declares independent raster work and exact-generation consumption at accepted final presentation.
+Testbed uses `UiLayerPresentation::Scene`: the UI contributes its layer to the renderer graph and does not submit a separate backbuffer draw or presentation. Render-pass registration order establishes preparation and skinning inputs. graph resource dependencies join the UI layer at final presentation. The output-layer contributor declares independent raster work and exact-generation consumption at accepted final presentation.
 
 Testbed also registers `RendererSystem` as a frame graph contributor so telemetry capture can include renderer frame-graph information.
 

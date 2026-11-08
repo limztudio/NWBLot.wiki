@@ -37,7 +37,7 @@ Short, plain-language definitions of common terms and file types in NWBLot.
 
 ## Rendering and GPU Terms
 
-- **`GpuTaskGraph`**: The per-frame GPU planner where renderer systems declare tasks and resource reads/writes, and the compiler automatically builds barriers, assigns queues, and forms submission packets.
+- **`GpuTaskGraph`**: The per-frame GPU planner where renderer systems declare tasks and resource reads/writes. The compiler automatically builds barriers, assigns queues, and forms submission packets.
 - **Bindless Descriptor Heap**: The single global Vulkan descriptor buffer (`VK_EXT_descriptor_buffer`) holding all sampled images, storage images, buffers, samplers, and TLAS descriptors, indexed by 32-bit `GpuDescriptorHandle` values.
 - **Meshlet**: A small cluster of vertices and triangles inside a `Mesh` asset designed for fast GPU culling and rendering.
 - **VertexIndexed**: The portable mesh rendering path on devices without hardware mesh shaders that decodes object-space vertices once and draws them with standard indexed vertex rendering (`VS + PS`).
