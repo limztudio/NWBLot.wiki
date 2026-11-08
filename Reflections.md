@@ -13,7 +13,7 @@ The public contract is `ReflectionSettings` in `impl/ecs_render/reflection/setti
 - `Hardware`: the bounded hardware ray queue only.
 - `Hybrid` (default): screen tracing first; unresolved or uncertain screen samples continue through hardware.
 
-Route selection is per frame and does not change device capability reporting. When hardware preparation is not ready, the graph dispatches its prepared fallback pipeline while retaining the declared resource set, and logs the substitution once.
+Route selection is per frame and does not change device capability reporting. When card make stays not done, the plan sends its readied fall-back pipe. It holds the told store set. It logs the swap once.
 
 ## Settings
 
@@ -34,12 +34,12 @@ Notable `ReflectionSettings` fields:
 
 The reflection graph domain (`DeclareReflectionTasks` in `impl/ecs_render/reflection/task_graph_reflection.cpp`) declares:
 
-1. Depth hierarchy: a min/max visible-depth pyramid in `RG32_FLOAT` (`RGBA32_FLOAT` when the format query rejects RG32 for a required use. neither means the feature fails closed). Mip zero conservatively bounds a 3x3 neighborhood of camera depth samples. coarser levels shrink both bounds. And preserve odd-sized edge coverage. A ray skips a cell when its depth interval is disjoint from the cell's visible-depth interval, including when tracing back toward the camera.
+1. Depth hierarchy: a min/max visible-depth pyramid in `RG32_FLOAT` (`RGBA32_FLOAT` when the format query rejects RG32 for a required use. neither means the feature fails closed). Mip zero conservatively bounds a 3x3 neighborhood of camera depth samples. coarser levels shrink both bounds. And preserve odd-sized edge coverage. A ray skips a box when its depth span misses the box seen-depth span. This holds still when the trace runs back to the cam.
 2. Classification: eligible opaque and glass pixels from the G-buffer and primary-glass capture, split into screen candidates and hardware candidates. Hardware queue storage, counters, and indirect argument buffers are sized by the configured budget.
 3. Build arguments: an indirect pass derives dispatch dimensions from the live counters.
 4. Hardware resolve: bounded continuation for screen misses. Actual rays equal the minimum of candidates. And effective budget, including on warm-up frames. A zero budget keeps candidate classification truthful without issuing rays. Retained-CSG dispatches are sliced into bounded native packets of `NWB_REFLECTION_TRACE_SLICE_RAYS` (8192) rays each (`impl/assets/graphics/reflection/frame_constants.h`), preserving the complete frame ray budget while letting the driver retire bounded work. shared UAV state also orders CPU recording.
 5. Screen trace: hierarchical traversal with world-space tangent-plane check against exact camera depth, thickness-based acceptance, and a confidence threshold. Provisional wall-mirror color at a candidate is not an accepted hit until it meets confidence.
-6. Optical transport: a reflected path that enters an authored optical volume traces bounded secondary transmission (entry/exit, absorption over traveled distance, Fresnel) within `maxOpticalQueries`.
+6. Look move: a bounced path that walks to a made look bulk tracks capped next-pass send (in/out, soak past run length, edge bend) within `maxOpticalQueries`.
 7. Temporal accumulation. And spatial filtering as configured. `TemporalTask::Record` (`impl/ecs_render/reflection/task_graph_postprocess.cpp`) resolves the late hardware-readiness/history outcome and returns before render-pass termination, binding, push constants, timing, or dispatch when history is not reusable or `temporalMaxSamples` is 1. Classification and hardware resolve already populated the current bank. the graph task, resource declarations, reservation, and accepted/discarded callbacks stay intact, so accepted frames still publish the correct bank and sample sequence. The spatial kernel (`impl/assets/graphics/reflection/spatial_cs.slang`) first loads each in-bounds pixel's radiance/specular/depth eligibility inputs, then a workgroup-wide flag selects the path: uniformly ineligible tiles copy source values without halo, position, or normal loads. While active tiles reuse eligibility inputs and populate disjoint center/halo cache entries before the existing bilateral filter. Both paths enforce the radius-zero, alpha, finite-value, roughness, and F0 rules.
 8. Publication: opaque and glass radiance targets plus feedback state are committed only by accepted packets. feedback imports, frozen selectors, and accepted/discarded publication stay inside the reflection graph domain.
 
