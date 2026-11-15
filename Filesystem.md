@@ -9,13 +9,13 @@ Host source-file discovery and compiler/cache scratch files continue to use the 
 `core/filesystem/filesystem.h` defines the interface and resource-free `FileCursor` helpers. `core/filesystem/factory.h` owns composition:
 
 ```text
-FilesystemFactory = Function<UniquePtr<IFilesystem>(GlobalArena&, const VolumeMountDesc&)>
+FilesystemFactory = Function<Expected<UniquePtr<IFilesystem>>(GlobalArena&, const VolumeMountDesc&)>
 CreateFilesystem(arena, desc, factory = {})
 ```
 
 An empty factory selects `VolumeFileSystem`. A custom factory that returns null is a failure; `CreateFilesystem` does not fall back to local files. The factory is invoked once per mount, including the read-only `graphics` namespace and writable pipeline-cache namespaces.
 
-`CreateFilesystem` creates and mounts the filesystem. It returns an empty `UniquePtr` if either step fails.
+`CreateFilesystem` creates and mounts the filesystem. It returns `Expected<UniquePtr<IFilesystem>>` and reports failure if creation or mounting fails.
 
 ## Project Selection
 
@@ -25,23 +25,23 @@ Projects configure graphics and storage before device start through the loader a
 #include "namespace.h"
 #include "project_patch_filesystem.h"
 
-#include <loader/project_entry.h>
+#include <loader/project_entry.adhd.h>
 #include <core/graphics/runtime/runtime.h>
 #include <core/filesystem/volume_file_system.h>
-#include <impl/assets/graphics/bindless/runtime_abi.h>
+#include <impl/assets_graphics/bindless/runtime_abi.adhd.h>
 
 TESTBED_BEGIN
 
 namespace __hidden_testbed_startup{
-static bool ConfigureRuntime(NWB::ProjectStartupContext& context){
+static b8 ConfigureRuntime(NWB::ProjectStartupContext& context)noexcept{
     if(!context.graphics.setBindlessHeapAbi(NWB::Impl::AssetsGraphicsBindless::MakeGpuDescriptorHeapAbi()))
         return false;
 
-    context.filesystemFactory = [](NWB::Core::Alloc::GlobalArena& arena, const NWB::Core::Filesystem::VolumeMountDesc& desc)
-        -> UniquePtr<NWB::Core::Filesystem::IFilesystem>{
+    context.filesystemFactory = +[](NWB::Core::Alloc::GlobalArena& arena, const NWB::Core::Filesystem::VolumeMountDesc& desc)
+        -> Expected<UniquePtr<NWB::Core::Filesystem::IFilesystem>>{
         if(desc.volumeName.view() == AStringView("graphics"))
-            return MakeUnique<ProjectPatchFilesystem>(arena);
-        return MakeUnique<NWB::Core::Filesystem::VolumeFileSystem>(arena);
+            return UniquePtr<NWB::Core::Filesystem::IFilesystem>(MakeUnique<ProjectPatchFilesystem>(arena));
+        return UniquePtr<NWB::Core::Filesystem::IFilesystem>(MakeUnique<NWB::Core::Filesystem::VolumeFileSystem>(arena));
     };
     return true;
 }
@@ -49,16 +49,18 @@ static bool ConfigureRuntime(NWB::ProjectStartupContext& context){
 
 TESTBED_END
 
-bool NWB::ConfigureProjectRuntime(NWB::ProjectStartupContext& context){
+b8 NWB::ConfigureProjectRuntime(NWB::ProjectStartupContext& context)noexcept{
     return Testbed::__hidden_testbed_startup::ConfigureRuntime(context);
 }
 ```
+
+The unary `+` converts the captureless factory lambda to a function pointer for the `noexcept` entry point.
 
 Other applications use their own namespace and wrappers. See the [source filesystem guide](https://github.com/limztudio/NWBLot/blob/main/docs/filesystem.md) for the complete factory and lifetime contract.
 
 Leaving `filesystemFactory` empty selects `VolumeFileSystem` for every mount. Testbed and the shared smoke graphics ABI currently leave it empty. The engine copies that factory into graphics device configuration, so captured services must remain valid until graphics shutdown. Do not capture startup-local references. `GraphicsRuntime::setFilesystemFactory` fails if a device already exists.
 
-`ProjectRuntimeContext::filesystem` exposes the mounted asset filesystem to project runtime code. The loader keeps it alive until project callbacks, asset loading. The project world have shut down, then unmounts it explicitly.
+`ProjectRuntimeContext::filesystem` exposes the mounted asset filesystem to project runtime code. The loader keeps it alive until project callbacks, asset loading, and the project world have shut down. It then unmounts the filesystem explicitly.
 
 ## Mount Contract
 
@@ -70,7 +72,7 @@ Leaving `filesystemFactory` empty selects `VolumeFileSystem` for every mount. Te
 | `RuntimeReadWrite` | allowed | pipeline-cache save |
 | `CookWrite` | allowed | asset gatherer staged publication |
 
-Creation is set: mounting does not erase an existing namespace. The asset gatherer stages a new volume in its own empty directory and only publishes it after successful finalization.
+Creation is explicit: mounting does not erase an existing namespace. The asset gatherer stages a new volume in its own empty directory and only publishes it after successful finalization.
 
 Paths are canonical engine `Name` keys, including in optimized builds where exact source strings may be absent. A remote backend should map those keys to its own URLs while preserving the asset identities produced by the builder.
 
@@ -80,7 +82,7 @@ Paths are canonical engine `Name` keys, including in optimized builds where exac
 - `writeFileDeferred` can postpone metadata publication until `flush` or `unmount`.
 - `flush` persists pending writes. The volume backend also compact-trims its segments.
 - `unmount` persists pending metadata before releasing the mount and reports failure. Callers that need to act on persistence failures must call `flush` or `unmount` before destroying the object.
-- `readFile(path, offset, buffer, capacity)` returns `Expected<usize>` with the copied byte count, without shared cursor state. A successful read can be shorter than requested at EOF. Reading at EOF succeeds with zero bytes. reading beyond EOF returns an unexpected failure. Check admission before consuming the count.
+- `readFile(path, offset, buffer, capacity)` returns `Expected<usize>` with the copied byte count, without shared cursor state. A successful read can be shorter than requested at EOF. Reading at EOF succeeds with zero bytes. Reading beyond EOF returns an unexpected failure. Check admission before consuming the count.
 - `openFile(path)` returns `Expected<FileCursor>` bound to that filesystem. Cursor reads return `Expected<usize>` and advance only after success. Cursors own no backend resources and are invalid after unmount, remount, or destruction.
 
 `fileSize(path)` returns `Expected<u64>`, with zero valid for an empty file. Whole-container reads and `IAssetBinarySource::readAssetBinary` retain caller-owned buffers and their supplied arena/capacity. Host helpers such as `FileExists` and `FileSize` use `Expected<bool, ErrorCode>` and `Expected<u64, ErrorCode>`; successful missing-path false is distinct from a host error. See [Diagnostics and Invariants](Diagnostics-and-Invariants#produced-values-and-expected-failures).

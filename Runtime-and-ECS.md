@@ -2,7 +2,7 @@
 
 NWBLot's scene and application state run on an Entity-Component-System (`Core::ECS::World`). The generic ECS container lives in `core/ecs/`, while concrete scene, model, mesh, skeleton, CSG, UI, and renderer components and systems live under `impl/ecs_*`.
 
-Almost all ECS component structs and toolkit data types are authored in **`.adhd`** files (`impl/ecs_*/components.adhd`), which automatically bind owning containers to `s_ClassArena`, pack fields cleanly, and generate reflection metadata. See [ADHD Language](ADHD-Language).
+Almost all ECS component structs and toolkit data types are authored in **`.adhd`** files (`impl/ecs_*/components.adhd`), which bind arena-backed fields to their root or mother arena, arrange ordinary fields to reduce padding, and generate reflection where declared or required. See [ADHD Language](ADHD-Language).
 
 ---
 
@@ -10,18 +10,18 @@ Almost all ECS component structs and toolkit data types are authored in **`.adhd
 
 An ECS `World` (`core/ecs/world.h`) manages:
 
-- **Entities (`EntityId`)**: Lightweight IDs created and destroyed in the world.
+- **Entities (`EntityID`)**: Lightweight IDs created and destroyed in the world.
 - **Component Pools**: Dense storage for each component type.
 - **Systems (`ISystem`)**: Logic passes that declare which components they read (`readAccess`) and write (`writeAccess`).
 - **Messages**: Frame-local message queues for communication between systems.
-- **CPU Task Scope (`CpuTaskScope`)**: Borrowed from the frame's shared `CpuTaskScheduler` so non-conflicting systems and `View::parallelEach` loops can run in parallel.
+- **CPU Task Scope (`CpuTaskScope`)**: Owned by the world and backed by the frame's shared `CpuTaskScheduler`, so non-conflicting systems and `View::parallelEach` loops can run in parallel.
 
 ### Two-Phase Tick (`prepare` then `update`)
 
 When a project ticks its world (`world.tick(delta)`):
 
 1. **`prepare` phase (serial on the caller thread)**: Systems can safely create/destroy entities and add/remove components.
-2. **`update` phase (parallel task graph on `CpuTaskScheduler`)**: The world schedules system `update` calls based on their declared component reads. And writes. Systems that only read the same component can run in parallel. systems with a read/write or write/write conflict run in registration order. UI systems explicitly target `MainThread`.
+2. **`update` phase (parallel task graph on `CpuTaskScheduler`)**: The world schedules system `update` calls based on their declared component reads and writes. Systems that only read the same component can run in parallel. Systems with a read/write or write/write conflict run in registration order. UI systems explicitly target `MainThread`.
 
 ---
 
@@ -72,14 +72,14 @@ Defined in `impl/ecs_render/components.adhd` and domain `.adhd` files (`shared/f
 
 ## 6. Custom UI System and Toolkit (`impl/ecs_ui`)
 
-NWBLot includes a complete GPU-rendered UI layer in `impl/ecs_ui` and `impl/ecs_ui/toolkit/`. Its components, input state, layout check, and widget styles are authored in `.adhd`:
+NWBLot includes a complete GPU-rendered UI layer in `impl/ecs_ui` and `impl/ecs_ui/toolkit/`. Its components, input state, layout validation, and widget styles are authored in `.adhd`:
 
 - **ECS Components (`impl/ecs_ui/components.adhd`, `layer_types.adhd`, `edit_types.adhd`, `clipboard_types.adhd`, `skin_selection.adhd`)**:
   - `UiPaintComponent`: Attaches a custom UI paint callback to an entity.
   - `UiCanvasComponent`, `UiInteractionComponent`, `UiEditStateComponent`: Manage canvas sizing, focus/capture, and text editing state.
 - **Toolkit Core (`impl/ecs_ui/toolkit/`)**:
   - `id.adhd` and `paint_types.adhd`: Stable `UiId` hashing and GPU draw/clip command records.
-  - `layout/types.adhd` and `layout/check.adhd`: Box layout, padding, scroll clamping, and finite-value check.
+  - `layout/types.adhd` and `layout/validation.adhd`: Box layout, padding, scroll clamping, and finite-value validation.
   - `input/control.adhd`, `pointer.adhd`, `popup.adhd`, `commands.adhd`, `input.adhd`: Pointer hit-testing, active control capture, keyboard focus, and nested popup stacks.
   - `widgets/*.adhd`: Style and state schemas for windows (`window_style.adhd`), buttons (`style.adhd`), combo boxes (`combo_style.adhd`), lists (`list_style.adhd`), edit boxes (`edit_box_style.adhd`), sliders (`slider_style.adhd`), scrollbars (`scrollbar_style.adhd`), progress bars (`progress_style.adhd`), radio groups (`radio_group_style.adhd`), images (`image_style.adhd`), popups (`popup_style.adhd`), and tooltips (`tooltip_style.adhd`).
 - **UTF-8 Text & OS Clipboard (`core/os/`)**:

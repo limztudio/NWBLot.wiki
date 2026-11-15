@@ -24,12 +24,12 @@ The runtime does not scan source asset directories. It reads virtual paths from 
 
 1. gather `.nwba` payloads and cached object payload references into a pack manifest
 2. build a staged volume in an empty staging directory
-3. check artifact identities and write payload data plus metadata through `VolumeFileSystem`
+3. validate artifact identities and write payload data plus metadata through `VolumeFileSystem`
 4. flush and unmount the staged volume
 5. promote staged volume segments into the output directory
 6. back up and restore existing segments if promotion fails
 
-This avoids leaving partially written runtime assets in the final `res` directory when a cook fails midway.
+A cook failure before promotion leaves the existing volume in place. If promotion fails, restoration is attempted. An incomplete rollback can leave the live volume incomplete and retains the stage and backup directories for recovery.
 
 ## Filesystem Volume Domains
 
@@ -48,7 +48,7 @@ The loader mounts through `CreateFilesystem`. The gatherer constructs `VolumeFil
 `IFilesystem` distinguishes immediate metadata publication from deferred metadata publication without deferring ownership of the payload bytes:
 
 - `writeFile` writes the payload and publishes metadata for that write.
-- `writeFileDeferred` copies the payload into the staged volume during the call, but postpones the metadata flush. Caller-owned or scratch-backed payload buffers so only need to remain valid until the call returns.
+- `writeFileDeferred` copies the payload into the staged volume during the call, but postpones the metadata flush. Caller-owned or scratch-backed payload buffers only need to remain valid until the call returns.
 - `flush` compacts the staged file layout, writes the final metadata index, and trims unused trailing segments. A staged volume is not ready for promotion until this succeeds.
 
 This lets cook workers reuse temporary serialization buffers while still batching metadata work before the staged volume is promoted.
@@ -68,9 +68,9 @@ Registry-backed typed assets use the object-cache path. Each serialized asset is
 <cache>/<configuration>/objects/<asset-type-hash-lanes>/<payload-size>_<asset-type-hash-lanes>/v2_<cook-key-hash><payload-hash>.nwbobj
 ```
 
-Compact paths encode asset-type hash lanes directly across a two-level directory. the cook key folds every lane and the complete payload identity. The header check checks the complete asset-type hash before reusing a cached file.
+Compact paths encode asset-type hash lanes directly across a two-level directory. The cook key folds every lane and the complete payload identity. The header validation checks the complete asset-type hash before reusing a cached file.
 
-The object file contains a small header followed by the serialized asset payload. The header records the asset type hash, payload size, payload hash, and cook-key hash. Repeated cooks reuse the same object path when the serialized bytes and cook key are unchanged. changed payloads produce a new object path. The volume writer reads the object file back, verifies the identity against the manifest entry, and only then pushes the payload into the staged volume.
+The object file contains a small header followed by the serialized asset payload. The header records the asset type hash, payload size, payload hash, and cook-key hash. Repeated cooks reuse the same object path when the serialized bytes and cook key are unchanged. Changed payloads produce a new object path. The volume writer reads the object file back, verifies the identity against the manifest entry, and only then pushes the payload into the staged volume.
 
 Standalone builder outputs are `.nwba` files plus `assets.list`. Artifact names combine a compact hexadecimal slot with payload and cook hashes. The builder reuses byte-identical artifacts and advances past occupied slots with different contents, preserving artifacts referenced by an earlier manifest. `assets.list` contains relative filenames for only the current successful build and is published after all artifacts have been written, so failed builds leave the previous manifest intact.
 
@@ -90,11 +90,15 @@ The loader mounts the volume with:
 
 ```text
 VolumeMountDesc graphicsMount(frame.projectObjectArena());
-graphicsMount.volumeName = "graphics";
+if(!graphicsMount.volumeName.assign("graphics"))
+    return s_LoaderExitFailure;
 graphicsMount.mountDirectory = resourceMountDirectory;
-UniquePtr<IFilesystem> graphicsFilesystem = CreateFilesystem(
+auto filesystemResult = CreateFilesystem(
     frame.projectObjectArena(), graphicsMount, startupContext.filesystemFactory
 );
+if(!filesystemResult)
+    return s_LoaderExitFailure;
+UniquePtr<IFilesystem> graphicsFilesystem = Move(*filesystemResult);
 ```
 
 On success, it creates a binary source backed by that filesystem:
@@ -126,9 +130,9 @@ Runtime loading flow:
 4. `AssetRegistry::deserializeAsset(assetType, virtualPath, bytes) -> Expected<UniquePtr<IAsset>>`
 5. typed codec constructs and loads the asset
 
-The manager, registry and codec return the freshly made owning asset through `Expected`; callers check admission before moving it into runtime state. The binary source and whole-file read retain the supplied `AssetBytes` arena and reusable capacity. Async loading uses request IDs and `AssetLoadResult`; `tryPopResult(requestId)` returns `Expected<AssetLoadResult>`, while the same binary-source and codec path applies.
+The manager, registry and codec return the freshly constructed owning asset through `Expected`; callers check admission before moving it into runtime state. The binary source and whole-file read retain the supplied `AssetBytes` arena and reusable capacity. Async loading uses request IDs and `AssetLoadResult`; `tryPopResult(requestId)` returns `Expected<AssetLoadResult>`, while the same binary-source and codec path applies.
 
-The mounted volume is so only the byte source; type selection and object construction stay in the asset registry and codec layer:
+The mounted volume is only the byte source; type selection and object construction stay in the asset registry and codec layer:
 
 ```mermaid
 flowchart LR
@@ -145,10 +149,10 @@ flowchart LR
 
 ## Cook Cache
 
-The Testbed build writes cooker cache data under:
+The asset builder writes cooker cache data below the repository root:
 
 ```text
-__build_obj/c/<platform>/<arch>/<domain>
+__asset_cache/
 ```
 
 The cache is separate from the runtime `res` output. Runtime only consumes the cooked volume.

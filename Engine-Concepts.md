@@ -8,11 +8,11 @@ This page explains the main building blocks of NWBLot in plain, everyday languag
 
 Instead of writing repetitive C++ structs, reflection macros, and serialization code by hand, NWBLot uses `.adhd` files.
 
-- **What you write**: Classes, ECS components, asset schemas (`[asset("...")]`, `[component_asset("...")]`, `[subsystem("...")]`), binary layouts (`[serialize]`), enums, flags, and helper functions.
+- **What you write**: Classes, ECS components, asset schemas (`[arena, asset("...")]` and `[arena, subsystem("...")]`), binary layouts (`[serialize]`), enums, flags, and helper functions.
 - **What `adhd_compiler` generates**: A `<name>.adhd.h` header and `<name>.adhd.cpp` source file.
 - **What happens automatically**:
-  - Containers use engine memory arenas automatically (`s_ClassArena` on classes, `ScratchArena` inside functions).
-  - Class fields are automatically reordered by alignment and size to avoid wasted padding bytes (unless marked `[serialize]` for exact 1-byte packed binary layout).
+  - Arena-backed fields use their root or mother arena; local containers use `ScratchArena`.
+  - Ordinary class fields are reordered by alignment and size to reduce padding. `[serialize]` preserves field order and uses 1-byte packing when its fields do not need over-aligned storage.
   - Inlining is decided automatically by the `.adhd` compiler itself—users never write `[inline]` or `[noinline]`.
   - Safe parameter passing (`in` for read-only, `mut` for writable), mandatory `this.` for member access, and no raw pointers or `null`.
 
@@ -60,7 +60,7 @@ A **project** is the application that runs on top of the engine. `CoolStuff/Test
 A project stays small and focused:
 
 - It lives in its own namespace (`namespace Testbed`).
-- It implements six loader entry functions (`QueryProjectFrameClientSize`, `QueryProjectWindowTitle`, `ConfigureProjectRuntime`, `CreateProjectEntryCallbacks`, `CreateInitialProjectWorld`, `DestroyInitialProjectWorld`).
+- It implements four loader entry functions: `QueryProjectFrameClientSize`, `QueryProjectWindowTitle`, `ConfigureProjectRuntime`, and `CreateProjectEntryCallbacks`. Testbed also owns its `CreateInitialProjectWorld` and `DestroyInitialProjectWorld` helpers.
 - It creates the ECS `World`, registers the systems it wants, spawns the initial scene entities, and updates gameplay/camera controls each frame.
 
 See [Project API](Project-API) and [Testbed](Testbed).
@@ -84,7 +84,7 @@ See [Runtime and ECS](Runtime-and-ECS).
 
 ## 6. Authored Assets vs. Cooked Volumes
 
-NWBLot strictly separates **human-editable source files** from **runtime binary data**:
+NWBLot strictly separates **authored source assets** from **runtime binary data**:
 
 ```text
 Authored files (.nwb, .tex, .slang, .bind, .surface, .bxdf)
@@ -93,7 +93,7 @@ Authored files (.nwb, .tex, .slang, .bind, .surface, .bxdf)
     -> Runtime AssetManager -> Typed C++ / .adhd Asset Objects
 ```
 
-- **Authored files** are easy for humans and tools to edit.
+- **Authored assets** include editable text and tool-generated binary sidecars.
 - **The asset pipeline** validates every field, compiles Slang shaders to SPIR-V bytecode, builds meshlets, packs material layouts, and bundles the results into segmented volume files.
 - **At runtime**, the engine mounts the cooked `graphics` volume through `IFilesystem` and loads typed assets (`Mesh`, `Material`, `Texture`, `Skeleton`, `Skin`, `Model`, `Scene`, `IShader`) by virtual path (such as `project/characters/female/model`). Runtime code never compiles shader source or parses `.nwb` text files.
 
@@ -115,7 +115,7 @@ Once assets are cooked into a volume, runtime code refers to them using clean vi
 NWBLot uses two cooperating schedulers owned by `Core::Frame`:
 
 - **`CpuTaskScheduler` (`core/task/cpu/`)**: Runs CPU work across worker threads. ECS system updates, asset cooking, and `.adhd` `parallel` / `parallel_for` blocks all share this single scheduler instead of creating private thread pools.
-- **`GpuTaskGraph` & `GpuTaskScheduler` (`core/task/gpu/`)**: Every frame, the renderer describes its GPU passes and which buffers/textures each pass reads or writes. The graph compiler automatically computes hazard barriers, picks Graphics/Compute/Transfer queues, groups tasks into packets, and submits Vulkan command buffers.
+- **`GpuTaskGraph` & `GpuTaskScheduler` (`core/task/gpu/`)**: Every frame, the renderer describes its GPU passes and which buffers/textures each pass reads or writes. The graph compiler computes hazard barriers, picks Graphics/Compute/Transfer queues, and groups tasks into packets. The GPU scheduler records and submits those packets.
 
 See [CPU Task Scheduler](CPU-Task-Scheduler) and [GPU Task Graph](GPU-Task-Graph).
 

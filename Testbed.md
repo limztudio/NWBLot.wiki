@@ -1,6 +1,6 @@
 # Testbed
 
-The Testbed is the current executable project using NWBLot. Its application classes and helpers, including `Testbed::Project`, live in `Testbed` through the independent `CoolStuff/Testbed/namespace.h`; the six loader adapters remain in `NWB`. It links the loader/runtime pieces, scene/model/mesh/skinning/render/UI ECS systems, material/shader/mesh/model/skeleton assets, and the cooked engine/project assets.
+The Testbed is the current executable project using NWBLot. Its application classes and helpers, including `Testbed::Project`, live in the `Testbed` namespace set by `CoolStuff/Testbed/CMakeLists.txt`. The four loader adapters remain in `NWB`. It links the loader/runtime pieces, scene/model/mesh/skinning/render/UI ECS systems, material/shader/mesh/model/skeleton assets, and the cooked engine/project assets.
 
 It is a useful reference for how a project should use the loader and ECS runtime because it exercises:
 
@@ -36,7 +36,7 @@ At startup it creates:
 - white ground plane
 - custom UI window (`NWB Testbed` window with renderer/character notes plus widget galleries)
 
-The active camera starts at `1280x900` default client size and looks back toward the model. The directional light uses a 45-degree pitch/yaw setup. While the point light provides a cool fill from above/right.
+The active camera starts at `1280x900` default client size and looks back toward the model. The directional light uses a 45-degree pitch/yaw setup. The point light provides a cool fill from above/right.
 
 The main scene asset references are:
 
@@ -57,7 +57,7 @@ Testbed creates and verifies these systems:
 - `MeshSkinningSystem`
 - `UiLayerSystem`
 
-These are bootstrap invariants. Testbed asserts that required scene entities and its `ModelSystem` are created successfully, rather than treating a broken fixed startup scene as a recoverable `onStartup` result. An assertion so signals invalid Testbed wiring, assets, or engine setup.
+These systems are bootstrap requirements. World creation checks allocation and the shader resolver, then creates these systems. If scene entity creation fails, `onStartup` logs the failure and returns false so the loader stops startup.
 
 Render pass order:
 
@@ -88,13 +88,13 @@ The Testbed UI is an ECS `UiPaintComponent` with a paint callback (`drawCustomUi
 - character note
 
 with further widget galleries (combo/list/edit/image/popup/slider/radio/progress/skin-preview) beside it.
-Scene and UI gallery constants live in `CoolStuff/Testbed/scene_constants.adhd` and `CoolStuff/Testbed/ui_gallery_constants.adhd`. Combo, list, nested-popup, popup-tools, and search-combo galleries are backed by focused headers (`ui_immutable_list_source.h`, `ui_nested_popup_gallery.h`, `ui_popup_tools_gallery.h`, `ui_search_combo_gallery.h`); numeric-edit and text-area galleries cover the remaining input widgets.
+Scene and UI gallery constants live in `CoolStuff/Testbed/scene_constants.adhd` and `CoolStuff/Testbed/ui_gallery_constants.adhd`. Combo, list, nested-popup, popup-tools, and search-combo galleries are backed by `ui_skin_preview.adhd`, `ui_gallery_interop.adhd`, and `ui_gallery_layout.adhd`; numeric-edit and text-area galleries cover the remaining input widgets.
 
-The UI system follows the scene renderer in the render pass list and uses `UiLayerPresentation::Scene`. It prepares an independent display-linear layer. the renderer graph joins that layer with mapped scene color in final presentation rather than issuing a second backbuffer draw. The layer is frozen before recording.
+The UI system follows the scene renderer in the render pass list and uses `UiLayerPresentation::Scene`. It prepares an independent display-linear layer. The renderer graph joins that layer with mapped scene color in final presentation rather than issuing a second backbuffer draw. The layer is frozen before recording.
 
 ## Presentation Output
 
-Testbed requests HDR10 presentation from `ConfigureProjectRuntime` before device creation. On a surface that advertises the HDR10/PQ swapchain format, the renderer presents HDR10. otherwise it logs the reason and continues with SDR. Run Testbed with `python -m launcher run testbed -- --sdr` to force the SDR path. See [HDR10 Presentation](HDR10-Presentation).
+Testbed requests HDR10 presentation from `ConfigureProjectRuntime` before device creation. On a surface that advertises the HDR10/PQ swapchain format, the renderer presents HDR10. Otherwise it logs the reason and continues with SDR. Run Testbed with `python -m launcher run testbed -- --sdr` to force the SDR path. See [HDR10 Presentation](HDR10-Presentation).
 
 ## Asset Cooking
 
@@ -111,9 +111,9 @@ The Testbed executable links asset modules with whole-archive linkage for mesh, 
 
 Testbed uses the same capability-driven renderer as every project:
 
-- Windows ARM64 disables native mesh shaders by default, even when a driver advertises them. Eligible fixed engine meshes use persistent indexed raster. other draw sets use compute emulation. A project may explicitly opt in before graphics instance creation.
+- Windows ARM64 disables native mesh shaders by default, even when a driver advertises them. Eligible fixed engine meshes use persistent indexed raster. Other draw sets use compute emulation. A project may explicitly opt in before graphics instance creation.
 - Other supported targets may use native mesh shaders when the device supports them and the project configuration enables them.
-- Ray tracing is optional. Hardware acceleration structures, ray queries, and ray-tracing pipelines are used only by paths whose required capabilities are available. software GPU BVHs cover shadow, GI, and caustic work otherwise.
+- Ray tracing is optional. Hardware acceleration structures, ray queries, and ray-tracing pipelines are used only by paths whose required capabilities are available. Software GPU BVHs cover shadow, GI, and caustic work otherwise.
 - Texture upload chooses ASTC, BC, or an uncompressed format from actual Vulkan format support rather than CPU architecture.
 
 The startup log records the selected adapter and active feature paths. See [Platform and GPU Support](Platform-and-GPU-Support) and [Renderer Feature Paths](Renderer-Feature-Paths).
@@ -134,6 +134,6 @@ __cmake/build/<configure-preset>/Testing/smoke/<config>/testbed_window_capture.b
 
 On Linux, the capture runner requires `DISPLAY` and defaults `NWB_LINUX_BACKEND` to `x11` unless the caller has already selected a backend. In headless environments, or when X11 cannot open the display, the smoke test skips with code `77` rather than failing.
 
-The capture runner also covers renderer target replacement: `--resize-client W H` is opt-in (absent by default), uses 2.0 s settle intervals, rejects incompatible modes (application capture, set window handles, out-of-range sizes, non-positive or non-finite timeouts, sub-second resize settle), and refuses to combine resize with an active freeze-frame capture or a self-capture request. It waits for the original render, the runtime resize acknowledgement. The final render before capturing.
+The capture runner also covers renderer target replacement: `--resize-client W H` is opt-in (absent by default), uses 2.0 s settle intervals, rejects incompatible modes (application capture, explicit window handles, out-of-range sizes, non-positive or non-finite timeouts, sub-second resize settle), and refuses to combine resize with an active freeze-frame capture or a self-capture request. It waits for the original render, the runtime resize acknowledgement, and the final render before capturing.
 
-On X11, the window search accepts either an exact requested title or the requested title followed by a space and runtime suffix. While still checking the process id when the window publishes one. This lets smoke projects share the same capture runner even when they append live diagnostic state to the title bar. Top-level X11 windows are tagged with `_NET_WM_PID` so headless XWayland teardown can find the exact window for a graceful `WM_DELETE_WINDOW` close even when the window is never mapped.
+On X11, the window search accepts either an exact requested title or the requested title followed by a space and runtime suffix. It checks the process ID when the window publishes one. This lets smoke projects share the same capture runner even when they append live diagnostic state to the title bar. Top-level X11 windows are tagged with `_NET_WM_PID` so headless XWayland teardown can find the exact window for a graceful `WM_DELETE_WINDOW` close even when the window is never mapped.

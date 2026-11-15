@@ -40,10 +40,10 @@ Vendored CMake is adapted to the repository:
 
 - remove `FetchContent`, downloads, and nested dependency builds
 - link shared top-level dependency targets
-- expose package includes through set targets
+- expose package includes through explicit targets
 - use `nwb_disable_vendor_warnings(<target>)`
 - use `nwb_match_engine_runtime(<target>)` for static C/C++ libraries linked into engine binaries
-- keep platform- or architecture-specific flags behind set CMake conditions
+- keep platform- or architecture-specific flags behind explicit CMake conditions
 - copy optional runtime libraries only when a supported binary exists
 
 `nwb_match_engine_runtime` maps the engine's `dbg`, `opt`, and `fin` configurations to the matching Windows runtime and debug macro contract without applying first-party warning, RTTI, or exception policy to vendor code.
@@ -64,7 +64,7 @@ Architecture support is evaluated package by package.
 
 ## Vulkan Packages
 
-`vulkan_headers` provides the canonical vendored Vulkan headers and is exposed as `nwb::vulkan_headers`. `volk` supplies loader sources and links those headers publicly. A Vulkan SDK is so not required for compilation, though it remains useful for `slangc`, check layers, and diagnostic tools.
+`vulkan_headers` provides the canonical vendored Vulkan headers and is exposed as `nwb::vulkan_headers`. `volk` supplies loader sources and links those headers publicly. A Vulkan SDK is not required for compilation, though it remains useful for `slangc`, validation layers, and diagnostic tools.
 
 `VulkanMemoryAllocator` is a separate top-level package. Renderer capability policy is implemented by engine code rather than by package-specific CPU architecture assumptions.
 
@@ -83,7 +83,7 @@ Architecture support is evaluated package by package.
 7. Configure and build every supported architecture affected by the package through `python -m launcher build <targets...> --arch <architecture> --configure always` (`python3` on Linux), using `all` when every target is affected.
 8. Run the focused unit, integration, tool, or smoke tests for its consumers.
 
-For Windows ARM64 changes, check that compiler flags, prebuilt binaries, assembly sources, and runtime-copy steps all have an set ARM64-safe route.
+For Windows ARM64 changes, verify that compiler flags, prebuilt binaries, assembly sources, and runtime-copy steps all have an explicit ARM64-safe route.
 
 ## Review Checklist
 

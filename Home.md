@@ -72,7 +72,7 @@ If you are new to the project, read these pages in order:
 ### Architecture & Runtime
 * [Architecture](Architecture) — Repository folder layout and how modules depend on each other.
 * [Frame Life Cycle](Frame-Life-Cycle) — Startup, per-frame loop, and ordered shutdown.
-* [Runtime Boot](Runtime-Boot) — How `loader` initializes the window, GPU, filesystem, and project.
+* [Runtime Boot](Runtime-Boot) — How `loader` starts, mounts resources, and shuts down.
 * [Project API](Project-API) — How an application like Testbed plugs into the engine.
 * [Runtime and ECS](Runtime-and-ECS) — Entities, components, systems, scene transforms, and the UI toolkit.
 * [CPU Task Scheduler](CPU-Task-Scheduler) — Shared multi-threaded CPU task execution and `parallel_for`.
@@ -90,7 +90,7 @@ If you are new to the project, read these pages in order:
 
 ### Rendering & GPU
 * [Renderer](Renderer) — Overview of `RendererSystem` and its rendering subsystems.
-* [Renderer Frame Flow](Renderer-Frame-Flow) — Resource check, frame preparation, and GPU task-graph execution.
+* [Renderer Frame Flow](Renderer-Frame-Flow) — Resource validation, frame preparation, and GPU task-graph execution.
 * [Renderer Feature Paths](Renderer-Feature-Paths) — How the renderer adapts to hardware ray tracing, software BVHs, and mesh paths.
 * [GPU Task Graph](GPU-Task-Graph) — Automatic barrier planning, queue assignment, and packet submission.
 * [Bindless Descriptor Heap](Bindless-Descriptor-Heap) — Global `VK_EXT_descriptor_buffer` resource and sampler tables.

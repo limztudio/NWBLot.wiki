@@ -13,7 +13,7 @@ if(!context.graphics.setHDR10OutputEnabled(true))
 
 `setHDR10OutputEnabled` is a pre-device setting. It returns false after device creation, so a project must not try to switch presentation mode during a live renderer session.
 
-The Testbed requests HDR10 alongside its required bindless heap ABI in `CoolStuff/Testbed/entry.cpp`. Requesting HDR does not make it mandatory: the effective output remains a property of the selected display surface.
+The Testbed requests HDR10 alongside its required bindless heap ABI in `CoolStuff/Testbed/project_world_interop.adhd`. Requesting HDR does not make it mandatory: the effective output remains a property of the selected display surface.
 
 ## User Override
 
@@ -41,7 +41,7 @@ When those conditions hold, the swapchain uses a 10-bit Rec.2020/PQ surface and 
 
 Scene rendering, deferred composition, and AVBOIT retain linear radiance until the final Graphics presentation pass. For HDR10 that pass converts scene Rec.709 values to Rec.2020, maps reference white to 203 nits with a shoulder toward the 1,000-nit mastering peak, and applies ST.2084/PQ before writing the 10-bit swapchain image.
 
-The SDR path uses the presentation attachment's sRGB conversion. Opaque and AVBOIT shading preserve linear RGB highlights above one until final presentation. alpha remains bounded coverage. Scene UI contributes a premultiplied display-linear Rec.709 layer. SDR blends that layer after scene exposure and tone mapping, before the attachment encodes sRGB. HDR10 converts mapped scene color and UI paper white to linear Rec.2020 nits, blends there, and encodes PQ once. UI paper white is 203 nits (`NWB_HDR10_UI_PAPER_WHITE_NITS` in `impl/assets/graphics/common/hdr10.slangi`).
+The SDR path uses the presentation attachment's sRGB conversion. Opaque and AVBOIT shading preserve linear RGB highlights above one until final presentation. Alpha remains bounded coverage. Scene UI contributes a premultiplied display-linear Rec.709 layer. SDR blends that layer after scene exposure and tone mapping, before the attachment encodes sRGB. HDR10 converts mapped scene color and UI paper white to linear Rec.2020 nits, blends there, and encodes PQ once. UI paper white is 203 nits (`NWB_HDR10_UI_PAPER_WHITE_NITS` in `impl/assets/graphics/common/hdr10.slangi`).
 
 `impl/assets/graphics/deferred/composite_ps.slang` performs the scene/UI join. Standalone UI uses `impl/assets/graphics/ui/output_ps.slang` to present the already-linear premultiplied layer over black, applying the same UI paper-white contract for HDR10.
 
@@ -53,10 +53,10 @@ The SDR path uses the presentation attachment's sRGB conversion. Opaque and AVBO
 - `exposure`: linear multiplier applied at presentation for both output formats (default 1).
 - `shoulder`: SDR curve shoulder (default 0.65).
 
-Scene lighting, transparency, refraction, and reflections always exchange linear radiance. exposure applies at presentation for both output formats. Tone map and shoulder select the SDR display transform only. HDR10 retains its calibrated reference-white/mastering-peak shoulder and PQ encoding instead of applying a second SDR curve. `ValidatePresentationSettings` rejects non-finite or out-of-range values before they reach the presentation pass.
+Scene lighting, transparency, refraction, and reflections always exchange linear radiance. Exposure applies at presentation for both output formats. Tone map and shoulder select the SDR display transform only. HDR10 retains its calibrated reference-white/mastering-peak shoulder and PQ encoding instead of applying a second SDR curve. `ValidatePresentationSettings` rejects non-finite or out-of-range values before they reach the presentation pass.
 
 ## Verification
 
-Current unit coverage includes selected public presentation-receipt failure and lifetime edges in `nwb_graphics_presentation_tests`, plus HDR scene/UI blending and invalid presentation settings in `nwb_ecs_graphics_tests` (`output_layer_color_tests.cpp` and `presentation_settings_tests.cpp`). Run the normal full Linux debug verification described in [Build and Verification](Build-and-Verification).
+Current unit coverage includes selected public presentation-receipt failure and lifetime edges in `nwb_graphics_presentation_tests`, plus HDR scene/UI blending and invalid presentation settings in `nwb_ecs_graphics_tests` (`tests/unit/ecs_graphics/ecs_graphics_mesh_and_optics_cases.adhd`). Run the normal full Linux debug verification described in [Build and Verification](Build-and-Verification).
 
 Related pages: [Project API](Project-API), [Runtime Boot](Runtime-Boot), [Renderer](Renderer), [Renderer Frame Flow](Renderer-Frame-Flow), and [Testbed](Testbed).

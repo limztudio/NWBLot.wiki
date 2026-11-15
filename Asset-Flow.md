@@ -13,12 +13,12 @@ Every asset follows a strict one-way path:
     -> 4. Runtime Typed Asset (AssetManager -> ECS / Renderer)
 ```
 
-Runtime code never reads authored `.nwb` files or compiles shader source. All heavy parsing, check, and compilation happen offline during the cook step.
+Runtime code never reads authored `.nwb` files or compiles shader source. All heavy parsing, validation, and compilation happen offline during the cook step.
 
 ```mermaid
 flowchart TD
     subgraph Authoring["1. Authored Files"]
-        ADHD[".adhd asset schemas<br/>[asset], [serialize], [component_asset], [subsystem]"]
+        ADHD[".adhd schemas<br/>[arena, asset], [serialize], [arena, subsystem]"]
         NWB[".nwb metadata + .tex / .slang / .bind / .surface / .bxdf"]
     end
 
@@ -51,7 +51,7 @@ You create or import source assets under an asset root:
 - `impl/assets` — shared engine shaders, samplers, and built-in CSG shapes (`engine/...` virtual paths).
 - `CoolStuff/Testbed/assets` (or `tests/smoke/assets`) — project models, materials, textures, shaders, and UI assets (`project/...` virtual paths).
 
-Each asset type's data layout is defined in `.adhd` (such as `impl/assets_material/types.adhd`, `impl/assets_mesh/payload_types.adhd`, `impl/assets_model/types.adhd`, `impl/assets_scene/component_assets.adhd`, and `impl/assets_subsystem/types.adhd`). Using `[asset("...")]`, `[component_asset("...")]`, `[subsystem("...")]`, and `[serialize]` in `.adhd` lets `adhd_compiler` generate binary serializers, `.nwb` parsers, and `AssetRef<T>` dependency collectors automatically. See [ADHD Language](ADHD-Language).
+Each asset type's data layout is defined in `.adhd` (such as `impl/assets_material/types.adhd`, `impl/assets_mesh/payload_types.adhd`, `impl/assets_model/types.adhd`, `impl/assets_scene/component_binary.adhd`, and `impl/assets_subsystem/types.adhd`). A `[serialize]` class can generate binary serialization, `.nwb` parsing, and `AssetRef<T>` dependency collection. Asset and subsystem classes use their own `[arena, asset("...")]` and `[arena, subsystem("...")]` contracts. See [ADHD Language](ADHD-Language).
 
 ---
 
@@ -59,15 +59,15 @@ Each asset type's data layout is defined in `.adhd` (such as `impl/assets_materi
 
 When you run `python -m launcher pipeline` (or build `testbed`), the pipeline runs three tools in order:
 
-1. **`dependency_computer`**: Collects the `.nwb` files to build (and adds referenced UI skin textures when `--include-skin-dependencies` is passed).
+1. **`dependency_computer`**: Collects the `.nwb` files to build and their transitive dependencies, including referenced UI skin textures.
 2. **`asset_builder`**: Parses and validates each `.nwb` file, compiles Slang shaders into SPIR-V, builds meshlets, packs material `.bind` parameters, and writes standalone `.nwba` files plus `assets.list`.
-3. **`asset_gatherer`**: Reads the `.nwba` files, writes them into a temporary staged volume, and atomically publishes the finished `graphics` volume into `res/`.
+3. **`asset_gatherer`**: Reads the `.nwba` files, writes them into a temporary staged volume, and publishes the finished `graphics` volume into `res/`, with rollback attempted if promotion fails.
 
 ---
 
 ## Stage 3: Mounting the Cooked Volume at Startup
 
-When the application starts, `loader` finds the `res/` folder and mounts the `graphics` volume as a read-only `IFilesystem` (`VolumeFileSystem`).
+When the application starts, `loader` finds the `res/` folder and mounts the `graphics` volume through a read-only `IFilesystem`. The default factory uses `VolumeFileSystem`; projects may supply another factory.
 
 From this point on, the engine accesses assets by **virtual path**, such as:
 

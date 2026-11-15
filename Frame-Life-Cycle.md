@@ -21,9 +21,9 @@ The startup path is:
 3. initialize logging
 4. ask project code for window title and frame size
 5. create `Core::Frame`
-6. call `ConfigureProjectRuntime`, then apply loader graphics options
-7. initialize frame, window, graphics, input, CPU/GPU task schedulers, and telemetry
-8. resolve the runtime resource directory
+6. resolve the runtime resource directory and set the pipeline cache path when available
+7. call `ConfigureProjectRuntime`, then apply loader graphics options
+8. initialize frame, window, graphics, input, CPU/GPU task schedulers, and telemetry
 9. mount the cooked `graphics` volume through `IFilesystem`
 10. register asset codecs
 11. load shader archive records
@@ -39,7 +39,7 @@ Crash capture is installed early so failures during startup can still produce a 
 
 Project startup is where the engine becomes a specific application.
 
-The loader calls into project-provided callbacks. In the current repository, Testbed implements those callbacks in `CoolStuff/Testbed/entry.cpp` and `CoolStuff/Testbed/runtime.cpp`.
+The loader calls into project-provided callbacks. In the current repository, Testbed implements those callbacks in `CoolStuff/Testbed/project_world_interop.adhd` and `CoolStuff/Testbed/project.adhd`.
 
 Testbed creates an ECS world, registers engine systems, sets up renderer integration, creates startup scene entities, and installs runtime UI/control behavior.
 
@@ -83,7 +83,7 @@ flowchart TD
 
 ## ECS Update
 
-The ECS world owns entities, components, systems, and messages. The frame does not tick the world directly. the project ticks the world it owns from inside its update callback. Testbed does this in `onUpdate`.
+The ECS world owns entities, components, systems, and messages. The frame does not tick the world directly. The project ticks the world it owns from inside its update callback. Testbed does this in `onUpdate`.
 
 During update, systems inspect components and perform work. Some systems update simulation-like state. Other systems prepare renderer-facing state from components.
 
@@ -95,11 +95,11 @@ Examples:
 - renderer systems gather renderable state and material/mesh resources
 - UI systems update runtime controls
 
-The point of ECS update is to make current scene state set before render work is prepared.
+The point of ECS update is to make current scene state explicit before render work is prepared.
 
 ## Renderer Validation And Prepare
 
-Before per-frame preparation, render passes check resources for the current framebuffer size and sample count. Validation creates or reuses command lists, targets, buffers, push-constant layouts, global-heap handles, and pipelines. Preparation then consumes the validated resources and builds frame-local state.
+Before per-frame preparation, render passes validate resources for the current framebuffer size and sample count. Validation creates or reuses command lists, targets, buffers, push-constant layouts, global-heap handles, and pipelines. Preparation then consumes the validated resources and builds frame-local state.
 
 Renderer preparation also gathers scene data:
 
@@ -117,7 +117,7 @@ This phase bridges ECS state and GPU execution.
 
 After preparation, the renderer declares one bounded `GpuTaskGraph` for setup, G-buffer/normalization, shadows, caustics, surfel GI, AVBOIT, deferred lighting, composite, presentation, and any required history/readback/recovery tails. The compiler reads one coherent declaration revision. The first packet recording claim freezes that declaration until every packet in the attempt is accepted or rejected. Native packet recording publishes an immutable command list only after close and resource retention, and submission consumes that exact publication.
 
-Queue choice is capability-based. A host without a dedicated Compute or Transfer queue can run compatible tasks on Graphics. a host with dedicated queues can overlap independent declared work while the graph preserves dependency and ownership rules. Accepted packet callbacks publish temporal and CPU-visible state. While rejected work is discarded rather than treated as a completed handoff. If an observer throws after native acceptance, the transaction commits the accepted token before the exception continues and abandons the remaining attempt callback-free, preventing replay or ambiguous GPU state. See [GPU Task Graph](GPU-Task-Graph) and [Renderer Frame Flow](Renderer-Frame-Flow) for the scheduling and recovery contract.
+Queue choice is capability-based. A host without a dedicated Compute or Transfer queue can run compatible tasks on Graphics. A host with dedicated queues can overlap independent declared work while the graph preserves dependency and ownership rules. Accepted packet callbacks publish temporal and CPU-visible state. Rejected work is discarded rather than treated as a completed handoff. If an observer throws after native acceptance, the transaction commits the accepted token before the exception continues and abandons the remaining attempt callback-free, preventing replay or ambiguous GPU state. See [GPU Task Graph](GPU-Task-Graph) and [Renderer Frame Flow](Renderer-Frame-Flow) for the scheduling and recovery contract.
 
 The graphics backend handles Vulkan objects such as command buffers, barriers, pipelines, buffers, textures, acceleration structures, shader tables, swapchain images, and GPU timing queries.
 
@@ -127,7 +127,7 @@ Presentation displays the final backbuffer image.
 
 Shutdown is ordered because systems reference each other.
 
-On normal exit, the loader joins its project CPU task scope before and after calling `onShutdown`. Testbed destroys its world inside that callback: it removes frame graph contributors and render passes, requires a successful `GraphicsRuntime::waitForIdle()` join or terminal device loss, joins the world CPU task scope while clearing the world, and releases it. Loader-owned services then leave scope. Native worker exceptions remain terminal at their worker boundary. joining does not deliver deferred worker failures.
+On normal exit, the loader joins its project CPU task scope before and after calling `onShutdown`. Testbed destroys its world inside that callback: it removes frame graph contributors and render passes, requires a successful `GraphicsRuntime::waitForIdle()` join or terminal device loss, joins the world CPU task scope while clearing the world, and releases it. Loader-owned services then leave scope. Native worker exceptions remain terminal at their worker boundary. Joining does not deliver deferred worker failures.
 
 An unexpected exception follows a different terminal path. RAII guards skip new throwing callbacks, drain outstanding CPU scheduler captures without rethrowing a second failure, perform callback-free platform cleanup, and let the original exception reach the common application-entry boundary. The runtime does not catch an unexpected exception in the middle, convert it to a normal frame failure, and continue. See [CPU Task Scheduler](CPU-Task-Scheduler).
 

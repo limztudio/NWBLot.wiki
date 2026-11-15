@@ -41,13 +41,13 @@ The `.adhd` compiler owns several low-level decisions so authors do not have to 
    - The `.adhd` compiler automatically decides whether a function or method should be emitted inline in the `.adhd.h` header or out-of-line in the `.adhd.cpp` source (`ShouldAutoInlineCallable`).
    - **Users never write `[inline]`, `[noinline]`, `inline`, or `noinline` in `.adhd` files.** Writing any of them is a compile-time error.
 2. **Automatic Memory Arenas**:
-   - Owning containers inside a class (`Vector<T>`, `HashMap<K, V>`, `String`, etc.) are automatically bound to `s_ClassArena`.
+   - Arena-backed fields use their root or mother arena. Standalone `[arena]` roots and components own a `GlobalArena`; assets and subsystems use an asset arena, and systems borrow their mother arena.
    - Owning containers declared as local variables inside a function are automatically bound to a function-local `ScratchArena`.
 3. **Automatic Field Layout Reordering**:
-   - For a normal `class`, the compiler automatically reorders fields from largest alignment to smallest (`32B -> 16B -> 8B -> 4B -> 2B -> 1B`) to eliminate padding holes.
-   - When a class needs an exact 1-byte packed binary layout (for example, GPU constant mirrors or serialized binary payloads), mark it with `[serialize]`.
+   - For a normal `class`, the compiler automatically reorders fields from largest alignment to smallest (`32B -> 16B -> 8B -> 4B -> 2B -> 1B`) to reduce padding.
+   - Use `[serialize]` when a class needs a stable authored field order, such as for a binary payload. The compiler uses 1-byte packing only when its fields do not contain over-aligned built-in types.
 4. **Automatic Last-Use Move**:
-   - You never write `Move(...)` in `.adhd`. The compiler tracks variable uses and emits `Move(...)` automatically when a local value is passed for the last time.
+   - You never write `Move(...)` in `.adhd`. The compiler may emit `Move(...)` at a value's last use when its analysis permits it. Calls without a known signature are handled conservatively.
 
 ---
 
@@ -58,7 +58,7 @@ Every `.adhd` file uses lowercase `snake_case.adhd`, UTF-8 encoding with `CRLF` 
 Keep file sections in this top-to-bottom order:
 
 1. `.adhd` `#include` directives (`#include <...>` or `#include "..."` for other `.adhd` files)
-2. Top-level `native{ ... }` block (for C++ `#include`s and forward declarations needed by the generated `.adhd.h`)
+2. Top-level `[header] native{ ... }` block for C++ headers and declarations; place `[source] native{ ... }` definitions near the bottom
 3. File-scope `const` constants (`const u32 s_MaxCount = 64u;`) and `type` aliases (`type EntityId = u64;`)
 4. `enum<SizeType>` and `flag<SizeType>` declarations
 5. `interface` declarations
@@ -148,12 +148,12 @@ Every class field must be initialized in **one** place:
 
 ### 3. `in` and `mut` Parameters
 
-Every function, method, loop, and lambda parameter must say whether it is read-only or writable:
+Every function, method, and lambda parameter must say whether it is read-only or writable. Range-loop bindings use the same modes:
 
 - `in T`: read-only input. Small values pass by value; larger types pass by `const` reference automatically (`CallTraits<T>::param_type`).
 - `mut T`: writable reference (`T&`).
 
-Default parameter values are not allowed—write set function overloads instead.
+Default parameter values are not allowed—write explicit function overloads instead.
 
 ### 4. Mandatory `this.` Inside Classes
 
@@ -174,7 +174,7 @@ When a value can be missing or an operation can fail, use:
 Use NWBLot's fixed-size types instead of native C types (`bool`, `int`, `float`, `double`, `char`, `short`, `long`, `unsigned` are rejected):
 
 - **Scalars**: `b8`, `i8`, `u8`, `i16`, `u16`, `i32`, `u32`, `i64`, `u64`, `isize`, `usize`, `f32`, `f64`, `void`
-- **SIMD Vectors & Matrices**: Calculation registers (`VectorSingle`, `VectorDouble`, `MatrixSingle`, `MatrixDouble`). And memory-layout storage types (`f32x4`, `i32x4`, `u32x4`, `f32x3_i32`, `f32x3_u32`, `f32x3x4`, `f32x4x4`, `f64x2`, `f64x3`, `f64x4`, `i64x4`, `u64x4`, `f64x3_i64`, `f64x3_u64`, `f64x3x3`, `f64x3x4`, `f64x4x4`, plus `*u` unaligned types), with lane swizzles like `.xyz` and built-in math functions like `dot`, `cross`, `normalize`, `mul`, `transpose`, `inverse`, `min`, `max`, `clamp`, `lerp`, `sqrt`, `isFinite`, `any`, and `all`. SIMD `isFinite` uses integer exponent-mask comparisons. The compiler emits `#pragma STDC FENV_ACCESS ON` for SIMD floating-point blocks and lambdas so inactive or short-circuited lanes never raise spurious `FE_INVALID` traps.
+- **SIMD Vectors & Matrices**: Calculation registers (`VectorSingle`, `VectorDouble`, `MatrixSingle`, `MatrixDouble`), and memory-layout storage types (`f32x4`, `i32x4`, `u32x4`, `f32x3_i32`, `f32x3_u32`, `f32x3x4`, `f32x4x4`, `f64x2`, `f64x3`, `f64x4`, `i64x4`, `u64x4`, `f64x3_i64`, `f64x3_u64`, `f64x3x3`, `f64x3x4`, `f64x4x4`, plus `*u` unaligned types), with lane swizzles like `.xyz` and built-in math functions like `Dot`, `Cross`, `Normalize`, `Mul`, `Transpose`, `Inverse`, `Min`, `Max`, `Clamp`, `Lerp`, `Sqrt`, and `IsFinite`. SIMD `IsFinite` uses integer exponent-mask comparisons so its signaling-NaN test does not raise `FE_INVALID`. The compiler emits `#pragma STDC FENV_ACCESS ON` for SIMD floating-point blocks and lambdas. Other SIMD operations still need safe inputs in every evaluated lane.
 - **Strings**: UTF-8 `String`, `StringView`, `CompactString`, `Name`, and `Path` with plain `"..."` string literals
 - **Containers**: `Array<T, N>`, `FixedVector<T, N>`, `Vector<T>`, `HashMap<K, V>`, `HashSet<T>`, `Map<K, V>`, `Set<T>`, `List<T>`, `Deque<T>`, `Queue<T>`, `Span<T>` (read-only view), and parallel containers (`ParallelVector<T>`, `ParallelHashMap<K, V>`, `ParallelHashSet<T>`, `ParallelQueue<T>`)
 
@@ -192,15 +192,17 @@ Use NWBLot's fixed-size types instead of native C types (`bool`, `int`, `float`,
 
 ## Attributes (`[...]`)
 
-Multiple attributes on the same declaration must be combined inside a single bracket pair (`[asset("foo"), serialize]`), never stacked (`[asset("foo")][serialize]`).
+Multiple attributes on the same declaration must be combined inside a single bracket pair (`[arena, asset("foo")]`), never stacked (`[arena][asset("foo")]`).
 
 | Attribute | Target | What It Does |
 | --- | --- | --- |
-| `[serialize]` | `class` | Keeps exact authored field order (1-byte packed when no SIMD fields exist) and generates binary serialize/deserialize, `.nwb` metadata parsing, and `AssetRef<T>` dependency gathering. |
-| `[reflect]` | `class`, `interface`, `enum`, `flag`, `field`, `method` | Emits compile-time reflection metadata (`TypeInfo<T>`) for fields, methods, and enum values. |
-| `[asset("type_name")]` | `class`, `interface` | Declares an engine asset schema for `"type_name"`, generating `.nwb` parsing, binary codec hooks, and dependency discovery. |
-| `[component_asset("type_name")]` | `class` | Declares a scene component asset schema (`impl/assets_scene/component_assets.adhd`) that maps authored scene component data to runtime ECS components. |
-| `[subsystem("type_name")]` | `class`, `field` | Declares or binds a modular scene subsystem asset (`impl/assets_subsystem/types.adhd`). |
+| `[serialize]` | `class` | Keeps authored field order and generates serialization and metadata support. Packing is 1 byte only when fields do not contain over-aligned built-in types. |
+| `[reflect]` | `class`, `interface`, `enum`, `flag`, `field`, `method` | Emits reflection metadata for fields, methods, and enum values. |
+| `[arena]` | `class` | Declares a root arena owner. Asset, subsystem, component, and system classes also require it. |
+| `[asset("type_name")]` | `class`, `interface` | Declares an asset contract. An asset class combines it with `[arena]`. |
+| `[component("type_name")]` | `class` | Declares an ECS runtime component; combine it with `[arena]`. |
+| `[system("type_name")]` | `class` | Declares an ECS system; combine it with `[arena]`. |
+| `[subsystem("type_name")]` | `class`, `field` | Declares or binds a modular scene subsystem asset. A subsystem class also requires `[arena]`. |
 | `[transient]` | `field` | Excludes a runtime-only field from `[serialize]` binary reading/writing and `.nwb` metadata parsing. |
 | `[core(Any\|Heavy\|Light\|MainThread)]` | `parallel`, `parallel_for` | Sets the `CpuTaskScheduler` worker cost/target preference. |
 | `[priority(Normal\|Critical\|Background)]` | `parallel`, `parallel_for` | Sets the `CpuTaskScheduler` priority. |
@@ -210,10 +212,10 @@ Multiple attributes on the same declaration must be combined inside a single bra
 
 ## C++ Interop (`native` Blocks)
 
-When `.adhd` code needs to include a C++ header or call a low-level C++ API:
+When `.adhd` code needs a C++ header or raw C++ statements:
 
-- **Top-level `native{ ... }`**: Placed near the top of the file after `.adhd` `#include`s. Its contents are emitted directly into the generated `.adhd.h` header.
-- **Statement-level `native(in a, mut b = this.field){ ... }`**: Placed inside a function or method body. Every `.adhd` variable or member used inside the C++ block is listed in `native(...)` with `in` (read-only) or `mut` (writable) so the `.adhd` compiler can still check mutability. And parallel safety.
+- **Top-level native blocks**: `[header] native{ ... }` emits into the generated header, and `[source] native{ ... }` emits into the generated source. The target attribute is mandatory.
+- **Statement-level `native(in a, mut b = this.field){ ... }`**: Placed inside a function or method body. Every `.adhd` variable or member used inside the C++ block is listed in `native(...)` with `in` (read-only) or `mut` (writable). The compiler checks those capture modes, but it does not analyze the C++ body. C++ constness can be shallow. The author must keep data reached through an `in` capture read-only and uphold parallel safety.
 
 ---
 
@@ -223,7 +225,7 @@ Targets register `.adhd` files in their `CMakeLists.txt` using `nwb_target_adhd_
 
 ```cmake
 nwb_target_adhd_sources(nwb_ecs_scene
-    NAMESPACE "NWB::Impl"
+    NAMESPACE "NWB::Impl::Scene"
     SOURCES
         "${CMAKE_CURRENT_LIST_DIR}/camera_types.adhd"
         "${CMAKE_CURRENT_LIST_DIR}/components.adhd"

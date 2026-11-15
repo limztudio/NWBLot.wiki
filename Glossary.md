@@ -22,8 +22,8 @@ Short, plain-language definitions of common terms and file types in NWBLot.
 - **Cooked Volume**: The segmented binary archive (mounted from `res/graphics` via `IFilesystem`) that the runtime reads assets from.
 - **Virtual Path**: The logical runtime name of an asset inside a cooked volume, such as `engine/graphics/mesh/shared_ms` or `project/characters/female/model`.
 - **`AssetRef<T>`**: A typed handle to an asset identified by its virtual path (`Name`) and asset type.
-- **Scene Subsystem Asset (`[subsystem("...")]`)**: A modular slice of scene data (such as environment or subsystem configuration) referenced by a `Scene` asset.
-- **Component Asset (`[component_asset("...")]`)**: An authored component definition inside a scene asset (`impl/assets_scene/component_assets.adhd`) that spawns or configures runtime ECS components when the scene loads.
+- **Scene Subsystem Asset (`[arena, subsystem("...")]`)**: A modular slice of scene data (such as environment or subsystem configuration) referenced by a `Scene` asset.
+- **Component Asset**: An `[arena, asset("...")]` class implementing `IComponent` in `impl/assets_scene/component_binary.adhd`. It applies authored component data to an entity when the scene loads.
 
 ## Runtime and ECS Terms
 
@@ -32,12 +32,12 @@ Short, plain-language definitions of common terms and file types in NWBLot.
 - **`ProjectRuntimeContext`**: The bundle of engine services passed to project code (`CoolStuff/Testbed`) at startup.
 - **ECS (`Core::ECS::World`)**: Entity-Component-System container where **entities** are IDs, **components** are pure data structs (mostly authored in `.adhd`), and **systems** are update passes that process matching entities.
 - **`Name`**: A hashed string identifier (`StringHash`) used for fast comparisons and lookups across assets, arenas, and shaders.
-- **Arena (`CoreArena`, `GlobalArena`, `ScratchArena`, `s_ClassArena`)**: NWBLot's memory allocators. In `.adhd`, class containers bind to `s_ClassArena` and local containers bind to `ScratchArena` automatically.
+- **Arena (`CoreArena`, `GlobalArena`, `ScratchArena`, `s_ClassArena`)**: NWBLot's memory allocators. In `.adhd`, arena-backed fields use their root or mother arena, and local containers use `ScratchArena`.
 - **`Expected<T, E>`**: The standard return type for operations that can either return a valid `T` value or fail with an `E` error, without throwing exceptions.
 
 ## Rendering and GPU Terms
 
-- **`GpuTaskGraph`**: The per-frame GPU planner where renderer systems declare tasks and resource reads/writes. The compiler automatically builds barriers, assigns queues, and forms submission packets.
+- **`GpuTaskGraph`**: The per-frame GPU planner where renderer systems declare tasks and resource reads/writes, and the compiler automatically builds barriers, assigns queues, and forms submission packets.
 - **Bindless Descriptor Heap**: The single global Vulkan descriptor buffer (`VK_EXT_descriptor_buffer`) holding all sampled images, storage images, buffers, samplers, and TLAS descriptors, indexed by 32-bit `GpuDescriptorHandle` values.
 - **Meshlet**: A small cluster of vertices and triangles inside a `Mesh` asset designed for fast GPU culling and rendering.
 - **VertexIndexed**: The portable mesh rendering path on devices without hardware mesh shaders that decodes object-space vertices once and draws them with standard indexed vertex rendering (`VS + PS`).

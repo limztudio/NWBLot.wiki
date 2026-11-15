@@ -1,6 +1,6 @@
 # Asset Pipeline
 
-NWBLot separates human-editable source assets from runtime binary payloads. You fix true files (`.nwb`, `.slang`, `.bind`, `.surface`, `.bxdf`, `.tex`). The off-line file pipe makes and packs them to a cooked `graphics` bulk that the runtime loads through `IFilesystem` and `AssetManager`.
+NWBLot separates authored source assets from runtime binary payloads. Authors edit text files (`.nwb`, `.slang`, `.bind`, `.surface`, `.bxdf`) and tools prepare binary `.tex` sidecars. The offline asset pipeline cooks and packs them into a `graphics` volume. The runtime loads it through `IFilesystem` and `AssetManager`.
 
 Detailed contracts for specific asset domains live in:
 
@@ -37,7 +37,7 @@ At runtime, asset loading is strictly typed and read-only:
 flowchart TD
     Roots["Asset roots<br/>impl/assets<br/>CoolStuff/Testbed/assets<br/>tests/smoke/assets"]
     Discover["pipeline/launch.py discovers .nwb files"]
-    Deps["1. dependency_computer<br/>optional UI skin dependencies"]
+    Deps["1. dependency_computer<br/>transitive asset dependencies"]
     Builder["2. asset_builder<br/>shader, material, texture, mesh, skeleton, model, CSG, scene"]
     Validate["Parse and validate<br/>metadata, dependencies, interfaces"]
     CompilePack["Compile and pack<br/>SPIR-V, typed material bytes, meshlets, model data"]
@@ -68,14 +68,14 @@ During cooking:
 Material schemas and metadata structures live in `impl/assets_material/types.adhd` and `impl/assets_material/cook_types.adhd`. A material `.nwb` file declares:
 
 - `interface` (`project/...` `.bind` file)
-- `surface` (`project/...` `.surface` hook) or set `shaders` (never both)
+- `surface` (`project/...` `.surface` hook) or explicit `shaders` (never both)
 - `bxdf` (`project/...` `.bxdf` lighting model, required)
 - `shader_variant` and `parameters`
-- set `0`/`1` flags for `transparent`, `two_sided`, and `refractive`
+- explicit `0`/`1` flags for `transparent`, `two_sided`, and `refractive`
 
-When a mat uses `surface`, the cooker coats the `.surface` hook with the engine pixel-shader head and the made `.bind` head. It sets the shared engine mesh shader (`engine/graphics/mesh/shared_ms`). If `transparent = 1`, the cooker also generates the three AVBOIT pixel shaders (occupancy, extinction, accumulate). A transparent material must carry all three AVBOIT shader references, and an opaque material must carry none.
+When a material uses `surface`, the cooker wraps the `.surface` hook with the engine pixel-shader header and the generated `.bind` header. It assigns the shared engine mesh shader (`engine/graphics/mesh/shared_ms`). If `transparent = 1`, the cooker also generates the three AVBOIT pixel shaders (occupancy, extinction, accumulate). A transparent material must carry all three AVBOIT shader references, and an opaque material must carry none.
 
-The cooker also assigns deterministic IDs for each unique `.bxdf` and `.surface` file and generates `deferred/generated/bxdf_dispatch.slangi` and `shadow/generated/surface_dispatch.slangi`. Static `texture2d` and `sampler` fields in `material_constant` blocks are stored as asset references with byte offsets. at runtime, the renderer resolves their global descriptor heap slots and patches a working copy of the material constant bytes.
+The cooker also assigns deterministic IDs for each unique `.bxdf` and `.surface` file and generates `deferred/generated/bxdf_dispatch.slangi` and `shadow/generated/surface_dispatch.slangi`. Static `texture2d` and `sampler` fields in `material_constant` blocks are stored as asset references with byte offsets. At runtime, the renderer resolves their global descriptor heap slots and patches a working copy of the material constant bytes.
 
 ## Texture Assets
 
@@ -91,16 +91,16 @@ A `texture asset;` `.nwb` file pairs with a same-directory, same-basename `.tex`
 ## CSG Shape, Scene, and Subsystem Assets
 
 - **CSG Shapes (`impl/assets_csg/shape_id.adhd`)**: Built-in shapes (`engine/csg/plane`, `engine/csg/box`, `engine/csg/sphere`, `engine/csg/capsule`) receive deterministic GPU shape IDs derived from their canonical names and emit generated shader evaluation includes.
-- **Scenes & Subsystems (`impl/assets_scene/`, `impl/assets_subsystem/`)**: Scene assets compose entity component records (`[component_asset("...")]` in `impl/assets_scene/component_assets.adhd`) and modular subsystem assets (`[subsystem("...")]` in `impl/assets_subsystem/types.adhd`).
+- **Scenes & Subsystems (`impl/assets_scene/`, `impl/assets_subsystem/`)**: Scene assets compose entity component assets (`[arena, asset("...")]` classes implementing `IComponent` in `impl/assets_scene/component_binary.adhd`) and modular subsystem assets (`[arena, subsystem("...")]` classes).
 
 ## Pipeline Tools in `pipeline/`
 
 The `pipeline/` folder contains four C++ tool executables plus `pipeline/launch.py`:
 
 1. **`adhd_compiler` (`pipeline/adhd_compiler/`)**: Compiles `.adhd` source files into `.adhd.h` and `.adhd.cpp` during the CMake build.
-2. **`dependency_computer` (`pipeline/dependency_computer/`)**: Outputs the list of `.nwb` files to build (and adds UI skin texture dependencies when `--include-skin-dependencies` is set).
-3. **`asset_builder` (`pipeline/asset_builder/build.h`)**: Compiles `.nwb` assets into standalone `.nwba` artifacts (88-byte header with `0x4142574e` magic, version `1`, 64-byte virtual-path `NameHash`, payload size, and FNV checksum) plus an `assets.list` manifest. Roots under `impl` map to `engine/`. other roots map to `project/`.
-4. **`asset_gatherer` (`pipeline/asset_gatherer/gather.h`)**: Validates `.nwba` artifacts and cached `.nwbobj` objects, merges identical duplicates or registered graphics metadata via `QueryAutoCollectedAssetGatherMerge()`, writes a staged `VolumeFileSystem`, and atomically promotes the final `graphics` volume into `res/`.
+2. **`dependency_computer` (`pipeline/dependency_computer/`)**: Finds transitive `.nwb` dependencies, including textures referenced by selected UI skins.
+3. **`asset_builder` (`pipeline/asset_builder/build.adhd`)**: Compiles `.nwb` assets into standalone `.nwba` artifacts (88-byte header with `0x4142574e` magic, version `1`, 64-byte virtual-path `NameHash`, payload size, and FNV checksum) plus an `assets.list` manifest. Roots under `impl` map to `engine/`. Other roots map to `project/`.
+4. **`asset_gatherer` (`pipeline/asset_gatherer/gather.adhd`)**: Validates `.nwba` artifacts and cached `.nwbobj` objects, merges identical duplicates or registered graphics metadata via `QueryAutoCollectedAssetGatherMerge()`, writes a staged `VolumeFileSystem`, and promotes the final `graphics` volume into `res/`, attempting rollback on failure.
 
 Run the full asset pipeline from the repository root with:
 

@@ -4,20 +4,18 @@ NWBLot projects plug into the loader through a small callback surface. The Testb
 
 ## Namespace Ownership
 
-Project classes and helpers belong to the application namespace. Testbed owns `CoolStuff/Testbed/namespace.h`, which defines `TESTBED_BEGIN`/`TESTBED_END` for `namespace Testbed` without including the engine namespace header. Testbed uses engine types through the relevant API headers; those headers may include root `engine_namespace.h` transitively.
+Project classes and helpers belong to the application namespace. `CoolStuff/Testbed/CMakeLists.txt` sets the generated namespace to `Testbed`. Testbed uses engine types through API headers, which may include `engine_namespace.h` transitively.
 
 The required functions below form the loader integration adapter and keep their declarations in `NWB`. Their application implementations delegate to project-owned code. Ordinary application types are not declared inside `NWB` or exposed through compatibility aliases. Public features under `NWB::Impl`, such as UI and renderer systems, remain valid application-facing engine APIs; private/detail and selected graphics-provider boundaries still apply.
 
 ## Required Project Functions
 
-The project-facing API consists of:
+The loader requires four project functions:
 
 - `QueryProjectFrameClientSize`
 - `QueryProjectWindowTitle`
 - `ConfigureProjectRuntime`
 - `CreateProjectEntryCallbacks`
-- `CreateInitialProjectWorld`
-- `DestroyInitialProjectWorld`
 
 `QueryProjectFrameClientSize` returns a client-area size. Testbed returns `1280x900`.
 
@@ -27,9 +25,9 @@ The project-facing API consists of:
 
 `CreateProjectEntryCallbacks` returns an `IProjectEntryCallbacks` implementation. Testbed returns `Testbed::Project`.
 
-`CreateInitialProjectWorld(context)` creates and wires the ECS world, returning `Expected<UniquePtr<Core::ECS::World>, TStringView>`. The admitted value owns the world; failure carries guaranteed borrowed diagnostic text. The loader checks admission before publishing the owner. `ShaderPathResolveCallback` returns `Expected<Name>` for the requested shader/variant/stage, without an output path parameter.
+Testbed's `CreateInitialProjectWorld(context)` creates and wires the ECS world. It returns `Expected<UniquePtr<Core::ECS::World>>`. On failure, it logs a fatal diagnostic and returns `Failure()`. `CreateInitialWorldOrDie` checks the result and throws if creation fails. `ShaderPathResolveCallback` returns `Expected<Name>` for the requested shader/variant/stage, without an output path parameter.
 
-`DestroyInitialProjectWorld` unregisters render passes and frame graph contributors, waits for graphics work, clears the world, and releases it.
+Testbed's `DestroyInitialProjectWorld` unregisters render passes and frame graph contributors, waits for graphics work, clears the world, and releases it.
 
 ## Callback Object
 
@@ -45,7 +43,7 @@ The default implementation returns success and does nothing. Real projects norma
 - `onUpdate` to update project-side state and return whether runtime should continue.
 - `onShutdown` to release project-only resources.
 
-Testbed creates the initial world in the `Testbed::Project` constructor, verifies the required systems are present, creates scene entities during `onStartup`, and destroys the world during shutdown/destruction.
+Testbed creates the initial world and its systems in the `Testbed::Project` constructor, creates scene entities during `onStartup`, and destroys the world during shutdown/destruction.
 
 ## Project Runtime Context
 
@@ -75,7 +73,7 @@ Convenience methods:
 - `setPerfCapture(options)`
 - `gpuTimingView()`
 
-The context is assembled by the loader after graphics start, cooked volume mounting, asset codec registration, asset manager creation, and shader archive loading. Project code can so assume those services exist when callbacks are created.
+The context is assembled by the loader after graphics start, cooked volume mounting, asset codec registration, asset manager creation, and shader archive loading. Project code can assume those services exist when callbacks are created.
 
 ## Testbed World Wiring
 
@@ -87,18 +85,18 @@ Testbed creates a `Core::ECS::World` using the context object arena and `cpuTask
 - `MeshSkinningSystem`
 - `UiLayerSystem`
 
-The renderer is made with:
+The renderer is constructed with:
 
 - the world
 - `Core::GraphicsRuntime`
 - `AssetManager`
 - shader path resolver
 
-The model system is made with model renderer hooks, so model expansion can create renderer-facing components.
+The model system is constructed with model renderer hooks, so model expansion can create renderer-facing components.
 
-The mesh skinning system is made with graphics, asset manager, the mesh system, and shader path resolver. It registers as a render pass before the main renderer, so skinned runtime mesh data is ready for renderer consumption.
+The mesh skinning system is constructed with graphics, asset manager, the mesh system, and shader path resolver. It registers as a render pass before the main renderer, so skinned runtime mesh data is ready for renderer consumption.
 
-The UI system (`UiLayerSystem`) is made with world, graphics, input, clipboard and text-input services, asset manager, shader path resolver, default skin reference, font references, and a `UiLayerPresentation` mode.
+The UI system (`UiLayerSystem`) is constructed with world, graphics, input, clipboard and text-input services, asset manager, shader path resolver, default skin reference, font references, and a `UiLayerPresentation` mode.
 
 ## Render Pass Registration
 
@@ -114,7 +112,7 @@ That order is important:
 - renderer draws the scene into deferred/transparency/composite targets
 - UI prepares an independent display-linear layer that final presentation blends with mapped scene color
 
-Testbed uses `UiLayerPresentation::Scene`: the UI contributes its layer to the renderer graph and does not submit a separate backbuffer draw or presentation. Render-pass registration order establishes preparation and skinning inputs. graph resource dependencies join the UI layer at final presentation. The output-layer contributor declares independent raster work and exact-generation consumption at accepted final presentation.
+Testbed uses `UiLayerPresentation::Scene`: the UI contributes its layer to the renderer graph and does not submit a separate backbuffer draw or presentation. Render-pass registration order establishes preparation and skinning inputs. Graph resource dependencies join the UI layer at final presentation. The output-layer contributor declares independent raster work and exact-generation consumption at accepted final presentation.
 
 Testbed also registers `RendererSystem` as a frame graph contributor so telemetry capture can include renderer frame-graph information.
 

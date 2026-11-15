@@ -13,11 +13,11 @@ The runtime startup path is:
 5. Ask project code for frame client size and window title.
 6. Create `Core::Frame`.
 7. Attach telemetry upload callback when a logger client is available.
-8. Set the window title and pipeline cache directory.
+8. Set the window title, resolve the resource directory, and set the pipeline cache directory when available.
 9. Call `ConfigureProjectRuntime`, copy any project filesystem factory into graphics, then apply loader graphics options.
 10. Initialize frame, graphics, input, window, CPU/GPU task schedulers, telemetry, and platform state.
-11. Resolve the runtime resource mount directory.
-12. Mount the cooked `graphics` volume from `res` through `CreateFilesystem`.
+11. Create the graphics volume mount descriptor.
+12. Mount the cooked `graphics` volume through `CreateFilesystem`.
 13. Register auto-collected asset codecs.
 14. Create `AssetManager` over the mounted volume.
 15. Load shader archive records from the cooked shader archive index.
@@ -37,16 +37,17 @@ flowchart TD
     Options["Parse loader options"]
     Logging["Initialize logging"]
     Frame["Create Core::Frame"]
+    Resolve["Resolve resource directory"]
     Configure["ConfigureProjectRuntime"]
     Services["Initialize frame, graphics, input, CPU/GPU tasks, telemetry"]
-    Mount["Resolve resource directory<br/>mount graphics IFilesystem"]
+    Mount["Mount graphics IFilesystem"]
     Assets["Register codecs<br/>create AssetManager"]
     Shaders["Load shader archive records"]
     Context["Build ProjectRuntimeContext"]
     Project["Create project callbacks<br/>call onStartup"]
     Loop["Show frame<br/>enter frame loop"]
 
-    Crash --> Options --> Logging --> Frame --> Configure --> Services --> Mount --> Assets --> Shaders --> Context --> Project --> Loop
+    Crash --> Options --> Logging --> Frame --> Resolve --> Configure --> Services --> Mount --> Assets --> Shaders --> Context --> Project --> Loop
 ```
 
 ## Crash Capture Comes First
@@ -59,7 +60,7 @@ The loader later applies crash metadata after options are known:
 - `gpu_debug = true|false`
 - crash upload destination and token when provided
 
-GPU crash reports are routed through a registered GPU crash sink. The crash package may contain vendor GPU dumps when available, and it should still contain a text GPU crash report when richer diagnostics are unavailable.
+GPU crash reports are routed through a registered GPU crash sink. The Vulkan provider builds a minimal text report when richer diagnostics are unavailable. The package can contain that report and vendor dumps, but directory or write failures can prevent those files from being saved.
 
 ## Frame Creation
 
@@ -77,7 +78,7 @@ GPU crash reports are routed through a registered GPU crash sink. The crash pack
 - frame graph registry
 - render pass list
 
-Project code does not run the platform loop directly. It supplies callbacks and world creation/destruction functions. the frame calls those callbacks at the appropriate points.
+Project code does not run the platform loop directly. It supplies callbacks and world creation/destruction functions. The frame calls those callbacks at the appropriate points.
 
 ## Presentation Override
 
@@ -99,16 +100,20 @@ The loader then mounts through `CreateFilesystem`:
 
 ```text
 VolumeMountDesc graphicsMount(frame.projectObjectArena());
-graphicsMount.volumeName = "graphics";
+if(!graphicsMount.volumeName.assign("graphics"))
+    return s_LoaderExitFailure;
 graphicsMount.mountDirectory = resourceMountDirectory;
-UniquePtr<IFilesystem> graphicsFilesystem = CreateFilesystem(
+auto filesystemResult = CreateFilesystem(
     frame.projectObjectArena(), graphicsMount, startupContext.filesystemFactory
 );
+if(!filesystemResult)
+    return s_LoaderExitFailure;
+UniquePtr<IFilesystem> graphicsFilesystem = Move(*filesystemResult);
 ```
 
 The mounted filesystem becomes the runtime binary source. A loader-local `FilesystemAssetBinarySource` implements `IAssetBinarySource` by forwarding virtual-path reads to `IFilesystem::readFile`. See [Filesystem](Filesystem).
 
-Runtime asset loading so looks like this:
+Runtime asset loading looks like this:
 
 1. Project or engine system requests a typed asset by virtual path.
 2. `AssetManager` asks the binary source for bytes.

@@ -7,21 +7,21 @@ This guide shows which files to open first when exploring NWBLot, depending on w
 If you want to understand the whole engine quickly, read these files in order:
 
 1. **`.adhd` Language Guide**: [`.helper/adhd.md`](https://github.com/limztudio/NWBLot/blob/main/.helper/adhd.md) — see how NWBLot's `.adhd` files define classes, components, and asset schemas.
-2. **Loader Startup**: `loader/main.cpp` and `loader/project_entry.h` — see how the executable boots, mounts `res/graphics`, and calls the project.
+2. **Loader Startup**: `loader/main.adhd` and `loader/project_entry.adhd` — see how the executable boots, mounts `res/graphics`, and calls the project.
 3. **Frame Loop**: `core/frame/module.h` and `core/frame/module.cpp` — see what `Core::Frame` owns and how one frame runs from input to presentation.
-4. **Testbed Project**: `CoolStuff/Testbed/entry.cpp` and `CoolStuff/Testbed/runtime.cpp` — see how an application creates an ECS world, registers systems, and spawns entities.
+4. **Testbed Project**: `CoolStuff/Testbed/project_world_interop.adhd` and `CoolStuff/Testbed/project.adhd` — see how an application creates an ECS world, registers systems, and spawns entities.
 5. **ECS World**: `core/ecs/world.h` and `impl/ecs_scene/components.adhd` — see how entities, `.adhd` components, and systems fit together.
-6. **Renderer Entry**: `impl/ecs_render/module.h` and `impl/ecs_render/renderer_frame_pipeline_graph.cpp` — see how `RendererSystem` validates resources, prepares the frame, and builds the `GpuTaskGraph`.
-7. **Asset Pipeline**: `pipeline/launch.py`, `pipeline/asset_builder/build.h`, and `pipeline/asset_gatherer/gather.h` — see how source files are cooked into the runtime volume.
+6. **Renderer Entry**: `impl/ecs_render/module.adhd` and `impl/ecs_render/renderer_frame_graph_scheduler.adhd` — see how `RendererSystem` validates resources, prepares the frame, and builds the `GpuTaskGraph`.
+7. **Asset Pipeline**: `pipeline/launch.py`, `pipeline/asset_builder/build.adhd`, and `pipeline/asset_gatherer/gather.adhd` — see how source files are cooked into the runtime volume.
 
 ```mermaid
 flowchart LR
     ADHD[".helper/adhd.md<br/>.adhd language"]
-    Loader["loader/main.cpp<br/>App boot"]
+    Loader["loader/main.adhd<br/>App boot"]
     Frame["core/frame/module.h<br/>Frame loop"]
-    Testbed["CoolStuff/Testbed/runtime.cpp<br/>World + scene setup"]
+    Testbed["CoolStuff/Testbed/project.adhd<br/>World + scene setup"]
     ECS["core/ecs/world.h<br/>ECS + .adhd components"]
-    Renderer["impl/ecs_render/module.h<br/>Renderer + GpuTaskGraph"]
+    Renderer["impl/ecs_render/module.adhd<br/>Renderer + GpuTaskGraph"]
     Pipeline["pipeline/launch.py<br/>Asset cooking"]
 
     ADHD --> Loader --> Frame --> Testbed --> ECS --> Renderer --> Pipeline
@@ -36,7 +36,7 @@ flowchart LR
 When you want to see how `.adhd` files are parsed, type-checked, and compiled into `.adhd.h` and `.adhd.cpp`:
 
 - `.helper/adhd.md` — authoring rules and file layout
-- `doc/adhd_language_design.md` — full language specification
+- `docs/adhd_language_design.md` — full language specification
 - `core/metascript/adhd/compiler.h` and `compiler.cpp` — compiler driver
 - `core/metascript/adhd/parser/` — declaration, class, callable, and statement parsers
 - `core/metascript/adhd/sema/` — type checking, layout reordering, arena binding, and mutability checks
@@ -47,10 +47,10 @@ When you want to see how `.adhd` files are parsed, type-checked, and compiled in
 
 When you want to trace how an app starts, creates its window, and shuts down:
 
-- `loader/project_entry.h` — the 6 functions every project implements plus `ProjectRuntimeContext`
-- `loader/main.cpp` — crash capture, CLI parsing, `Core::Frame` creation, volume mounting, and main loop handoff
+- `loader/project_entry.adhd` — the 4 functions every project implements plus `ProjectRuntimeContext`
+- `loader/main.adhd` — crash capture, CLI parsing, `Core::Frame` creation, volume mounting, and main loop handoff
 - `core/frame/module.h` and `core/frame/module.cpp` — platform window, input, render-pass list, and per-frame tick
-- `CoolStuff/Testbed/entry.cpp` and `CoolStuff/Testbed/runtime.cpp` — reference project implementation
+- `CoolStuff/Testbed/project_world_interop.adhd` and `CoolStuff/Testbed/project.adhd` — reference project implementation
 
 ### 3. ECS, Scene, Models, and Skinning
 
@@ -58,7 +58,7 @@ When you want to see how scene objects and animated characters work:
 
 - `core/ecs/world.h`, `core/ecs/system.h`, `core/ecs/query.h` — generic ECS world, system dependencies, and parallel views
 - `impl/ecs_scene/components.adhd`, `camera_types.adhd`, `lighting_types.adhd` — transform, camera, and light components
-- `impl/ecs_model/components.adhd` and `impl/ecs_model/system.h` — expanding `ModelComponent` into mesh and skeleton entities
+- `impl/ecs_model/components.adhd` and `impl/ecs_model/system.adhd` — expanding `ModelComponent` into mesh and skeleton entities
 - `impl/ecs_skeleton/components.adhd` — skeleton pose and joint palette components
 - `impl/ecs_mesh/components.adhd` and `impl/ecs_mesh/skinning/` — runtime mesh registration and GPU compute skinning
 
@@ -67,8 +67,8 @@ When you want to see how scene objects and animated characters work:
 When you want to inspect the retained/immediate UI layer and widgets:
 
 - `impl/ecs_ui/components.adhd`, `layer_types.adhd`, `edit_types.adhd`, `clipboard_types.adhd`, `skin_selection.adhd` — UI ECS components and layer settings
-- `impl/ecs_ui/layer_system.h` — `UiLayerSystem` input routing, text editing, and render pass integration
-- `impl/ecs_ui/toolkit/id.adhd`, `paint_types.adhd`, `layout/types.adhd`, `layout/check.adhd` — UI element IDs, paint commands, and layout math
+- `impl/ecs_ui/layer_system.adhd` — `UiLayerSystem` input routing, text editing, and render pass integration
+- `impl/ecs_ui/toolkit/id.adhd`, `paint_types.adhd`, `layout/types.adhd`, `layout/validation.adhd` — UI element IDs, paint commands, and layout math
 - `impl/ecs_ui/toolkit/input/control.adhd`, `pointer.adhd`, `popup.adhd`, `commands.adhd`, `input.adhd` — pointer hit-testing, active control capture, keyboard focus, and nested popup stacks
 - `impl/ecs_ui/toolkit/widgets/*.adhd` — widget style schemas (window, button/style, combo, list, edit box, slider, scrollbar, progress, radio group, image, popup, tooltip)
 
@@ -86,8 +86,8 @@ When you want to see how `.nwb` files are cooked and loaded:
 
 When you want to understand frame rendering, shaders, or Vulkan execution:
 
-- `impl/ecs_render/module.h` and `impl/ecs_render/components.adhd` — `RendererSystem` and renderer ECS components
-- `impl/ecs_render/renderer_frame_pipeline_resources.cpp` and `renderer_frame_pipeline_graph.cpp` — resource check, frame preparation, and full-frame graph construction
+- `impl/ecs_render/module.adhd` and `impl/ecs_render/components.adhd` — `RendererSystem` and renderer ECS components
+- `impl/ecs_render/renderer_frame_prepare_and_state.adhd` and `renderer_frame_graph_scheduler.adhd` — resource validation, frame preparation, and full-frame graph construction
 - `impl/ecs_render/shared/frame_types.adhd` — shared renderer frame data and descriptor slot structs
 - `impl/ecs_render/deferred/`, `material/`, `mesh/`, `csg/`, `avboit/`, `shadow/`, `caustic/`, `gi/`, `reflection/`, `refraction/`, `raytrace/` — per-feature renderer domains and `.adhd` settings
 - `core/task/gpu/task_graph.h`, `scheduler.h`, `compiler.cpp`, `packet_runtime_recorded_graph.cpp` — `GpuTaskGraph` planning, queue assignment, barrier generation, and packet submission

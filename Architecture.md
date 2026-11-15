@@ -25,7 +25,7 @@ flowchart TD
 
 - fixed-size scalar types (`b8`, `i8`, `u8`, `i16`, `u16`, `i32`, `u32`, `i64`, `u64`, `isize`, `usize`, `f32`, `f64`)
 - SIMD vector and matrix math (`global/simdmath.h`, `global/simplemath.h`, `global/simd/`)
-- strings, hashes, and views (`String`, `StringView`, `CompactString`, `StringHash`, `Path`)
+- strings, hashes, and views (`String`, `StringView`, `CompactString`, `StringHash`, `Name`, `Path`)
 - error handling (`Expected<T, E>`, `Unexpected<E>`, `MakeUnexpected` in `global/expected.h`, and `InvokeTerminalEntry` in `global/terminal_entry.h`)
 - smart pointers, bit casts (`BitCast`), atomics, futexes, and OS filesystem/process helpers
 - shared texture payload structures (`global/texture_payload.h`) shared between `tex_conv` and `impl/assets_texture`
@@ -35,11 +35,11 @@ flowchart TD
 `core/` provides engine-wide services inside `namespace NWB::Core`:
 
 - **`core/alloc`**: Arena-based memory allocators (`CoreArena`, `GlobalArena`, `CustomArena`, `ScratchArena`, `ThreadLocalArena`).
-- **`core/common`**: Shared `Name` identifier (`NameHash`), common diagnostics, and logging interfaces (`ILogger`, `LoggerRegistrationGuard`, `LogType` in `core/common/log.h`).
+- **`core/common`**: Common diagnostics and logging interfaces (`ILogger`, `LoggerRegistrationGuard`, `LogType` in `core/common/log.h`).
 - **`core/metascript`**: The `.nwb` document parser and the `.adhd` compiler (`core/metascript/adhd/`), which compiles `.adhd` files into `.adhd.h` and `.adhd.cpp`.
 - **`core/filesystem`**: Virtual `IFilesystem` interface and segmented `VolumeFileSystem` used for cooked asset volumes and pipeline caches.
 - **`core/assets`**: Generic typed asset system (`IAsset`, `TypedAsset<T>`, `AssetRef<T>`, `AssetRegistry`, `AssetManager`) and volume packing helpers (`core/assets/volume`).
-- **`core/ecs`**: Generic Entity-Component-System runtime (`World`, `EntityId`, `ComponentPool`, `ISystem`, `SystemScheduler`, `View`).
+- **`core/ecs`**: Generic Entity-Component-System runtime (`World`, `EntityID`, `ComponentPool`, `ISystem`, `SystemScheduler`, `View`).
 - **`core/task/cpu` & `core/task/gpu`**: The shared `CpuTaskScheduler` and the `GpuTaskGraph` / `GpuTaskScheduler`.
 - **`core/graphics`**: Neutral RHI types (`core/graphics/rhi/`), compile-time backend selection (`core/graphics/backend_selection/`), `GraphicsRuntime`, and the Vulkan 1.3 implementation (`core/graphics/vulkan/`).
 - **`core/frame`**: Window creation, platform message pumping, `InputDispatcher`, and the main frame loop (`Core::Frame`).
@@ -49,19 +49,19 @@ flowchart TD
 
 `impl/` builds concrete engine features on top of `core/` inside `namespace NWB::Impl`:
 
-- **Asset modules (`impl/assets_*`)**: Concrete `.adhd` schemas, offline cookers,. And runtime codecs/loaders for shaders (`assets_shader`), materials (`assets_material`), textures (`assets_texture`), samplers (`assets_sampler`), meshes and skins (`assets_mesh`), skeletons (`assets_skeleton`), models (`assets_model`), CSG shapes (`assets_csg`), scenes (`assets_scene`), scene subsystems (`assets_subsystem`), fonts (`assets_font`, `assets_font_atlas`), UI skins (`assets_ui_skin`), and shared graphics volume metadata (`assets_graphics`).
-- **ECS modules (`impl/ecs_*`)**: Concrete `.adhd` components and systems for scene transforms/cameras/lights (`ecs_scene`), meshes and GPU skinning (`ecs_mesh`), skeletons (`ecs_skeleton`), models (`ecs_model`), CSG and deformable cuts (`ecs_csg`), custom UI (`ecs_ui`). The deferred/ray-tracing renderer (`ecs_render`).
+- **Asset modules (`impl/assets_*`)**: Concrete `.adhd` schemas, offline cookers, and runtime codecs/loaders for shaders (`assets_shader`), materials (`assets_material`), textures (`assets_texture`), samplers (`assets_sampler`), meshes and skins (`assets_mesh`), skeletons (`assets_skeleton`), models (`assets_model`), CSG shapes (`assets_csg`), scenes (`assets_scene`), scene subsystems (`assets_subsystem`), fonts (`assets_font`, `assets_font_atlas`), UI skins (`assets_ui_skin`), and shared graphics volume metadata (`assets_graphics`).
+- **ECS modules (`impl/ecs_*`)**: Concrete `.adhd` components and systems for scene transforms/cameras/lights (`ecs_scene`), meshes and GPU skinning (`ecs_mesh`), skeletons (`ecs_skeleton`), models (`ecs_model`), CSG and deformable cuts (`ecs_csg`), custom UI (`ecs_ui`), and the deferred/ray-tracing renderer (`ecs_render`).
 - **Shared engine assets (`impl/assets/graphics`)**: Engine Slang shaders (`.slang`, `.slangi`) and shared C++/Slang ABI headers (bindless heap slots, meshlet constants, push-constant layouts).
 
 ### 4. `loader/` — Common Application Shell
 
-`loader/` links with a project to build a runnable GUI application. It sets up crash handling, logging, `Core::Frame`, the mounted `graphics` volume, `AssetManager`, and `ProjectRuntimeContext`, then drives the project through `loader/project_entry.h`.
+`loader/` links with a project to build a runnable GUI application. It sets up crash handling, logging, `Core::Frame`, the mounted `graphics` volume, `AssetManager`, and `ProjectRuntimeContext`, then drives the project through `loader/project_entry.adhd`.
 
 ### 5. `pipeline/`, `utilities/`, and `CoolStuff/`
 
 - **`pipeline/`**: Four offline build/cook tools:
   - `adhd_compiler`: compiles `.adhd` files into `.adhd.h` and `.adhd.cpp`.
-  - `dependency_computer`: resolves input `.nwb` asset lists (and optional UI skin texture dependencies).
+  - `dependency_computer`: resolves input `.nwb` asset lists and their transitive dependencies.
   - `asset_builder`: compiles `.nwb`, `.slang`, `.bind`, `.surface`, `.bxdf`, and `.tex` inputs into `.nwba` artifacts.
   - `asset_gatherer`: packs `.nwba` artifacts into the staged `graphics` volume.
 - **`utilities/`**: Standalone authoring tools (`fbx_to_nwb`, `tex_conv`, `font_builder`, `ui_skin`).
@@ -78,8 +78,8 @@ Component structs, asset payload types, renderer quality/feature settings, and U
 ### Namespace Ownership
 
 - `global/` stays in the global namespace.
-- Root `engine_namespace.h` defines `NWB_BEGIN` and `NWB_END` for `namespace NWB`. Domain `global.h` umbrella headers (`core/global.h`, `impl/global.h`, `logger/global.h`, `pipeline/*/global.h`, `utilities/*/global.h`) include `<engine_namespace.h>` and define their domain namespace macros.
-- Applications own their own namespace (for example, `CoolStuff/Testbed/namespace.h` defines `TESTBED_BEGIN` / `TESTBED_END` for `namespace Testbed`) and only implement the six loader entry functions in `NWB`.
+- Root `engine_namespace.h` defines `NWB_BEGIN` and `NWB_END` for `namespace NWB`. Domain umbrella sources (`core/global.h`, `impl/global.adhd`, `logger/global.h`, `pipeline/adhd_compiler/global.h`, `utilities/global.adhd`) include `<engine_namespace.h>` and define their domain namespace macros.
+- Applications own their own namespace. `CoolStuff/Testbed/CMakeLists.txt` sets the generated namespace to `Testbed`. The four loader entry functions remain in `NWB`.
 
 ### Compile-Time Graphics Backend Selection
 
@@ -87,4 +87,4 @@ Code outside `core/graphics/vulkan/` never includes Vulkan SDK or Volk headers d
 
 ### Named Memory Arenas
 
-Dynamic allocations route through set arenas (`CoreArena`, `GlobalArena`, `CustomArena`, `ScratchArena`) tagged with stable `Name` identifiers for memory telemetry (such as `core/task/cpu/scheduler` in `core/task/cpu/arena_names.h`). In `.adhd` code, owning class containers automatically use `s_ClassArena` and local containers use `ScratchArena`.
+Dynamic allocations route through explicit arenas (`CoreArena`, `GlobalArena`, `CustomArena`, `ScratchArena`) tagged with stable `Name` identifiers for memory telemetry (such as `core/task/cpu/scheduler` in `core/task/cpu/arena_names.h`). In `.adhd` code, arena-backed fields use their root or mother arena, and local containers use `ScratchArena`.
