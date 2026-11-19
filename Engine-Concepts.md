@@ -6,15 +6,15 @@ This page explains the main building blocks of NWBLot in plain, everyday languag
 
 ## 1. `.adhd` Language and `adhd_compiler`
 
-Instead of writing repetitive C++ structs, reflection macros, and serialization code by hand, NWBLot uses `.adhd` files.
+Instead of writing repetitive C++ boilerplate, reflection macros, and serialization code by hand, most first-party code outside `global/`, `core/`, `logger/`, and `pipeline/adhd_compiler/`—spanning `impl/`, `loader/`, `pipeline/` cook tools, `utilities/`, `CoolStuff/Testbed/`, and `tests/`—is authored in `.adhd` files.
 
-- **What you write**: Classes, ECS components, asset schemas (`[arena, asset("...")]` and `[arena, subsystem("...")]`), binary layouts (`[serialize]`), enums, flags, and helper functions.
+- **What you write**: Classes, `[move_only]` resources (`MoveInto<T>`), interfaces, ECS components and systems, asset schemas (`[arena, asset("...")]` and `[arena, subsystem("...")]`), binary layouts (`[serialize]`), enums, flags, free functions, and domain `.h` + `extern` `.adhd` bindings (using the `libclang` importer rather than `native{}` blocks in pure `.adhd` domains).
 - **What `adhd_compiler` generates**: A `<name>.adhd.h` header and `<name>.adhd.cpp` source file.
 - **What happens automatically**:
-  - Arena-backed fields use their root or mother arena; local containers use `ScratchArena`.
+  - Arena-backed fields propagate automatically from their root or mother arena and local containers use `ScratchArena`; explicit `*Arena` type names and parameters are prohibited in `.adhd`.
   - Ordinary class fields are reordered by alignment and size to reduce padding. `[serialize]` preserves field order and uses 1-byte packing when its fields do not need over-aligned storage.
   - Inlining is decided automatically by the `.adhd` compiler itself—users never write `[inline]` or `[noinline]`.
-  - Safe parameter passing (`in` for read-only, `mut` for writable), mandatory `this.` for member access, and no raw pointers or `null`.
+  - Safe parameter passing (`in` for read-only, `mut` for writable, `in borrow` / `in cpp_ref` for interop), mandatory `this.` for member access, and no raw pointers, `null`, or `NotNull`.
 
 See [ADHD Language](ADHD-Language).
 
@@ -61,7 +61,7 @@ A project stays small and focused:
 
 - It lives in its own namespace (`namespace Testbed`).
 - It implements four loader entry functions: `QueryProjectFrameClientSize`, `QueryProjectWindowTitle`, `ConfigureProjectRuntime`, and `CreateProjectEntryCallbacks`. Testbed also owns its `CreateInitialProjectWorld` and `DestroyInitialProjectWorld` helpers.
-- It creates the ECS `World`, registers the systems it wants, spawns the initial scene entities, and updates gameplay/camera controls each frame.
+- It creates the ECS `World`, registers the systems it wants, loads its startup scene from `project/scenes/main` (`CoolStuff/Testbed/assets/project.nwb` `asset.start_scene`) via `ActiveSceneSubsystems::loadProjectStartScene(...)`, and updates gameplay/camera controls each frame.
 
 See [Project API](Project-API) and [Testbed](Testbed).
 

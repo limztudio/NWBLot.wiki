@@ -2,7 +2,7 @@
 
 NWBLot's scene and application state run on an Entity-Component-System (`Core::ECS::World`). The generic ECS container lives in `core/ecs/`, while concrete scene, model, mesh, skeleton, CSG, UI, and renderer components and systems live under `impl/ecs_*`.
 
-Almost all ECS component structs and toolkit data types are authored in **`.adhd`** files (`impl/ecs_*/components.adhd`), which bind arena-backed fields to their root or mother arena, arrange ordinary fields to reduce padding, and generate reflection where declared or required. See [ADHD Language](ADHD-Language).
+Almost all ECS component structs, systems, and toolkit data types are authored in **`.adhd`** files under `impl/ecs_*/`, which propagate arena-backed fields from their root or mother arena without explicit `*Arena` parameters, arrange ordinary fields to reduce padding, and generate reflection where declared or required. See [ADHD Language](ADHD-Language).
 
 ---
 
@@ -62,7 +62,7 @@ Defined in `impl/ecs_csg/components.adhd`, `deform_types.adhd`, `frame_types.adh
 
 ### 5. Renderer (`impl/ecs_render`)
 
-Defined in `impl/ecs_render/components.adhd` and domain `.adhd` files (`shared/frame_types.adhd`, `deferred/presentation_settings.adhd`, `reflection/settings.adhd`, `shadow/quality_settings.adhd`, `caustic/settings.adhd`, `gi/quality_settings.adhd`, etc.):
+Defined in `impl/ecs_render/components.adhd` and domain `.adhd` files (`impl/ecs_render/shared/frame_types.adhd`, `impl/ecs_render/deferred/presentation_settings.adhd`, `impl/ecs_render/reflection/settings.adhd`, `impl/ecs_render/shadow/quality_settings.adhd`, `impl/ecs_render/caustic/settings.adhd`, `impl/ecs_render/gi/quality_settings.adhd`, etc.):
 
 - **`RendererComponent`**: Marks an entity visible to the renderer and assigns its `Material` asset.
 - **`MaterialInstanceComponent`**: Supplies per-entity overrides for `material_mutable` parameter blocks.
@@ -78,10 +78,10 @@ NWBLot includes a complete GPU-rendered UI layer in `impl/ecs_ui` and `impl/ecs_
   - `UiPaintComponent`: Attaches a custom UI paint callback to an entity.
   - `UiCanvasComponent`, `UiInteractionComponent`, `UiEditStateComponent`: Manage canvas sizing, focus/capture, and text editing state.
 - **Toolkit Core (`impl/ecs_ui/toolkit/`)**:
-  - `id.adhd` and `paint_types.adhd`: Stable `UiId` hashing and GPU draw/clip command records.
-  - `layout/types.adhd` and `layout/validation.adhd`: Box layout, padding, scroll clamping, and finite-value validation.
-  - `input/control.adhd`, `pointer.adhd`, `popup.adhd`, `commands.adhd`, `input.adhd`: Pointer hit-testing, active control capture, keyboard focus, and nested popup stacks.
-  - `widgets/*.adhd`: Style and state schemas for windows (`window_style.adhd`), buttons (`style.adhd`), combo boxes (`combo_style.adhd`), lists (`list_style.adhd`), edit boxes (`edit_box_style.adhd`), sliders (`slider_style.adhd`), scrollbars (`scrollbar_style.adhd`), progress bars (`progress_style.adhd`), radio groups (`radio_group_style.adhd`), images (`image_style.adhd`), popups (`popup_style.adhd`), and tooltips (`tooltip_style.adhd`).
+  - `impl/ecs_ui/toolkit/id.adhd`, `impl/ecs_ui/toolkit/paint.adhd`, and `impl/ecs_ui/toolkit/paint_types.adhd`: Stable `UiId` hashing, draw-snapshot builders, and GPU draw/clip command records.
+  - `impl/ecs_ui/toolkit/layout/types.adhd` and `impl/ecs_ui/toolkit/layout/validation.adhd`: Box layout, padding, scroll clamping, and finite-value validation.
+  - `impl/ecs_ui/toolkit/input/event_types.adhd`, `impl/ecs_ui/toolkit/input/control.adhd`, `impl/ecs_ui/toolkit/input/pointer.adhd`, `impl/ecs_ui/toolkit/input/popup.adhd`, `impl/ecs_ui/toolkit/input/commands.adhd`, `impl/ecs_ui/toolkit/input/input.adhd`, and `impl/ecs_ui/toolkit/input/router.adhd`: Input contracts, pointer hit-testing, active control capture, keyboard focus, and nested popup stacks.
+  - `impl/ecs_ui/toolkit/widgets/*.adhd`: Geometry, state, and style schemas for windows (`impl/ecs_ui/toolkit/widgets/window_geometry.adhd` and `window_style.adhd`), common controls and buttons (`style.adhd`), combo boxes (`combo_style.adhd`), lists (`list_style.adhd`), edit boxes (`edit_box_style.adhd` style/metrics alongside `edit_box_state.adhd` host contract and `edit_box.adhd` view), sliders (`slider_style.adhd`), scrollbars (`scrollbar_style.adhd`, `scroll_viewport_placement.adhd`), progress bars (`progress_style.adhd`), radio groups (`radio_group_style.adhd`), images (`image_style.adhd`), popups (`popup_style.adhd`), and tooltips (`tooltip_style.adhd`).
 - **UTF-8 Text & OS Clipboard (`core/os/`)**:
   - `core/os/clipboard_service.h`, `clipboard_text.h`, `text_input_service.h`, `text_input_text.h` provide cross-platform UTF-8 clipboard and IME/text input support used by `UiLayerSystem`.
 - **Presentation (`UiLayerPresentation`)**:

@@ -19,20 +19,20 @@ An empty factory selects `VolumeFileSystem`. A custom factory that returns null 
 
 ## Project Selection
 
-Projects configure graphics and storage before device start through the loader adapter `NWB::ConfigureProjectRuntime`. Keep policy and filesystem implementation in the application namespace; the adapter delegates to it. This Testbed-shaped example assumes the project-owned `project_patch_filesystem.h` declares `Testbed::ProjectPatchFilesystem`, an `IFilesystem` implementation, and the local `namespace.h` defines `TESTBED_BEGIN`/`TESTBED_END` independently of the engine namespace header:
+Projects configure graphics and storage before device start through the loader adapter `NWB::ConfigureProjectRuntime`. Keep policy and filesystem implementation in the application namespace; the adapter delegates to it. Note that `CoolStuff/Testbed` itself is authored in `.adhd` (`CoolStuff/Testbed/project.adhd`); the C++ example below uses a separate `ExampleApp` wrapper assuming a project-owned `example_patch_filesystem.h` (`ExampleApp::ProjectPatchFilesystem`, an `IFilesystem` implementation) and local `example_namespace.h` defining `EXAMPLE_BEGIN`/`EXAMPLE_END` independently of the engine namespace header:
 
 ```cpp
-#include "namespace.h"
-#include "project_patch_filesystem.h"
+#include "example_namespace.h"
+#include "example_patch_filesystem.h"
 
 #include <loader/project_entry.adhd.h>
 #include <core/graphics/runtime/runtime.h>
 #include <core/filesystem/volume_file_system.h>
 #include <impl/assets_graphics/bindless/runtime_abi.adhd.h>
 
-TESTBED_BEGIN
+EXAMPLE_BEGIN
 
-namespace __hidden_testbed_startup{
+namespace __hidden_example_startup{
 static b8 ConfigureRuntime(NWB::ProjectStartupContext& context)noexcept{
     if(!context.graphics.setBindlessHeapAbi(NWB::Impl::AssetsGraphicsBindless::MakeGpuDescriptorHeapAbi()))
         return false;
@@ -47,10 +47,10 @@ static b8 ConfigureRuntime(NWB::ProjectStartupContext& context)noexcept{
 }
 };
 
-TESTBED_END
+EXAMPLE_END
 
 b8 NWB::ConfigureProjectRuntime(NWB::ProjectStartupContext& context)noexcept{
-    return Testbed::__hidden_testbed_startup::ConfigureRuntime(context);
+    return ExampleApp::__hidden_example_startup::ConfigureRuntime(context);
 }
 ```
 
@@ -85,7 +85,7 @@ Paths are canonical engine `Name` keys, including in optimized builds where exac
 - `readFile(path, offset, buffer, capacity)` returns `Expected<usize>` with the copied byte count, without shared cursor state. A successful read can be shorter than requested at EOF. Reading at EOF succeeds with zero bytes. Reading beyond EOF returns an unexpected failure. Check admission before consuming the count.
 - `openFile(path)` returns `Expected<FileCursor>` bound to that filesystem. Cursor reads return `Expected<usize>` and advance only after success. Cursors own no backend resources and are invalid after unmount, remount, or destruction.
 
-`fileSize(path)` returns `Expected<u64>`, with zero valid for an empty file. Whole-container reads and `IAssetBinarySource::readAssetBinary` retain caller-owned buffers and their supplied arena/capacity. Host helpers such as `FileExists` and `FileSize` use `Expected<bool, ErrorCode>` and `Expected<u64, ErrorCode>`; successful missing-path false is distinct from a host error. See [Diagnostics and Invariants](Diagnostics-and-Invariants#produced-values-and-expected-failures).
+`fileSize(path)` returns `Expected<u64>`, with zero valid for an empty file. Whole-container reads and `IAssetBinarySource::readAssetBinary` retain caller-owned buffers and their supplied arena/capacity. Host helpers such as `FileExists` and `FileSize` use `Expected<b8, ErrorCode>` and `Expected<u64, ErrorCode>`; successful missing-path false is distinct from a host error. See [Diagnostics and Invariants](Diagnostics-and-Invariants#produced-values-and-expected-failures).
 
 The default backend serializes individual operations with an internal `Futex`. A cursor is caller-owned and requires caller synchronization when shared between threads. Runtime asset volumes are normally immutable while mounted.
 

@@ -86,7 +86,7 @@ The rollback contract assumes a single writer for the output pair and covers ord
 
 Place the generated pair below an asset root. The asset pipeline derives the virtual path from the metadata file, loads the implicit same-basename sidecar, and serializes a typed `Texture` asset into the cooked graphics volume. Runtime consumers load it through `AssetManager`; they never parse the source `.nwb` or read the loose `.tex`.
 
-At Vulkan device start, the backend probes each ASTC and BC candidate for 2D sampled-image and upload viability, then caches the usable support. `TextureAssetLoader` creates 2D, cube, and 3D images with global sampled-image heap entries and selects from that cache:
+At Vulkan device start, the backend probes each ASTC and BC candidate for 2D sampled-image and upload viability, then caches the usable support. `CreateTextureGpuResource` and `LoadTextureGpuResource` (`impl/assets_texture/loader.adhd`) create 2D, cube, and 3D images with global sampled-image heap entries and select from that cache:
 
 - LDR: ASTC 4x4, then BC7, then RGBA8. Every runtime texture uses linear RGB and linear alpha coverage.
 - Opaque HDR: ASTC HDR 4x4, then BC6H, then `RGBA16_FLOAT`.

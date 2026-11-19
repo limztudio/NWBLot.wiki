@@ -10,9 +10,9 @@ NWBLot compiles `.adhd` code into C++ and cooks `.nwb` assets into binary data. 
 
 ### 1. `.adhd` Schemas and Data Classes
 
-Many engine data types—such as ECS components, asset payloads, UI widget styles, and renderer settings—are written in `.adhd` files instead of raw C++ headers.
+Most code across `impl/`, `loader/`, `pipeline/` cook tools, `utilities/`, `CoolStuff/Testbed/`, and `tests/` (data schemas, ECS components and systems, asset cookers/codecs, UI widgets, renderer passes, and CLI/test modules, with `utilities/cli/` providing shared CLI helpers) is written in `.adhd` rather than handwritten C++.
 
-During the build, `adhd_compiler` (`pipeline/adhd_compiler/` and `core/metascript/adhd/`) turns each `foo.adhd` file into `foo.adhd.h` and `foo.adhd.cpp`. It automatically sets up memory arenas, reorders class fields to save memory, decides which functions to inline, and generates binary serializers and `.nwb` asset parsers. See [ADHD Language](ADHD-Language).
+During the build, `adhd_compiler` (`pipeline/adhd_compiler/` and `core/metascript/adhd/`) turns each `foo.adhd` file into `foo.adhd.h` and `foo.adhd.cpp`. It automatically manages mother/root/scratch arenas without explicit `*Arena` parameters in `.adhd`, reorders class fields to save memory, decides which functions to inline, and generates binary serializers and `.nwb` asset parsers. See [ADHD Language](ADHD-Language).
 
 ### 2. Offline Asset Pipeline
 

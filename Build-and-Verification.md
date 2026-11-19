@@ -58,7 +58,7 @@ Install Visual Studio 2022 Build Tools or Visual Studio 2022 with:
 - The MSVC ARM64 tools for ARM64 targets.
 - A Windows SDK that provides headers, libraries, `rc.exe`, and `mt.exe`.
 
-CMake, Ninja, and LLVM may be installed separately or supplied through Visual Studio. The presets invoke `clang` and `clang++`, use `lld-link`, and target the Windows/MSVC ABI. So the Microsoft C++ runtime and Windows SDK remain required. First-party compilation requires a Clang-based compiler. GNU-style Clang/AppleClang and clang-cl frontend handling remain current. Native `cl.exe` compilation is unsupported.
+CMake, Ninja, and LLVM may be installed separately or supplied through Visual Studio. The presets invoke `clang` and `clang++`, use `lld-link`, and target the Windows/MSVC ABI. So the Microsoft C++ runtime and Windows SDK remain required. First-party compilation requires a Clang-based compiler. GNU-style Clang/AppleClang (`-O0` / `-O2` / `-O3`) and `clang-cl` (`/Od` / `/O2` / `/O2`) frontend handling remain current (with `configuration/UnityBuild.cmake` managing unity batching exclusions and vendor headers). Native `cl.exe` compilation is unsupported.
 
 The Vulkan SDK is optional because Vulkan headers and Volk are vendored. Installing it is useful for `slangc`, validation layers, and Vulkan diagnostic tools.
 
@@ -153,13 +153,13 @@ python -m launcher build nwb_global_tests nwb_cpu_task_tests nwb_gpu_task_tests 
 
 ## Build configurations
 
-| Configuration | Configuration macro | Clang optimization | Debug information | Frame pointer |
+| Configuration | Configuration macros | Clang optimization | Debug information | Frame pointer |
 | --- | --- | --- | --- | --- |
-| `dbg` | `NWB_DEBUG` | `-O0` | Enabled | Kept |
-| `opt` | `NWB_OPTIMIZE` | `-O2` | Enabled | Kept |
-| `fin` | `NWB_FINAL` | `-O3` | Enabled | Omitted |
+| `dbg` | `NWB_DEBUG`, `FOUNDATION_DEBUG` | `-O0` (`clang-cl`: `/Od`) | Enabled | Kept |
+| `opt` | `NWB_OPTIMIZE`, `FOUNDATION_OPTIMIZE` | `-O2` (`clang-cl`: `/O2`) | Enabled | Kept |
+| `fin` | `NWB_FINAL`, `FOUNDATION_FINAL` | `-O3` (`clang-cl`: `/O2`) | Enabled | Omitted |
 
-CMake emits these canonical configuration macros directly, without intermediate aliases. First-party headers do not infer NWB modes from `DEBUG`, `_DEBUG`, `NDEBUG`, or `_NDEBUG`. Required compiler/runtime uses of those spellings remain toolchain contracts.
+CMake emits these canonical `NWB_*` and `FOUNDATION_*` configuration macros directly, without intermediate aliases. First-party headers do not infer NWB modes from `DEBUG`, `_DEBUG`, `NDEBUG`, or `_NDEBUG`. Required compiler/runtime uses of those spellings remain toolchain contracts.
 
 Configuration names are exactly lowercase `dbg`, `opt`, and `fin`. In a single-config tree, omitted or explicitly empty `CMAKE_BUILD_TYPE` defaults to `dbg`. Every other nonempty value fails configuration, including `Debug`, `Release`, unknown names, `OFF`, `0`, and case variants. A false-like CMake value is still explicit input. Multi-config trees expose the same canonical names. Imported third-party libraries retain mappings to their vendor `Debug`, `Release`, and related artifact configurations. Those mappings are current dependency integration and do not create alternate first-party configuration names.
 
@@ -227,7 +227,7 @@ python -m launcher smoke gi-test --backend native
 python -m launcher profiles
 ```
 
-Each runnable project or utility owns its leaf `launch.py`. Category launchers dispatch to those files, and the root launcher discovers their commands. The repository launcher itself is a split Python package (`launcher/`): immutable data models in `models.py`, repo discovery/routing in `discovery.py`, platform probing in `host.py`, CMake settings in `cmake_settings.py`, build orchestration in `build.py`, process lifecycle in `process.py`, profile sessions in `profile.py`, command dispatch in `dispatch.py`, CLI construction in `cli.py`, and shared literals in `constants.py`, re-exported through the `launcher/__init__.py` package root. `CoolStuff/Testbed/launch.py` owns `testbed`, `utilities/fbx_to_nwb/launch.py` owns `fbx-to-nwb`, `utilities/tex_conv/launch.py` owns `tex-conv`, `utilities/font_builder/launch.py` owns `font-builder`, and `utilities/ui_skin/launch.py` owns `ui-skin`. The UI skin generator is a Python authoring workflow, so use `python -m launcher ui-skin --help` for its generator options. Specialized pipeline, smoke, and A/B commands keep their own options rather than inheriting native `--build-only` behavior.
+Each runnable project or utility owns its leaf `launch.py`. Category launchers dispatch to those files, and the root launcher discovers their commands. The repository launcher itself is a split Python package (`launcher/`): immutable data models in `models.py`, repo discovery/routing in `discovery.py`, platform probing in `host.py`, CMake settings in `cmake_settings.py`, build orchestration in `build.py`, process lifecycle in `process.py`, profile sessions in `profile.py`, command dispatch in `dispatch.py`, CLI construction in `cli.py`, and shared literals in `constants.py`, re-exported through the `launcher/__init__.py` package root. `CoolStuff/Testbed/launch.py` owns `testbed`, `utilities/fbx_to_nwb/launch.py` owns `fbx-to-nwb`, `utilities/tex_conv/launch.py` owns `tex-conv`, `utilities/font_builder/launch.py` owns `font-builder`, and `utilities/ui_skin/launch.py` owns `ui-skin`. Shared console argument parsing and entry wrappers live in `utilities/cli/`. The UI skin generator is a Python authoring workflow, so use `python -m launcher ui-skin --help` for its generator options. Specialized pipeline, smoke, and A/B commands keep their own options rather than inheriting native `--build-only` behavior.
 
 Common build controls are:
 
@@ -246,7 +246,7 @@ python -m launcher build testbed --config opt --build-dir "__cmake/build/custom 
 
 Build-only commands reject application arguments after `--` and contradictory `--skip-build` requests before making changes. Installed toolchain dependencies are still required. See the source-managed [launcher guide](https://github.com/limztudio/NWBLot/blob/main/launcher/README.md) for the complete build workflow.
 
-The root launcher discovers `pipeline/launch.py` as a normal runnable directory. Build and asset options share one argument list. The pipeline launcher configures when needed with `NWB_BUILD_PIPELINE=ON`, builds `nwb_pipeline`, and runs `dependency_computer`, `asset_builder`, then `asset_gatherer` (while `adhd_compiler` in `pipeline/adhd_compiler` compiles `.adhd` source files during the CMake build). Use `--skip-build` with `--tool-directory` to reuse already-built tools; `--dry-run` prints planned commands without writing artifacts. The four C++ binaries under `pipeline/` are `adhd_compiler`, `dependency_computer`, `asset_builder`, and `asset_gatherer`.
+The root launcher discovers `pipeline/launch.py` as a normal runnable directory. Build and asset options share one argument list. The pipeline launcher configures when needed with `NWB_BUILD_PIPELINE=ON`, builds `nwb_pipeline`, and runs `dependency_computer`, `asset_builder`, then `asset_gatherer` (while `adhd_compiler` in `pipeline/adhd_compiler` compiles `.adhd` source files during the CMake build). Use `--skip-build` with `--tool-directory` to reuse already-built tools; `--dry-run` prints planned commands without writing artifacts. Within `pipeline/`, `adhd_compiler` is implemented in C++23 (with `libclang`), while `dependency_computer`, `asset_builder`, and `asset_gatherer` are `.adhd` executables sharing `nwb_pipeline_tools_common` (`pipeline/CMakeLists.txt`, `pipeline/*.adhd`) and domain cook workspaces.
 
 Surfel-GI A/B captures use `python -m launcher renderer-baseline surfel-gi-complex` (closed 20-body skylight scene, `NWB_GI_SMOKE_COMPLEX_SCENE=1`, freeze frame 360; extend settling with `NWB_GI_SMOKE_MIN_SETTLE_SECONDS`, e.g. `100`, keeping the override and GPU-validation choice identical between reference and candidate runs; see `tests/ab/renderer_baseline/README.md`).
 
@@ -305,7 +305,7 @@ Use `--arch x64` on Windows x64, or `python3 -m launcher build nwb_namesym --arc
 
 ## Adding source files
 
-Register each new C or C++ file in the owning target's nearest `CMakeLists.txt` with `target_sources`, and register each new `.adhd` file with `nwb_target_adhd_sources(<target> NAMESPACE "NWB::..." SOURCES ...)`. Then refresh configuration and build it through `python -m launcher build <target> --configure always` with the appropriate architecture, domain, and configuration options. Visual Studio can open the repository root directly as a CMake project, but it is not a second source-list authority: do not add or maintain duplicate Visual Studio project source rules.
+Register each new C or C++ file in the owning target's nearest `CMakeLists.txt` with `target_sources`, register each new `.adhd` file with `nwb_target_adhd_sources(<target> NAMESPACE "NWB::..." SOURCES ...)`, and use `nwb_target_console_entry` for `.adhd` console executables backed by `utilities/cli/`. Exclude incompatible sources or declare vendor headers with `nwb_skip_unity_build_sources` and `nwb_declare_vendor_headers` from `configuration/UnityBuild.cmake`. Then refresh configuration and build it through `python -m launcher build <target> --configure always` with the appropriate architecture, domain, and configuration options. Visual Studio can open the repository root directly as a CMake project, but it is not a second source-list authority: do not add or maintain duplicate Visual Studio project source rules.
 
 Before changing project code, read [`.helper/standard.md`](https://github.com/limztudio/NWBLot/blob/main/.helper/standard.md), [`.helper/adhd.md`](https://github.com/limztudio/NWBLot/blob/main/.helper/adhd.md) (see [ADHD Language](ADHD-Language)), and the other applicable `.helper` guides. Use project wrappers from `global/` at engine boundaries; `BitCast` from [`global/bit.h`](https://github.com/limztudio/NWBLot/blob/main/global/bit.h) is the wrapper for `std::bit_cast`.
 

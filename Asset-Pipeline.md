@@ -58,10 +58,10 @@ Shader `.nwb` files declare a concrete physical stage (such as `mesh_shader asse
 
 During cooking:
 
-- `SlangShaderCompiler` (`impl/assets_shader/slang_compiler.*`) compiles each variant to SPIR-V with warnings treated as errors and preserves the exact authored entry-point name.
-- `ShaderSourceDependencies` scans source lines, strips comments, and tracks `#include` files (rejecting unplanned macro includes, `#include_next`, and `#import`) so source checksums and BOM-stripped temporary overlays stay exact.
+- `ComputeSlangCompilerFingerprint` and `CompileSlangShaderVariant` (`impl/assets_shader/cook_slang_compiler.adhd`) compile each variant to SPIR-V with warnings treated as errors and preserve the exact authored entry-point name.
+- `global/source_text.{h,adhd}` owns source-line splicing and comment masking, `impl/assets_shader/cook_types.adhd` parses `#include` directives (`TryExtractIncludeDirective`), and `impl/assets_shader/source_dependencies.adhd` resolves included files (`ResolveShaderIncludeFile`, rejecting unplanned macro includes, `#include_next`, and `#import`) so source checksums and BOM-stripped temporary overlays stay exact.
 - Before a `.spv` cache record (`<16-hex-source-checksum>.spv`) or runtime payload is accepted, `nwb_shader_bytecode` (`core/graphics/spirv_entry_point.*`) validates the complete bounded SPIR-V stream, exact entry point, and physical stage.
-- At runtime, `IShader` holds only the entry-point string and SPIR-V bytecode, while each concrete shader class provides `static constexpr s_Stage`.
+- At runtime, `interface IShader` defines the pure entry-point/bytecode/stage contract (`entryPoint()`, `bytecode()`, `valid()`, `stage()`), while final `[arena, asset("...")]` concrete physical-stage classes own `ShaderPayload` storage and concrete codecs and derive their stage via `s_ShaderAssetTypes` and `RequireAssetTypeIndex`.
 
 ## Material Assets
 
@@ -79,7 +79,7 @@ The cooker also assigns deterministic IDs for each unique `.bxdf` and `.surface`
 
 ## Texture Assets
 
-A `texture asset;` `.nwb` file pairs with a same-directory, same-basename `.tex` linear UASTC file. Authors specify `format` (`uastc_ldr_4x4` or `uastc_hdr_4x4`), `dimension` (`2d`, `cube`, or `volume`), `resolution`, and `alpha_mode`. The cooker computes the full mip chain layout from `resolution` and checks the exact `.tex` byte count without re-encoding. At runtime, `TextureAssetLoader` uploads ASTC 4x4, BC7/BC6H, or RGBA8/RGBA16F according to cached Vulkan device support and registers a global sampled-image heap slot. See [Texture Conversion](Texture-Conversion).
+A `texture asset;` `.nwb` file pairs with a same-directory, same-basename `.tex` linear UASTC file. Authors specify `format` (`uastc_ldr_4x4` or `uastc_hdr_4x4`), `dimension` (`2d`, `cube`, or `volume`), `resolution`, and `alpha_mode`. The cooker computes the full mip chain layout from `resolution` and checks the exact `.tex` byte count without re-encoding. At runtime, `CreateTextureGpuResource` and `LoadTextureGpuResource` (`impl/assets_texture/loader.adhd`) upload ASTC 4x4, BC7/BC6H, or RGBA8/RGBA16F according to cached Vulkan device support and register a global sampled-image heap slot. See [Texture Conversion](Texture-Conversion).
 
 ## Mesh, Skeleton, Skin, and Model Assets
 
@@ -95,7 +95,7 @@ A `texture asset;` `.nwb` file pairs with a same-directory, same-basename `.tex`
 
 ## Pipeline Tools in `pipeline/`
 
-The `pipeline/` folder contains four C++ tool executables plus `pipeline/launch.py`:
+The `pipeline/` folder contains four tool executables (`adhd_compiler` written in C++, and three `.adhd` asset-cook tools sharing `nwb_pipeline_tools_common` in `pipeline/CMakeLists.txt` and domain cook workspaces) plus `pipeline/launch.py`:
 
 1. **`adhd_compiler` (`pipeline/adhd_compiler/`)**: Compiles `.adhd` source files into `.adhd.h` and `.adhd.cpp` during the CMake build.
 2. **`dependency_computer` (`pipeline/dependency_computer/`)**: Finds transitive `.nwb` dependencies, including textures referenced by selected UI skins.

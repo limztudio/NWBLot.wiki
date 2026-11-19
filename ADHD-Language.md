@@ -1,20 +1,21 @@
 # ADHD Language (`.adhd`)
 
-`.adhd` is NWBLot's engine language for writing data classes, ECS components, asset schemas, binary payloads, enums, flags, interfaces, constants, and helper functions.
+`.adhd` is NWBLot's engine implementation and schema language used across most first-party code outside `global/`, `core/`, `logger/`, and `pipeline/adhd_compiler/`—spanning `impl/`, `loader/`, `pipeline/` cook tools, `utilities/`, `CoolStuff/Testbed/`, and `tests/`.
 
-Instead of hand-writing repetitive C++ boilerplate for memory arenas, struct padding, binary serialization, reflection tables, and `.nwb` asset parsing, you write a clean `.adhd` file. During the build, `adhd_compiler` (`core/metascript/adhd/` and `pipeline/adhd_compiler/`) compiles each `foo.adhd` file into generated `foo.adhd.h` and `foo.adhd.cpp` C++ files.
+Instead of hand-writing repetitive C++ boilerplate for memory arenas, struct padding, binary serialization, reflection tables, and `.nwb` asset parsing, you write clean `.adhd` modules. During the build, `adhd_compiler` (`core/metascript/adhd/` and `pipeline/adhd_compiler/`, backed by `libclang`) compiles each `foo.adhd` file into generated `foo.adhd.h` and `foo.adhd.cpp` C++ files.
 
 ---
 
 ## Why NWBLot Uses `.adhd`
 
-In a large C++ engine, plain structs and helper functions often repeat the same manual work:
+In a large C++ engine, application and subsystem modules often repeat the same manual work:
 
-- wiring `Core::Alloc::CustomArena` or `ScratchArena` into every container
+- threading explicit allocator or `ScratchArena` parameters through classes and helpers
 - ordering class fields by hand to avoid wasted padding bytes
 - writing binary serialize/deserialize functions for cooked assets
-- writing `.nwb` metadata parsers and `AssetRef<T>` dependency collectors
+- writing `.nwb` metadata parsers, gather/merge hooks, and `AssetRef<T>` dependency collectors
 - maintaining reflection tables for enums, fields, and methods
+- wrapping domain C++ APIs manually instead of importing checked headers with `extern` `.adhd` bindings
 
 `.adhd` automates all of those tasks while enforcing strict safety rules at compile time.
 
@@ -40,12 +41,12 @@ The `.adhd` compiler owns several low-level decisions so authors do not have to 
 1. **Automatic Inlining (No `[inline]` or `[noinline]`)**:
    - The `.adhd` compiler automatically decides whether a function or method should be emitted inline in the `.adhd.h` header or out-of-line in the `.adhd.cpp` source (`ShouldAutoInlineCallable`).
    - **Users never write `[inline]`, `[noinline]`, `inline`, or `noinline` in `.adhd` files.** Writing any of them is a compile-time error.
-2. **Automatic Memory Arenas**:
-   - Arena-backed fields use their root or mother arena. Standalone `[arena]` roots and components own a `GlobalArena`; assets and subsystems use an asset arena, and systems borrow their mother arena.
+2. **Automatic Memory Arenas (No Explicit `*Arena` Parameters)**:
+   - **Explicit `*Arena` type names and parameters are prohibited in `.adhd`.** Arena-backed fields propagate automatically from their root or mother arena (hidden `::ArenaBase&` parameters in generated C++). Standalone `[arena]` roots and components own a `GlobalArena`; `[arena, asset("...")]` and `[arena, subsystem("...")]` classes derive from `TypedAsset<Decl>` / `TypedAsset<Decl, Impl::ISubsystem>` and use their asset arena; systems borrow their mother arena; `[owner_result]` methods return an independently owned copy allocated from the receiver's mother arena.
    - Owning containers declared as local variables inside a function are automatically bound to a function-local `ScratchArena`.
-3. **Automatic Field Layout Reordering**:
-   - For a normal `class`, the compiler automatically reorders fields from largest alignment to smallest (`32B -> 16B -> 8B -> 4B -> 2B -> 1B`) to reduce padding.
-   - Use `[serialize]` when a class needs a stable authored field order, such as for a binary payload. The compiler uses 1-byte packing only when its fields do not contain over-aligned built-in types.
+3. **Automatic Field Layout Reordering (`cpp_layout` Retired)**:
+   - For a normal `class`, the compiler automatically reorders fields from largest alignment to smallest (`32B -> 16B -> 8B -> 4B -> 2B -> 1B`) to reduce padding. (The legacy `cpp_layout` attribute was completely retired.)
+   - Use `[serialize]` or `[layout(alignment)]` when a class needs a stable authored field order, such as for a binary payload or aligned ABI struct. `[serialize]` uses 1-byte packing only when its fields do not contain over-aligned built-in types.
 4. **Automatic Last-Use Move**:
    - You never write `Move(...)` in `.adhd`. The compiler may emit `Move(...)` at a value's last use when its analysis permits it. Calls without a known signature are handled conservatively.
 
@@ -57,9 +58,9 @@ Every `.adhd` file uses lowercase `snake_case.adhd`, UTF-8 encoding with `CRLF` 
 
 Keep file sections in this top-to-bottom order:
 
-1. `.adhd` `#include` directives (`#include <...>` or `#include "..."` for other `.adhd` files)
-2. Top-level `[header] native{ ... }` block for C++ headers and declarations; place `[source] native{ ... }` definitions near the bottom
-3. File-scope `const` constants (`const u32 s_MaxCount = 64u;`) and `type` aliases (`type EntityId = u64;`)
+1. `.adhd` `#include` directives (`#include <...>` or `#include "..."` for other `.adhd` modules and `global/**/*.adhd` / `core/**/*.adhd` preludes)
+2. Domain `extern` bindings (`[cpp_header("<...>")]` / `[cpp_name("...")]` generated or checked with `libclang`, `register_asset`, and `namespace_wrapper` declarations; pure `.adhd` domains prohibit `native{}` blocks)
+3. File-scope `const` constants (`const u32 s_MaxCount = 64u;`), `type` aliases (`type EntityId = u64;`), and compile-time `static_assert(...)` checks
 4. `enum<SizeType>` and `flag<SizeType>` declarations
 5. `interface` declarations
 6. `class` declarations
@@ -146,27 +147,32 @@ Every class field must be initialized in **one** place:
 - inside the constructor body (`this.speed = s;`),
 - **never both**, and never with a C++ `: speed(s)` initializer list.
 
-### 3. `in` and `mut` Parameters
+### 3. Parameter Passing Modes (`in`, `mut`, `borrow`, `cpp_ref`, `noexcept_like`)
 
-Every function, method, and lambda parameter must say whether it is read-only or writable. Range-loop bindings use the same modes:
+Every function, method, and lambda parameter must declare its mode (range-loop bindings follow the same `in` / `mut` modes):
 
-- `in T`: read-only input. Small values pass by value; larger types pass by `const` reference automatically (`CallTraits<T>::param_type`).
-- `mut T`: writable reference (`T&`).
+- `in T`: read-only input (`CallTraits<T>::param_type`: value for scalars/SIMD, `const T&` for aggregates/containers).
+- `mut T`: mutable reference (`T&`).
+- `in borrow T`: retains a read-only reference to the caller's lvalue (forces `const T&` even for small types in generated C++, preventing dangling temporaries).
+- `in cpp_ref T`: preserves a C++ `const T&` override parameter on `[cpp_flags(unwind)]` virtual SDK overrides.
+- `mut forward T` / `mut copy T` and trailing `noexcept_like(...)`: generic forwarding/owning modes and conditional exception specifications on free functions.
 
-Default parameter values are not allowed—write explicit function overloads instead.
+Default parameter values are not allowed—write explicit function overloads instead (only `extern` declarations may use `= {}` placeholders).
 
 ### 4. Mandatory `this.` Inside Classes
 
 Inside any class method or constructor, always write `this.field` and `this.method()` when accessing members of the class. This makes it obvious at a glance whether an identifier is a class member or a local variable.
 
-### 5. No Raw Pointers or `null`
+### 5. No Raw Pointers, `null`, `NotNull`, or Explicit `*Arena`
 
-`.adhd` does not allow raw pointers (`*`), address-of (`&`), arrow (`->`), `new`/`delete`, or `null`/`nullptr`. Every value and reference is valid by construction and uses `.` syntax.
+`.adhd` prohibits raw pointers (`*`), `NotNull`, address-of (`&`), arrow (`->`), `new`/`delete`, `null`/`nullptr`, and explicit `*Arena` types or parameters. Every value and reference is valid by construction and uses `.` syntax.
 
-When a value can be missing or an operation can fail, use:
+When a value can be missing, borrowed, transferred, or pooled, use:
 
-- `Optional<T>` for optional values
-- `Expected<T, E>` for operations that can fail
+- `Optional<T>` (or `Optional<in T>` for borrowed read-only observation) for optional values
+- `Expected<T, E>` (or `Expected<mut T>` where a mutable borrow is returned) for operations that can fail
+- `[move_only]` classes with `MoveInto<T>(destination, source)` for unique transferable ownership
+- `Shared<T>`, `SharedPool`, and `PlanReservation<Control, Plan>` for pooled/shared or reserved resources
 - `AssetRef<T>` for typed asset references
 
 ### 6. Engine Scalar, SIMD, String, and Container Types
@@ -175,7 +181,7 @@ Use NWBLot's fixed-size types instead of native C types (`bool`, `int`, `float`,
 
 - **Scalars**: `b8`, `i8`, `u8`, `i16`, `u16`, `i32`, `u32`, `i64`, `u64`, `isize`, `usize`, `f32`, `f64`, `void`
 - **SIMD Vectors & Matrices**: Calculation registers (`VectorSingle`, `VectorDouble`, `MatrixSingle`, `MatrixDouble`), and memory-layout storage types (`f32x4`, `i32x4`, `u32x4`, `f32x3_i32`, `f32x3_u32`, `f32x3x4`, `f32x4x4`, `f64x2`, `f64x3`, `f64x4`, `i64x4`, `u64x4`, `f64x3_i64`, `f64x3_u64`, `f64x3x3`, `f64x3x4`, `f64x4x4`, plus `*u` unaligned types), with lane swizzles like `.xyz` and built-in math functions like `Dot`, `Cross`, `Normalize`, `Mul`, `Transpose`, `Inverse`, `Min`, `Max`, `Clamp`, `Lerp`, `Sqrt`, and `IsFinite`. SIMD `IsFinite` uses integer exponent-mask comparisons so its signaling-NaN test does not raise `FE_INVALID`. The compiler emits `#pragma STDC FENV_ACCESS ON` for SIMD floating-point blocks and lambdas. Other SIMD operations still need safe inputs in every evaluated lane.
-- **Strings**: UTF-8 `String`, `StringView`, `CompactString`, `Name`, and `Path` with plain `"..."` string literals
+- **Strings & Platform Text**: UTF-8 `String`, `StringView`, `CompactString`, `Name`, `Path`, `PlatformStringView`, and `PlatformTextLiteral("...")` with plain `"..."` string literals
 - **Containers**: `Array<T, N>`, `FixedVector<T, N>`, `Vector<T>`, `HashMap<K, V>`, `HashSet<T>`, `Map<K, V>`, `Set<T>`, `List<T>`, `Deque<T>`, `Queue<T>`, `Span<T>` (read-only view), and parallel containers (`ParallelVector<T>`, `ParallelHashMap<K, V>`, `ParallelHashSet<T>`, `ParallelQueue<T>`)
 
 ### 7. Control Flow, Casts, and Parallelism
@@ -197,31 +203,40 @@ Multiple attributes on the same declaration must be combined inside a single bra
 | Attribute | Target | What It Does |
 | --- | --- | --- |
 | `[serialize]` | `class` | Keeps authored field order and generates serialization and metadata support. Packing is 1 byte only when fields do not contain over-aligned built-in types. |
+| `[layout(N)]` | `class` | Enforces explicit alignment and preserves ABI field order without reordering (`cpp_layout` was retired). |
+| `[modular]` | `class` | Allows class methods to be declared in one module and defined across split `.adhd` implementation modules. |
+| `[ordered]` | `class` | Constructs fields in declaration order and destructs them in reverse order so later fields can safely borrow earlier siblings. |
+| `[extensible]` | `class` | Enables non-template single-inheritance polymorphic class hierarchies with virtual destruction. |
+| `[move_only]` | `class` | Prohibits copies on a value class and enables checked ownership transfer via `MoveInto<T>`. |
+| `[friend(Peer...)]` | `class` | Grants C++ `friend` access between named `.adhd` peer classes. |
 | `[reflect]` | `class`, `interface`, `enum`, `flag`, `field`, `method` | Emits reflection metadata for fields, methods, and enum values. |
 | `[arena]` | `class` | Declares a root arena owner. Asset, subsystem, component, and system classes also require it. |
 | `[asset("type_name")]` | `class`, `interface` | Declares an asset contract. An asset class combines it with `[arena]`. |
 | `[component("type_name")]` | `class` | Declares an ECS runtime component; combine it with `[arena]`. |
 | `[system("type_name")]` | `class` | Declares an ECS system; combine it with `[arena]`. |
-| `[subsystem("type_name")]` | `class`, `field` | Declares or binds a modular scene subsystem asset. A subsystem class also requires `[arena]`. |
+| `[subsystem("type_name")]` | `class` | Declares a modular scene subsystem asset derived from `TypedAsset<Decl, Impl::ISubsystem>`. Combine with `[arena]` (class-only; not valid on fields). |
 | `[transient]` | `field` | Excludes a runtime-only field from `[serialize]` binary reading/writing and `.nwb` metadata parsing. |
+| `[owner_result]` | `method` | Allocates the returned copy from the receiver's mother arena instead of the caller's temporary arena. |
+| `[cpp_name("...")]`, `[cpp_header("<...>")]`, `[cpp_flags(...)]`, `[cpp_unwind]`, `[cpp_base(...)]` | `extern` / override | Maps `.adhd` declarations onto existing C++ headers/types/functions (`self_defaulted`, `small_value`, `borrow_view`, `binary_serializable`, `arena_first_ctor`, `arena_omit_ctor`, `abstract`, etc.) and SDK virtual bases/overrides. |
+| `[cook_setup]`, `[cook_registrar]`, `[cook_sidecar(ext)]`, `[cook_entry(...)]`, `[asset_writer]`, `[gather_merge]`, `[volume_prepare]` | free function | Declares asset pipeline auto-registration hooks for sidecars, cookers, serializers, duplicate merges, and volume preparation. |
 | `[core(Any\|Heavy\|Light\|MainThread)]` | `parallel`, `parallel_for` | Sets the `CpuTaskScheduler` worker cost/target preference. |
 | `[priority(Normal\|Critical\|Background)]` | `parallel`, `parallel_for` | Sets the `CpuTaskScheduler` priority. |
 | `[essential]` | `assert`, `info`, `warning`, `error` | Keeps the diagnostic active even in `fin` (`NWB_FINAL`) builds. |
 
+File-scope `static_assert(...)` checks (`size_of<T>()`, `align_of<T>()`, `offset_of<T>(field)`, `is_standard_layout<T>()`, `is_trivially_copyable<T>()`, `is_nothrow_call`, etc.) validate binary/GPU contracts at C++ compile time. Top-level `register_asset Type using Registrar;` registers asset codecs/families in the owning module, and `namespace_wrapper MACRO;` exports domain namespace macros from public umbrellas.
+
 ---
 
-## C++ Interop (`native` Blocks)
+## Header Ingestion, `extern` Bindings, and `native` Rules
 
-When `.adhd` code needs a C++ header or raw C++ statements:
-
-- **Top-level native blocks**: `[header] native{ ... }` emits into the generated header, and `[source] native{ ... }` emits into the generated source. The target attribute is mandatory.
-- **Statement-level `native(in a, mut b = this.field){ ... }`**: Placed inside a function or method body. Every `.adhd` variable or member used inside the C++ block is listed in `native(...)` with `in` (read-only) or `mut` (writable). The compiler checks those capture modes, but it does not analyze the C++ body. C++ constness can be shallow. The author must keep data reached through an `in` capture read-only and uphold parallel safety.
+- **Pure `.adhd` domains (`impl/`, `loader/`, `pipeline/` cook tools, `utilities/`, `CoolStuff/Testbed/`, `tests/`)**: Do **not** write `native{}` blocks in pure `.adhd` modules (outside narrow C++ entry/test registration shims). Bind engine/SDK C++ declarations through checked domain `.h` headers + `extern` `.adhd` declarations imported by `core/metascript/adhd/clang/` (`adhd_compiler --cpp-header` / `--emit-cpp-externs`), alongside the split compiler preludes (`export_global_prelude.adhd` / `export_core_prelude.adhd`, X-macro tables, and per-header `global/**/*.adhd` / `core/**/*.adhd` preludes).
+- **Low-level `native` blocks** (permitted only where explicitly allowed outside pure `.adhd` domains): `[header] native{ ... }` and `[source] native{ ... }` at file scope, or statement-level `native(in a, mut b = this.field){ ... }` inside a function body (the author must preserve read-only `in` semantics and parallel safety inside raw C++).
 
 ---
 
 ## CMake Integration
 
-Targets register `.adhd` files in their `CMakeLists.txt` using `nwb_target_adhd_sources`:
+Targets register `.adhd` files in their `CMakeLists.txt` using `nwb_target_adhd_sources` (and `nwb_target_console_entry` for `.adhd` CLI tools backed by `utilities/cli/`):
 
 ```cmake
 nwb_target_adhd_sources(nwb_ecs_scene
@@ -242,5 +257,5 @@ Notice that `.adhd` files never write `namespace` inside the source file—the t
 
 - [`.helper/adhd.md`](https://github.com/limztudio/NWBLot/blob/main/.helper/adhd.md) — concise authoring checklist and formatting rules.
 - [`docs/adhd_language_design.md`](https://github.com/limztudio/NWBLot/blob/main/docs/adhd_language_design.md) — full `.adhd` language and compiler design reference.
-- `core/metascript/adhd/` — the lexer, AST, parser, semantic analyzer, and C++ header/source code generators.
+- `core/metascript/adhd/` — the lexer, AST, parser, `libclang` header importer (`clang/`), split prelude/export tables (`export_global_prelude.adhd`, `export_core_prelude.adhd`), semantic analyzer, and C++ header/source code generators.
 - `pipeline/adhd_compiler/` — the standalone `adhd_compiler` executable invoked during builds.

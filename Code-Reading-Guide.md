@@ -37,7 +37,8 @@ When you want to see how `.adhd` files are parsed, type-checked, and compiled in
 
 - `.helper/adhd.md` — authoring rules and file layout
 - `docs/adhd_language_design.md` — full language specification
-- `core/metascript/adhd/compiler.h` and `compiler.cpp` — compiler driver
+- `core/metascript/adhd/compiler.h`, `compiler.cpp`, `export_global_prelude.adhd`, and `export_core_prelude.adhd` — compiler driver and split prelude tables
+- `core/metascript/adhd/clang/` — `libclang`-based C++ header importer (used for `--cpp-header` and `--emit-cpp-externs`)
 - `core/metascript/adhd/parser/` — declaration, class, callable, and statement parsers
 - `core/metascript/adhd/sema/` — type checking, layout reordering, arena binding, and mutability checks
 - `core/metascript/adhd/codegen/` — `.adhd.h` header emitter and `.adhd.cpp` source emitter (including automatic inlining `ShouldAutoInlineCallable`, reflection, and `[serialize]` / `[asset]` codegen)
@@ -66,11 +67,11 @@ When you want to see how scene objects and animated characters work:
 
 When you want to inspect the retained/immediate UI layer and widgets:
 
-- `impl/ecs_ui/components.adhd`, `layer_types.adhd`, `edit_types.adhd`, `clipboard_types.adhd`, `skin_selection.adhd` — UI ECS components and layer settings
+- `impl/ecs_ui/components.adhd`, `impl/ecs_ui/layer_types.adhd`, `impl/ecs_ui/edit_types.adhd`, `impl/ecs_ui/clipboard_types.adhd`, `impl/ecs_ui/skin_selection.adhd` — UI ECS components and layer settings
 - `impl/ecs_ui/layer_system.adhd` — `UiLayerSystem` input routing, text editing, and render pass integration
-- `impl/ecs_ui/toolkit/id.adhd`, `paint_types.adhd`, `layout/types.adhd`, `layout/validation.adhd` — UI element IDs, paint commands, and layout math
-- `impl/ecs_ui/toolkit/input/control.adhd`, `pointer.adhd`, `popup.adhd`, `commands.adhd`, `input.adhd` — pointer hit-testing, active control capture, keyboard focus, and nested popup stacks
-- `impl/ecs_ui/toolkit/widgets/*.adhd` — widget style schemas (window, button/style, combo, list, edit box, slider, scrollbar, progress, radio group, image, popup, tooltip)
+- `impl/ecs_ui/toolkit/id.adhd`, `impl/ecs_ui/toolkit/paint.adhd`, `impl/ecs_ui/toolkit/paint_types.adhd`, `impl/ecs_ui/toolkit/layout/types.adhd`, `impl/ecs_ui/toolkit/layout/validation.adhd` — UI element IDs, paint commands, and layout math
+- `impl/ecs_ui/toolkit/input/event_types.adhd`, `impl/ecs_ui/toolkit/input/control.adhd`, `impl/ecs_ui/toolkit/input/pointer.adhd`, `impl/ecs_ui/toolkit/input/popup.adhd`, `impl/ecs_ui/toolkit/input/commands.adhd`, `impl/ecs_ui/toolkit/input/input.adhd`, `impl/ecs_ui/toolkit/input/router.adhd` — input contracts, pointer hit-testing, active control capture, keyboard focus, and nested popup stacks
+- `impl/ecs_ui/toolkit/widgets/*.adhd` — widget geometry and style schemas (including `window_geometry.adhd`, `window_style.adhd`, `style.adhd`, combo, list, edit box, slider, scrollbar, progress, radio group, image, popup, tooltip)
 
 ### 5. Assets, Cooking, and Mounted Volumes
 
@@ -89,7 +90,7 @@ When you want to understand frame rendering, shaders, or Vulkan execution:
 - `impl/ecs_render/module.adhd` and `impl/ecs_render/components.adhd` — `RendererSystem` and renderer ECS components
 - `impl/ecs_render/renderer_frame_prepare_and_state.adhd` and `renderer_frame_graph_scheduler.adhd` — resource validation, frame preparation, and full-frame graph construction
 - `impl/ecs_render/shared/frame_types.adhd` — shared renderer frame data and descriptor slot structs
-- `impl/ecs_render/deferred/`, `material/`, `mesh/`, `csg/`, `avboit/`, `shadow/`, `caustic/`, `gi/`, `reflection/`, `refraction/`, `raytrace/` — per-feature renderer domains and `.adhd` settings
+- `impl/ecs_render/deferred/`, `impl/ecs_render/material/`, `impl/ecs_render/mesh/`, `impl/ecs_render/csg/`, `impl/ecs_render/avboit/`, `impl/ecs_render/shadow/`, `impl/ecs_render/caustic/`, `impl/ecs_render/gi/`, `impl/ecs_render/reflection/`, `impl/ecs_render/refraction/`, `impl/ecs_render/raytrace/` — per-feature renderer domains and `.adhd` settings
 - `core/task/gpu/task_graph.h`, `scheduler.h`, `compiler.cpp`, `packet_runtime_recorded_graph.cpp` — `GpuTaskGraph` planning, queue assignment, barrier generation, and packet submission
 - `core/graphics/rhi/` and `core/graphics/backend_selection/` — neutral RHI contracts and compile-time backend selection
 - `core/graphics/vulkan/` — Vulkan 1.3 device, queues, command buffers, and `VK_EXT_descriptor_buffer` global heap

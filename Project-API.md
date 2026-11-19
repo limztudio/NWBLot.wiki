@@ -140,14 +140,6 @@ Do not call platform-specific quit APIs from project code or smoke-test projects
 
 ## Testbed Scene Creation
 
-During `onStartup`, Testbed creates:
-
-- an active camera entity
-- a camera entity positioned in front of the character
-- a 45-degree directional light
-- a point light
-- a skinned character model entity
-- a static ground plane model entity
-- a UI entity with a `UiPaintComponent` paint callback (`drawCustomUiControls` + `drawUiControls`)
+During `onStartup`, Testbed loads the project start scene (`project/scenes/main`, set by `asset.start_scene` in `CoolStuff/Testbed/assets/project.nwb`) via `ActiveSceneSubsystems::loadProjectStartScene(...)` (which populates the camera, directional and point lights, ground plane, and skinned character model entities), and attaches a UI entity with a `UiPaintComponent` callback (`drawUiControls`).
 
 The character and ground plane are model-driven. Their ECS entities contain `ModelComponent` and `RendererComponent` with typed asset references; model expansion and renderer systems do the rest.

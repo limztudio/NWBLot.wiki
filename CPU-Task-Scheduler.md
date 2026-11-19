@@ -40,7 +40,7 @@ Frame owns CpuTaskScheduler and GpuTaskScheduler
 
 Graphics owns a scope for async resource setup and resource-lifetime joins. GPU recording uses the shared CPU scheduler while retaining worker-local command storage. The loader joins the project scope before project callbacks are unloaded. Normal world clearing joins only its world scope.
 
-Standalone tools own one scheduler for process work. `asset_builder` and `nwb_fbx_to_nwb` each construct a scheduler at entry and pass it to consumers.
+Standalone tools own one scheduler for process work. `asset_builder` constructs a scheduler at entry and passes it to consumers.
 
 ## Heterogeneous Placement
 

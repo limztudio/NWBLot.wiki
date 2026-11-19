@@ -43,10 +43,11 @@ Vendored CMake is adapted to the repository:
 - expose package includes through explicit targets
 - use `nwb_disable_vendor_warnings(<target>)`
 - use `nwb_match_engine_runtime(<target>)` for static C/C++ libraries linked into engine binaries
+- use `nwb_skip_unity_build_sources` and `nwb_declare_vendor_headers` (from `configuration/UnityBuild.cmake`) when sources or vendor headers require exclusion from unity batching
 - keep platform- or architecture-specific flags behind explicit CMake conditions
 - copy optional runtime libraries only when a supported binary exists
 
-`nwb_match_engine_runtime` maps the engine's `dbg`, `opt`, and `fin` configurations to the matching Windows runtime and debug macro contract without applying first-party warning, RTTI, or exception policy to vendor code.
+`nwb_match_engine_runtime` maps the engine's `dbg`, `opt`, and `fin` configurations to the matching Windows runtime and debug macro contract without applying first-party warning, RTTI, or exception policy to vendor code. First-party domains isolate vendor SDKs behind narrow local adapters (such as `impl/assets_font/` and `impl/ecs_ui/toolkit/text/`) rather than exposing vendor headers directly across pure `.adhd` code.
 
 ## ARM64 Rules
 
@@ -71,6 +72,10 @@ Architecture support is evaluated package by package.
 ## Texture Tooling
 
 `basis_universal` is built as an offline static wrapper for the encoder/transcoder sources used by `tex_conv`. Its lifted dependencies such as QOI, TinyEXR, TinyDDS, miniz, and zstd are consumed from their top-level packages. Optional integrations that are not used by the converter stay disabled.
+
+## Compiler And Header Ingestion
+
+Static `libclang` (paired with `llvm`, `siphash`, and `llvm_libc`) powers the `.adhd` C++ header importer (`core/metascript/adhd/clang/`) inside `adhd_compiler` so `.adhd` modules can ingest C++ domain headers and `extern` bindings cleanly without `native{}` blocks. Consult `3rd_parties/libclang/nwb_update.txt`, `3rd_parties/llvm/nwb_update.txt`, `3rd_parties/siphash/nwb_update.txt`, and `3rd_parties/llvm_libc/nwb_update.txt` for current packaging and integration notes.
 
 ## Update Workflow
 

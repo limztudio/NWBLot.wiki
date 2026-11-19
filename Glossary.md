@@ -4,7 +4,7 @@ Short, plain-language definitions of common terms and file types in NWBLot.
 
 ## Languages and File Types
 
-- **`.adhd`**: NWBLot's schema and systems language. Compiled by `adhd_compiler` into `.adhd.h` and `.adhd.cpp` files with automatic memory arenas, field layout packing, reflection, serializers, and compiler-decided inlining. See [ADHD Language](ADHD-Language).
+- **`.adhd`**: NWBLot's domain implementation and schema language used across `impl/`, `loader/`, `pipeline/` cook tools, `utilities/`, `CoolStuff/Testbed/`, and `tests/`. Compiled by `adhd_compiler` into `.adhd.h` and `.adhd.cpp` files with automatic memory arenas, field layout packing, reflection, serializers, and compiler-decided inlining. See [ADHD Language](ADHD-Language).
 - **`.nwb`**: Human-readable text file used to define assets (meshes, materials, textures, shaders, models, scenes, UI skins, fonts). Parsed by `core/metascript` during asset cooking.
 - **`.nwba`**: Standalone cooked single-asset file produced by `asset_builder` before `asset_gatherer` packs it into a volume.
 - **`.nwbobj`**: Cached content-addressed binary object stored in the cook cache to speed up repeated cooks.
@@ -32,7 +32,7 @@ Short, plain-language definitions of common terms and file types in NWBLot.
 - **`ProjectRuntimeContext`**: The bundle of engine services passed to project code (`CoolStuff/Testbed`) at startup.
 - **ECS (`Core::ECS::World`)**: Entity-Component-System container where **entities** are IDs, **components** are pure data structs (mostly authored in `.adhd`), and **systems** are update passes that process matching entities.
 - **`Name`**: A hashed string identifier (`StringHash`) used for fast comparisons and lookups across assets, arenas, and shaders.
-- **Arena (`CoreArena`, `GlobalArena`, `ScratchArena`, `s_ClassArena`)**: NWBLot's memory allocators. In `.adhd`, arena-backed fields use their root or mother arena, and local containers use `ScratchArena`.
+- **Arena (`CoreArena`, `GlobalArena`, `ScratchArena`, `s_ClassArena`)**: NWBLot's memory allocators. In `.adhd`, explicit `*Arena` type names and parameters are prohibited: arena-backed fields propagate from their root or mother arena, and local containers use `ScratchArena`.
 - **`Expected<T, E>`**: The standard return type for operations that can either return a valid `T` value or fail with an `E` error, without throwing exceptions.
 
 ## Rendering and GPU Terms

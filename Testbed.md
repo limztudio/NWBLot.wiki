@@ -27,13 +27,16 @@ Both commands select the matching preset, configure when needed, and build Testb
 
 ## Startup Scene
 
-At startup it creates:
+At startup, `Project::onStartup()` loads the project start scene (`project/scenes/main`, set by `asset.start_scene` in `CoolStuff/Testbed/assets/project.nwb`) via `ActiveSceneSubsystems::loadProjectStartScene(...)`, which instantiates from `CoolStuff/Testbed/assets/scenes/main.nwb`:
 
-- active camera
 - 45-degree directional light
 - point light
 - female skinned character
 - white ground plane
+
+`Project::onStartup()` also creates:
+
+- active camera
 - custom UI window (`NWB Testbed` window with renderer/character notes plus widget galleries)
 
 The active camera starts at `1280x900` default client size and looks back toward the model. The directional light uses a 45-degree pitch/yaw setup. The point light provides a cool fill from above/right.
@@ -82,7 +85,7 @@ Project camera input yields to the UI when `UiLayerSystem::wantsKeyboard()`/`wan
 
 ## UI
 
-The Testbed UI is an ECS `UiPaintComponent` with a paint callback (`drawCustomUiControls` + `drawUiControls` in `CoolStuff/Testbed/`). The main window shows:
+The Testbed UI is an ECS `UiPaintComponent` with a paint callback (`drawUiControls` in `CoolStuff/Testbed/`). The main window shows:
 
 - renderer path note
 - character note

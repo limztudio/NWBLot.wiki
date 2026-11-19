@@ -128,8 +128,8 @@ See [FBX to NWB Conversion](FBX-to-NWB-Conversion) and [Mesh, Model, and Skinnin
 
 Scene assets describe a complete scene along with modular subsystem assets and component records defined in `.adhd`:
 
-- **Component assets** (`impl/assets_scene/component_binary.adhd`): Classes use `[arena, asset("...")]` and implement `IComponent`. They map authored component data (transforms, cameras, lights, models, renderers, CSG cutters/receivers) directly to runtime ECS components.
-- **Subsystem assets**: Classes such as `impl/assets_graphics/mesh_subsystem.adhd` use `[arena, subsystem("...")]`. Scenes reference these modular configurations as independent typed assets.
+- **Component assets** (`impl/assets_scene/component_binary.adhd`): Classes such as `TransformComponentAsset`, `CameraComponentAsset`, and `LightComponentAsset` use `[arena, asset("...")]` and implement `IComponent`. They map authored component data directly to runtime ECS components when loading scene files such as `CoolStuff/Testbed/assets/scenes/main.nwb`.
+- **Subsystem assets**: Classes such as `impl/assets_graphics/mesh_subsystem.adhd` use `[arena, subsystem("...")]` and derive from `Core::Assets::TypedAsset<Decl, Impl::ISubsystem>`. Scenes such as `CoolStuff/Testbed/assets/scenes/main.nwb` reference these modular configurations as independent typed assets.
 
 ---
 
