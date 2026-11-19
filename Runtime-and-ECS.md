@@ -1,6 +1,6 @@
 # Runtime and ECS
 
-NWBLot's scene and application state run on an Entity-Component-System (`Core::ECS::World`). The generic ECS container lives in `core/ecs/`, while concrete scene, model, mesh, skeleton, CSG, UI, and renderer components and systems live under `impl/ecs_*`.
+NWBLot's scene and application state run on an Entity-Component-System (`Core::ECS::World`). The generic ECS container lives in `core/ecs/`, while concrete scene, model, mesh, skeleton, CSG, 3D physics, UI, and renderer components and systems live under `impl/ecs_*` (with the 3D rigid-body physics solver under `impl/physics/`).
 
 Almost all ECS component structs, systems, and toolkit data types are authored in **`.adhd`** files under `impl/ecs_*/`, which propagate arena-backed fields from their root or mother arena without explicit `*Arena` parameters, arrange ordinary fields to reduce padding, and generate reflection where declared or required. See [ADHD Language](ADHD-Language).
 
@@ -68,9 +68,16 @@ Defined in `impl/ecs_render/components.adhd` and domain `.adhd` files (`impl/ecs
 - **`MaterialInstanceComponent`**: Supplies per-entity overrides for `material_mutable` parameter blocks.
 - **`RendererSystem`**: Gathers scene cameras, lights, meshes, materials, and CSG objects, builds the per-frame `GpuTaskGraph`, and records Vulkan rendering passes. See [Renderer](Renderer).
 
+### 6. 3D Rigid-Body Physics (`impl/ecs_physics`, `impl/physics`, `impl/assets_physics`)
+
+Defined in `impl/ecs_physics/components.adhd`, `impl/ecs_physics/system_sync.adhd`, `impl/ecs_physics/system.adhd`, `impl/assets_physics/physics_subsystem.adhd`, and `impl/physics/*.adhd`:
+
+- **`RigidBodyComponent`, `ColliderComponent`, & `PhysicsWorldConfigComponent`**: Rigid-body dynamics/damping/sleep properties, collision shape descriptors, and fixed-step / GPU threshold settings (`PhysicsBackendMode::Auto`).
+- **`PhysicsSystem` & `PhysicsWorld`**: Synchronizes ECS transforms, rigid bodies, and colliders with `PhysicsWorld` and optionally dispatches compute shaders via `PhysicsGpuDispatcher` and `PhysicsSubsystem` (falling back to the CPU solver if GPU pipelines are unavailable).
+
 ---
 
-## 6. Custom UI System and Toolkit (`impl/ecs_ui`)
+## 7. Custom UI System and Toolkit (`impl/ecs_ui`)
 
 NWBLot includes a complete GPU-rendered UI layer in `impl/ecs_ui` and `impl/ecs_ui/toolkit/`. Its components, input state, layout validation, and widget styles are authored in `.adhd`:
 

@@ -75,7 +75,7 @@ Architecture support is evaluated package by package.
 
 ## Compiler And Header Ingestion
 
-Static `libclang` (paired with `llvm`, `siphash`, and `llvm_libc`) powers the `.adhd` C++ header importer (`core/metascript/adhd/clang/`) inside `adhd_compiler` so `.adhd` modules can ingest C++ domain headers and `extern` bindings cleanly without `native{}` blocks. Consult `3rd_parties/libclang/nwb_update.txt`, `3rd_parties/llvm/nwb_update.txt`, `3rd_parties/siphash/nwb_update.txt`, and `3rd_parties/llvm_libc/nwb_update.txt` for current packaging and integration notes.
+Static `libclang` (paired with `llvm`, `siphash`, and `llvm_libc`) powers the `.adhd` C++ header importer (`core/metascript/adhd/clang/`) inside `adhd_compiler` so `.adhd` modules can ingest C++ domain headers and typed `extern` bindings cleanly (retired `native{}` blocks are removed and prohibited). Consult `3rd_parties/libclang/nwb_update.txt`, `3rd_parties/llvm/nwb_update.txt`, `3rd_parties/siphash/nwb_update.txt`, and `3rd_parties/llvm_libc/nwb_update.txt` for current packaging and integration notes.
 
 ## Update Workflow
 

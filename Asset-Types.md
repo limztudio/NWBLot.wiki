@@ -19,7 +19,7 @@ All asset payloads and metadata structures are defined in `.adhd` files across `
 | **Skin** | `skin asset;` | `impl/assets_mesh/skin_types.adhd` | Mesh reference, skeleton reference, 4-joint vertex weights, and inverse bind matrices. |
 | **Model** | `model asset;` | `impl/assets_model/types.adhd` | Named maps of `skeletons`, `static_meshes`, and `skinned_meshes` that compose a 3D object. |
 | **CSG Shape** | `csg_shape asset;` | `impl/assets_csg/shape_id.adhd` | Analytic boolean cutter shape (`plane`, `box`, `sphere`, `capsule`) and shader include paths. |
-| **Scene & Subsystems** | `scene asset;` + subsystem types | `impl/assets_scene/component_binary.adhd`, `impl/assets_subsystem/types.adhd` | Entities, component asset records, and modular subsystem references. |
+| **Scene & Subsystems** | `scene asset;` + subsystem types | `impl/assets_scene/component_binary.adhd`, `impl/assets_subsystem/types.adhd`, `impl/assets_physics/physics_subsystem.adhd` | Entities, component asset records, and modular subsystem references (graphics and 3D physics). |
 | **Font & Font Atlas** | `font asset;`, `font_atlas asset;` | `impl/assets_font/types.adhd`, `impl/assets_font_atlas/types.adhd` | Baked glyph metrics, kerning, and SDF/coverage atlas textures for UI text. |
 | **UI Skin** | `ui_skin asset;` | `impl/assets_ui_skin/types.adhd` | Visual theme and texture references for the custom UI toolkit. |
 
@@ -129,7 +129,7 @@ See [FBX to NWB Conversion](FBX-to-NWB-Conversion) and [Mesh, Model, and Skinnin
 Scene assets describe a complete scene along with modular subsystem assets and component records defined in `.adhd`:
 
 - **Component assets** (`impl/assets_scene/component_binary.adhd`): Classes such as `TransformComponentAsset`, `CameraComponentAsset`, and `LightComponentAsset` use `[arena, asset("...")]` and implement `IComponent`. They map authored component data directly to runtime ECS components when loading scene files such as `CoolStuff/Testbed/assets/scenes/main.nwb`.
-- **Subsystem assets**: Classes such as `impl/assets_graphics/mesh_subsystem.adhd` use `[arena, subsystem("...")]` and derive from `Core::Assets::TypedAsset<Decl, Impl::ISubsystem>`. Scenes such as `CoolStuff/Testbed/assets/scenes/main.nwb` reference these modular configurations as independent typed assets.
+- **Subsystem assets**: Classes such as `impl/assets_graphics/mesh_subsystem.adhd` and `impl/assets_physics/physics_subsystem.adhd` (`PhysicsSubsystem`) use `[arena, subsystem("...")]` and derive from `Core::Assets::TypedAsset<Decl, Impl::ISubsystem>`. Scenes such as `CoolStuff/Testbed/assets/scenes/main.nwb` reference these modular configurations as independent typed assets.
 
 ---
 

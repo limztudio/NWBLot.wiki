@@ -1,6 +1,6 @@
 # ADHD Language (`.adhd`)
 
-`.adhd` is NWBLot's engine implementation and schema language used across most first-party code outside `global/`, `core/`, `logger/`, and `pipeline/adhd_compiler/`—spanning `impl/`, `loader/`, `pipeline/` cook tools, `utilities/`, `CoolStuff/Testbed/`, and `tests/`.
+`.adhd` is NWBLot's engine implementation and schema language used across most first-party code outside `global/`, `core/`, and `pipeline/adhd_compiler/`—spanning `impl/`, `pipeline/` cook tools, `utilities/`, `CoolStuff/Testbed/`, and `tests/`, alongside `.adhd` entry/helper/format modules paired with C++ files in `loader/` and `logger/`.
 
 Instead of hand-writing repetitive C++ boilerplate for memory arenas, struct padding, binary serialization, reflection tables, and `.nwb` asset parsing, you write clean `.adhd` modules. During the build, `adhd_compiler` (`core/metascript/adhd/` and `pipeline/adhd_compiler/`, backed by `libclang`) compiles each `foo.adhd` file into generated `foo.adhd.h` and `foo.adhd.cpp` C++ files.
 
@@ -59,7 +59,7 @@ Every `.adhd` file uses lowercase `snake_case.adhd`, UTF-8 encoding with `CRLF` 
 Keep file sections in this top-to-bottom order:
 
 1. `.adhd` `#include` directives (`#include <...>` or `#include "..."` for other `.adhd` modules and `global/**/*.adhd` / `core/**/*.adhd` preludes)
-2. Domain `extern` bindings (`[cpp_header("<...>")]` / `[cpp_name("...")]` generated or checked with `libclang`, `register_asset`, and `namespace_wrapper` declarations; pure `.adhd` domains prohibit `native{}` blocks)
+2. Domain `extern` bindings (`[cpp_header("<...>")]` / `[cpp_name("...")]` generated or checked with `libclang`, `register_asset`, and `namespace_wrapper` declarations; raw C++ boundary code lives in separate `.h`/`.cpp` files rather than inside `.adhd` sources)
 3. File-scope `const` constants (`const u32 s_MaxCount = 64u;`), `type` aliases (`type EntityId = u64;`), and compile-time `static_assert(...)` checks
 4. `enum<SizeType>` and `flag<SizeType>` declarations
 5. `interface` declarations
@@ -163,9 +163,9 @@ Default parameter values are not allowed—write explicit function overloads ins
 
 Inside any class method or constructor, always write `this.field` and `this.method()` when accessing members of the class. This makes it obvious at a glance whether an identifier is a class member or a local variable.
 
-### 5. No Raw Pointers, `null`, `NotNull`, or Explicit `*Arena`
+### 5. No Raw Pointers, `null`, `NotNull`, Explicit `*Arena`, or `native` Blocks
 
-`.adhd` prohibits raw pointers (`*`), `NotNull`, address-of (`&`), arrow (`->`), `new`/`delete`, `null`/`nullptr`, and explicit `*Arena` types or parameters. Every value and reference is valid by construction and uses `.` syntax.
+`.adhd` prohibits raw pointers (`*`), `NotNull`, address-of (`&`), arrow (`->`), `new`/`delete`, `null`/`nullptr`, explicit `*Arena` types or parameters, and retired `native{}` blocks. Every value and reference is valid by construction and uses `.` syntax.
 
 When a value can be missing, borrowed, transferred, or pooled, use:
 
@@ -227,10 +227,10 @@ File-scope `static_assert(...)` checks (`size_of<T>()`, `align_of<T>()`, `offset
 
 ---
 
-## Header Ingestion, `extern` Bindings, and `native` Rules
+## Header Ingestion, `extern` Bindings, and C++ Boundaries
 
-- **Pure `.adhd` domains (`impl/`, `loader/`, `pipeline/` cook tools, `utilities/`, `CoolStuff/Testbed/`, `tests/`)**: Do **not** write `native{}` blocks in pure `.adhd` modules (outside narrow C++ entry/test registration shims). Bind engine/SDK C++ declarations through checked domain `.h` headers + `extern` `.adhd` declarations imported by `core/metascript/adhd/clang/` (`adhd_compiler --cpp-header` / `--emit-cpp-externs`), alongside the split compiler preludes (`export_global_prelude.adhd` / `export_core_prelude.adhd`, X-macro tables, and per-header `global/**/*.adhd` / `core/**/*.adhd` preludes).
-- **Low-level `native` blocks** (permitted only where explicitly allowed outside pure `.adhd` domains): `[header] native{ ... }` and `[source] native{ ... }` at file scope, or statement-level `native(in a, mut b = this.field){ ... }` inside a function body (the author must preserve read-only `in` semantics and parallel safety inside raw C++).
+- **`native` blocks are retired and prohibited everywhere**: `[header] native{ ... }`, `[source] native{ ... }`, and statement-level `native(...){ ... }` are rejected by `adhd_compiler` (`"native"` is a prohibited top-level and statement keyword).
+- **Separate C++ boundary files + typed `extern` bindings**: Place genuine C++, OS, or third-party SDK entry/interop code in dedicated `.h`/`.cpp` files (such as `loader/main.cpp` + `loader/project_entry.h` or `logger/` C++ implementations) and bind them through checked domain `.h` headers + `extern` `.adhd` declarations imported by `core/metascript/adhd/clang/` (`adhd_compiler --cpp-header` / `--emit-cpp-externs`), alongside the split compiler preludes (`export_global_prelude.adhd` / `export_core_prelude.adhd`, X-macro tables, and per-header `global/**/*.adhd` / `core/**/*.adhd` preludes).
 
 ---
 
@@ -256,6 +256,7 @@ Notice that `.adhd` files never write `namespace` inside the source file—the t
 ## Where to Read More
 
 - [`.helper/adhd.md`](https://github.com/limztudio/NWBLot/blob/main/.helper/adhd.md) — concise authoring checklist and formatting rules.
+- [`.helper/standard.md`](https://github.com/limztudio/NWBLot/blob/main/.helper/standard.md) — C++/`.adhd` formatting, naming, and strict no-explanatory-comments rules.
 - [`docs/adhd_language_design.md`](https://github.com/limztudio/NWBLot/blob/main/docs/adhd_language_design.md) — full `.adhd` language and compiler design reference.
 - `core/metascript/adhd/` — the lexer, AST, parser, `libclang` header importer (`clang/`), split prelude/export tables (`export_global_prelude.adhd`, `export_core_prelude.adhd`), semantic analyzer, and C++ header/source code generators.
 - `pipeline/adhd_compiler/` — the standalone `adhd_compiler` executable invoked during builds.

@@ -10,7 +10,7 @@ NWBLot compiles `.adhd` code into C++ and cooks `.nwb` assets into binary data. 
 
 ### 1. `.adhd` Schemas and Data Classes
 
-Most code across `impl/`, `loader/`, `pipeline/` cook tools, `utilities/`, `CoolStuff/Testbed/`, and `tests/` (data schemas, ECS components and systems, asset cookers/codecs, UI widgets, renderer passes, and CLI/test modules, with `utilities/cli/` providing shared CLI helpers) is written in `.adhd` rather than handwritten C++.
+Most code across `impl/`, `pipeline/` cook tools, `utilities/`, `CoolStuff/Testbed/`, and `tests/` (data schemas, ECS components and systems, 3D physics, asset cookers/codecs, UI widgets, renderer passes, and CLI/test modules, with `utilities/cli/` providing shared CLI helpers) is written in `.adhd` rather than handwritten C++, and `loader/` and `logger/` pair C++ boundary files with `.adhd` modules.
 
 During the build, `adhd_compiler` (`pipeline/adhd_compiler/` and `core/metascript/adhd/`) turns each `foo.adhd` file into `foo.adhd.h` and `foo.adhd.cpp`. It automatically manages mother/root/scratch arenas without explicit `*Arena` parameters in `.adhd`, reorders class fields to save memory, decides which functions to inline, and generates binary serializers and `.nwb` asset parsers. See [ADHD Language](ADHD-Language).
 
@@ -22,7 +22,7 @@ The asset pipeline (`dependency_computer`, `asset_builder`, and `asset_gatherer`
 
 ### 3. Loader and Frame Runtime
 
-`loader` (`loader/main.adhd`) is the startup shell for NWBLot applications. When you launch an app:
+`loader` (`loader/main.cpp`, paired with `loader/project_entry.{h,adhd}`) is the startup shell for NWBLot applications. When you launch an app:
 
 1. It installs crash capture and starts logging.
 2. It creates `Core::Frame`, which owns the OS window, input, the Vulkan device (`GraphicsRuntime`), the shared CPU task scheduler (`CpuTaskScheduler`), and the GPU task scheduler (`GpuTaskScheduler`).

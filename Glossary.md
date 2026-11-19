@@ -4,9 +4,9 @@ Short, plain-language definitions of common terms and file types in NWBLot.
 
 ## Languages and File Types
 
-- **`.adhd`**: NWBLot's domain implementation and schema language used across `impl/`, `loader/`, `pipeline/` cook tools, `utilities/`, `CoolStuff/Testbed/`, and `tests/`. Compiled by `adhd_compiler` into `.adhd.h` and `.adhd.cpp` files with automatic memory arenas, field layout packing, reflection, serializers, and compiler-decided inlining. See [ADHD Language](ADHD-Language).
+- **`.adhd`**: NWBLot's domain implementation and schema language used across `impl/`, `pipeline/` cook tools, `utilities/`, `CoolStuff/Testbed/`, and `tests/`, plus `.adhd` modules paired with C++ files in `loader/` and `logger/`. Compiled by `adhd_compiler` into `.adhd.h` and `.adhd.cpp` files with automatic memory arenas, field layout packing, reflection, serializers, and compiler-decided inlining (with retired `native{}` blocks removed). See [ADHD Language](ADHD-Language).
 - **`.nwb`**: Human-readable text file used to define assets (meshes, materials, textures, shaders, models, scenes, UI skins, fonts). Parsed by `core/metascript` during asset cooking.
-- **`.nwba`**: Standalone cooked single-asset file produced by `asset_builder` before `asset_gatherer` packs it into a volume.
+- **`.nwba`**: Version-2 cooked asset artifact (`BuiltAssetFileHeader`, 64 bytes) produced by `asset_builder` before `asset_gatherer` packs it into a volume. Standalone `.nwb` cooked assets live directly under `__asset_cache/<sha1(lower(absolute path))>.nwba` and are shared across projects.
 - **`.nwbobj`**: Cached content-addressed binary object stored in the cook cache to speed up repeated cooks.
 - **`.tex`**: Raw linear UASTC compressed texture block file paired with a `.nwb` texture file. Produced by `tex_conv`.
 - **`.slang` / `.slangi`**: Slang shader source file and shared shader include file. Compiled offline to SPIR-V bytecode during cooking.

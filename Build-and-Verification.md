@@ -209,7 +209,7 @@ testbed: __exec/<platform>/<arch>/testbed/<config>/
 namesym: __exec/<platform>/<arch>/namesym/<config>/
 ```
 
-The asset builder uses the repository-local `__asset_cache/` directory. Test runtimes, captures, and other CTest artifacts live below the matching configure tree's `Testing/` directory.
+The asset builder publishes shared cooked standalone `.nwb` assets under the repository-local `__asset_cache/<sha1(lower(absolute path))>.nwba` directory (notifying via `info(...)` on cache hits) alongside object and shader cache files. Test runtimes, captures, and other CTest artifacts live below the matching configure tree's `Testing/` directory.
 
 ## Launcher
 

@@ -99,7 +99,7 @@ Frame CPU perf capture enables scheduler profiling automatically. `Perf::Collect
 - `core/task/cpu/arena_names.h`: scheduler arena identities
 - `core/task/cpu/scheduler.cpp`, `scheduler_range.cpp`, `scheduler_wait.cpp`, `scheduler_notify.cpp`, `scheduler_profile.cpp`: submission, ranges, waits, wakeups, and capture
 - `core/frame/module.h`: frame-owned CPU and GPU schedulers
-- `loader/project_entry.adhd`: `cpuTasks`, `gpuTasks`, and the project `CpuTaskScope`
+- `loader/project_entry.{h,adhd}`: `cpuTasks`, `gpuTasks`, and the project `CpuTaskScope`
 - `core/ecs/world.h`: world-owned task scope
 - `core/graphics/runtime/runtime.h`: borrowed schedulers and GPU device attach/detach
 - `core/perf/cpu_task_profile.h`: owner-thread profile drain into perf timing

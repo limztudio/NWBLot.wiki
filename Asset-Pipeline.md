@@ -41,7 +41,7 @@ flowchart TD
     Builder["2. asset_builder<br/>shader, material, texture, mesh, skeleton, model, CSG, scene"]
     Validate["Parse and validate<br/>metadata, dependencies, interfaces"]
     CompilePack["Compile and pack<br/>SPIR-V, typed material bytes, meshlets, model data"]
-    Artifacts["Standalone .nwba artifacts<br/>plus assets.list"]
+    Artifacts["Shared __asset_cache/*.nwba + project .nwba<br/>plus assets.list"]
     Gather["3. asset_gatherer publishes<br/>staged graphics volume"]
     LoaderMount["loader mounts res/graphics"]
     BinarySource["FilesystemAssetBinarySource"]
@@ -99,7 +99,7 @@ The `pipeline/` folder contains four tool executables (`adhd_compiler` written i
 
 1. **`adhd_compiler` (`pipeline/adhd_compiler/`)**: Compiles `.adhd` source files into `.adhd.h` and `.adhd.cpp` during the CMake build.
 2. **`dependency_computer` (`pipeline/dependency_computer/`)**: Finds transitive `.nwb` dependencies, including textures referenced by selected UI skins.
-3. **`asset_builder` (`pipeline/asset_builder/build.adhd`)**: Compiles `.nwb` assets into standalone `.nwba` artifacts (88-byte header with `0x4142574e` magic, version `1`, 64-byte virtual-path `NameHash`, payload size, and FNV checksum) plus an `assets.list` manifest. Roots under `impl` map to `engine/`. Other roots map to `project/`.
+3. **`asset_builder` (`pipeline/asset_builder/build.adhd`)**: Compiles `.nwb` assets into version-2 `.nwba` artifacts (64-byte `BuiltAssetFileHeader` with `0x4142574e` magic, `version = 2`, `headerSize = 64`, flags, entry count, SHA-256 input fingerprint, payload section byte size, and 64-bit FNV payload-section checksum). Standalone `.nwb` cooked assets are published directly under `__asset_cache/<sha1(lower(absolute path))>.nwba` so projects share cached cooked assets, while project-scoped `.nwba` files are written in the output directory and referenced together in `assets.list`. Already-cached standalone assets and cached shader variants notify via `info(...)`. Roots under `impl` map to `engine/`. Other roots map to `project/`.
 4. **`asset_gatherer` (`pipeline/asset_gatherer/gather.adhd`)**: Validates `.nwba` artifacts and cached `.nwbobj` objects, merges identical duplicates or registered graphics metadata via `QueryAutoCollectedAssetGatherMerge()`, writes a staged `VolumeFileSystem`, and promotes the final `graphics` volume into `res/`, attempting rollback on failure.
 
 Run the full asset pipeline from the repository root with:

@@ -20,7 +20,7 @@ The runtime does not scan source asset directories. It reads virtual paths from 
 
 ## Build-Time Publication
 
-`asset_builder` writes standalone `.nwba` artifacts and an `assets.list` manifest. `asset_gatherer` then publishes a volume through staged publication:
+`asset_builder` writes version-2 `.nwba` artifacts (standalone `.nwb` cooked assets directly under `__asset_cache/<sha1(lower(absolute path))>.nwba` and project-scoped `.nwba` files in the build output directory) plus an `assets.list` manifest referencing both. `asset_gatherer` then publishes a volume through staged publication:
 
 1. gather `.nwba` payloads and cached object payload references into a pack manifest
 2. build a staged volume in an empty staging directory
@@ -72,7 +72,7 @@ Compact paths encode asset-type hash lanes directly across a two-level directory
 
 The object file contains a small header followed by the serialized asset payload. The header records the asset type hash, payload size, payload hash, and cook-key hash. Repeated cooks reuse the same object path when the serialized bytes and cook key are unchanged. Changed payloads produce a new object path. The volume writer reads the object file back, verifies the identity against the manifest entry, and only then pushes the payload into the staged volume.
 
-Standalone builder outputs are `.nwba` files plus `assets.list`. Artifact names combine a compact hexadecimal slot with payload and cook hashes. The builder reuses byte-identical artifacts and advances past occupied slots with different contents, preserving artifacts referenced by an earlier manifest. `assets.list` contains relative filenames for only the current successful build and is published after all artifacts have been written, so failed builds leave the previous manifest intact.
+Standalone `.nwb` cooked assets are published directly under `__asset_cache/<sha1(lower(absolute path))>.nwba` so unrelated projects share cached cooked assets rather than recooking them per project; cached hits notify via `info(...)`. Project-scoped builder outputs stay in the build output directory, combining a compact hexadecimal slot with payload and cook hashes. The builder reuses byte-identical artifacts and advances past occupied slots with different contents, preserving artifacts referenced by an earlier manifest. `assets.list` lists shared `__asset_cache/*.nwba` paths alongside relative filenames for project-scoped artifacts in the current successful build and is published after all artifacts have been written, so failed builds leave the previous manifest intact. Each `.nwba` uses the version-2 `NWBA` format (`BuiltAssetFileHeader`: 64 bytes, `version = 2`, SHA-256 input fingerprint, payload section byte size, and 64-bit FNV checksum).
 
 ## Volume Segment Naming
 
@@ -149,15 +149,15 @@ flowchart LR
 
 ## Cook Cache
 
-The asset builder writes cooker cache data below the repository root:
+The asset builder shares cooker cache data across projects directly below the repository root:
 
 ```text
-__asset_cache/
+__asset_cache/<sha1(lower(absolute path))>.nwba
 ```
 
-The cache is separate from the runtime `res` output. Runtime only consumes the cooked volume.
+When a standalone asset (or cached shader bytecode variant) is already cached and up to date, `asset_builder` emits an `info(...)` notification and reuses the shared `__asset_cache/` artifact instead of cooking it again per project. The cache is separate from the runtime `res` output. Runtime only consumes the cooked volume.
 
-The cache can include registry object files and intermediate `.nwba` artifacts. These are cook acceleration artifacts, not a runtime mount format.
+In addition to shared `.nwba` standalone assets directly under `__asset_cache/`, the cache can hold registry object files (`.nwbobj`) and shader artifacts. These are cook acceleration artifacts, not a runtime mount format.
 
 ## Determinism
 

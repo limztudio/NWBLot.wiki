@@ -6,9 +6,9 @@ This page explains the main building blocks of NWBLot in plain, everyday languag
 
 ## 1. `.adhd` Language and `adhd_compiler`
 
-Instead of writing repetitive C++ boilerplate, reflection macros, and serialization code by hand, most first-party code outside `global/`, `core/`, `logger/`, and `pipeline/adhd_compiler/`—spanning `impl/`, `loader/`, `pipeline/` cook tools, `utilities/`, `CoolStuff/Testbed/`, and `tests/`—is authored in `.adhd` files.
+Instead of writing repetitive C++ boilerplate, reflection macros, and serialization code by hand, most first-party code outside `global/`, `core/`, and `pipeline/adhd_compiler/`—spanning `impl/`, `pipeline/` cook tools, `utilities/`, `CoolStuff/Testbed/`, and `tests/`, plus `.adhd` helper/entry/format modules paired with C++ files in `loader/` and `logger/`—is authored in `.adhd` files.
 
-- **What you write**: Classes, `[move_only]` resources (`MoveInto<T>`), interfaces, ECS components and systems, asset schemas (`[arena, asset("...")]` and `[arena, subsystem("...")]`), binary layouts (`[serialize]`), enums, flags, free functions, and domain `.h` + `extern` `.adhd` bindings (using the `libclang` importer rather than `native{}` blocks in pure `.adhd` domains).
+- **What you write**: Classes, `[move_only]` resources (`MoveInto<T>`), interfaces, ECS components and systems, asset schemas (`[arena, asset("...")]` and `[arena, subsystem("...")]`), binary layouts (`[serialize]`), enums, flags, free functions, and separate `.h`/`.cpp` C++ boundaries bound via domain `.h` + `extern` `.adhd` declarations (using the `libclang` importer; `native{}` blocks are retired and prohibited).
 - **What `adhd_compiler` generates**: A `<name>.adhd.h` header and `<name>.adhd.cpp` source file.
 - **What happens automatically**:
   - Arena-backed fields propagate automatically from their root or mother arena and local containers use `ScratchArena`; explicit `*Arena` type names and parameters are prohibited in `.adhd`.
@@ -76,7 +76,7 @@ NWBLot uses an **Entity-Component-System (ECS)** architecture to manage scene st
 - **System**: Logic that queries entities with specific components and updates them each frame (for example, `ModelSystem`, `MeshSkinningSystem`, `RendererSystem`, or `UiLayerSystem`).
 - **World**: The container that holds all entities, component pools, and systems, and runs system updates in parallel using `CpuTaskScheduler`.
 
-The core ECS framework in `core/ecs/` knows nothing about rendering or 3D models. All concrete scene, mesh, model, CSG, UI, and renderer components live under `impl/ecs_*`.
+The core ECS framework in `core/ecs/` knows nothing about rendering, 3D physics, or 3D models. All concrete scene, mesh, model, CSG, 3D physics, UI, and renderer components live under `impl/ecs_*` (with rigid-body physics solvers under `impl/physics/`).
 
 See [Runtime and ECS](Runtime-and-ECS).
 

@@ -60,7 +60,7 @@ Each asset type's data layout is defined in `.adhd` (such as `impl/assets_materi
 When you run `python -m launcher pipeline` (or build `testbed`), the pipeline runs three tools in order:
 
 1. **`dependency_computer`**: Collects the `.nwb` files to build and their transitive dependencies, including referenced UI skin textures.
-2. **`asset_builder`**: Parses and validates each `.nwb` file, compiles Slang shaders into SPIR-V, builds meshlets, packs material `.bind` parameters, and writes standalone `.nwba` files plus `assets.list`.
+2. **`asset_builder`**: Parses and validates each `.nwb` file, compiles Slang shaders into SPIR-V, builds meshlets, packs material `.bind` parameters, writes standalone `.nwb` cooked assets directly under `__asset_cache/<sha1(lower(absolute path))>.nwba` (notifying via `info(...)` on cache hits) plus project-scoped `.nwba` files in the output directory, and records all entries in `assets.list`.
 3. **`asset_gatherer`**: Reads the `.nwba` files, writes them into a temporary staged volume, and publishes the finished `graphics` volume into `res/`, with rollback attempted if promotion fails.
 
 ---

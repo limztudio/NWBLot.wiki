@@ -7,7 +7,7 @@ This guide shows which files to open first when exploring NWBLot, depending on w
 If you want to understand the whole engine quickly, read these files in order:
 
 1. **`.adhd` Language Guide**: [`.helper/adhd.md`](https://github.com/limztudio/NWBLot/blob/main/.helper/adhd.md) — see how NWBLot's `.adhd` files define classes, components, and asset schemas.
-2. **Loader Startup**: `loader/main.adhd` and `loader/project_entry.adhd` — see how the executable boots, mounts `res/graphics`, and calls the project.
+2. **Loader Startup**: `loader/main.cpp` and `loader/project_entry.{h,adhd}` — see how the executable boots, mounts `res/graphics`, and calls the project.
 3. **Frame Loop**: `core/frame/module.h` and `core/frame/module.cpp` — see what `Core::Frame` owns and how one frame runs from input to presentation.
 4. **Testbed Project**: `CoolStuff/Testbed/project_world_interop.adhd` and `CoolStuff/Testbed/project.adhd` — see how an application creates an ECS world, registers systems, and spawns entities.
 5. **ECS World**: `core/ecs/world.h` and `impl/ecs_scene/components.adhd` — see how entities, `.adhd` components, and systems fit together.
@@ -17,7 +17,7 @@ If you want to understand the whole engine quickly, read these files in order:
 ```mermaid
 flowchart LR
     ADHD[".helper/adhd.md<br/>.adhd language"]
-    Loader["loader/main.adhd<br/>App boot"]
+    Loader["loader/main.cpp<br/>App boot"]
     Frame["core/frame/module.h<br/>Frame loop"]
     Testbed["CoolStuff/Testbed/project.adhd<br/>World + scene setup"]
     ECS["core/ecs/world.h<br/>ECS + .adhd components"]
@@ -48,8 +48,8 @@ When you want to see how `.adhd` files are parsed, type-checked, and compiled in
 
 When you want to trace how an app starts, creates its window, and shuts down:
 
-- `loader/project_entry.adhd` — the 4 functions every project implements plus `ProjectRuntimeContext`
-- `loader/main.adhd` — crash capture, CLI parsing, `Core::Frame` creation, volume mounting, and main loop handoff
+- `loader/project_entry.{h,adhd}` — the 4 functions every project implements plus `ProjectRuntimeContext`
+- `loader/main.cpp` — crash capture, CLI parsing, `Core::Frame` creation, volume mounting, and main loop handoff (paired with `loader/crash_reporting.adhd`, `loader/resource_mount_resolver.adhd`, and `loader/runtime_constants.adhd`)
 - `core/frame/module.h` and `core/frame/module.cpp` — platform window, input, render-pass list, and per-frame tick
 - `CoolStuff/Testbed/project_world_interop.adhd` and `CoolStuff/Testbed/project.adhd` — reference project implementation
 

@@ -49,13 +49,13 @@ flowchart TD
 
 `impl/` builds concrete engine features on top of `core/` inside `namespace NWB::Impl`, authored in `.adhd` (with narrow domain-local C++/`.adhd` SDK adapters for third-party libraries such as FreeType and HarfBuzz in `impl/assets_font/` and `impl/ecs_ui/toolkit/text/`):
 
-- **Asset modules (`impl/assets_*`)**: Concrete `.adhd` schemas, offline cookers, and runtime codecs/loaders for shaders (`assets_shader`), materials (`assets_material`), textures (`assets_texture`), samplers (`assets_sampler`), meshes and skins (`assets_mesh`), skeletons (`assets_skeleton`), models (`assets_model`), CSG shapes (`assets_csg`), scenes (`assets_scene`), scene subsystems (`assets_subsystem`), fonts (`assets_font`, `assets_font_atlas`), UI skins (`assets_ui_skin`), and shared graphics volume metadata (`assets_graphics`).
-- **ECS modules (`impl/ecs_*`)**: Concrete `.adhd` components and systems for scene transforms/cameras/lights (`ecs_scene`), meshes and GPU skinning (`ecs_mesh`), skeletons (`ecs_skeleton`), models (`ecs_model`), CSG and deformable cuts (`ecs_csg`), custom UI (`ecs_ui`), and the deferred/ray-tracing renderer (`ecs_render`).
+- **Asset modules (`impl/assets_*`)**: Concrete `.adhd` schemas, offline cookers, and runtime codecs/loaders for shaders (`assets_shader`), materials (`assets_material`), textures (`assets_texture`), samplers (`assets_sampler`), meshes and skins (`assets_mesh`), skeletons (`assets_skeleton`), models (`assets_model`), CSG shapes (`assets_csg`), 3D physics (`assets_physics`), scenes (`assets_scene`), scene subsystems (`assets_subsystem`), fonts (`assets_font`, `assets_font_atlas`), UI skins (`assets_ui_skin`), and shared graphics volume metadata (`assets_graphics`).
+- **ECS modules (`impl/ecs_*`) and 3D physics (`impl/physics`)**: Concrete `.adhd` components and systems for scene transforms/cameras/lights (`ecs_scene`), meshes and GPU skinning (`ecs_mesh`), skeletons (`ecs_skeleton`), models (`ecs_model`), CSG and deformable cuts (`ecs_csg`), 3D rigid-body physics (`ecs_physics`, backed by `impl/physics/`), custom UI (`ecs_ui`), and the deferred/ray-tracing renderer (`ecs_render`).
 - **Shared engine assets (`impl/assets/graphics`)**: Engine Slang shaders (`.slang`, `.slangi`) and shared C++/Slang ABI headers (bindless heap slots, meshlet constants, push-constant layouts).
 
 ### 4. `loader/` — Common Application Shell
 
-`loader/` links with a project to build a runnable GUI application. It sets up crash handling, logging, `Core::Frame`, the mounted `graphics` volume, `AssetManager`, and `ProjectRuntimeContext`, then drives the project through `loader/project_entry.adhd`.
+`loader/` links with a project to build a runnable GUI application. It sets up crash handling, logging, `Core::Frame`, the mounted `graphics` volume, `AssetManager`, and `ProjectRuntimeContext` in `loader/main.cpp` paired with `.adhd` modules (`loader/crash_reporting.adhd`, `loader/resource_mount_resolver.adhd`, `loader/runtime_constants.adhd`), then drives the project through `loader/project_entry.h` and `loader/project_entry.adhd`.
 
 ### 5. `pipeline/`, `utilities/`, and `CoolStuff/`
 
@@ -73,7 +73,7 @@ flowchart TD
 
 ### `.adhd` First Outside Core C++ Domains
 
-Most code across `impl/`, `loader/`, `pipeline/` cook tools, `utilities/`, `CoolStuff/Testbed/`, and `tests/` is authored in `.adhd` files and registered via `nwb_target_adhd_sources` in CMake. Explicit `*Arena` type names/parameters and `NotNull` are prohibited in `.adhd`; the `.adhd` compiler automatically propagates mother/root/scratch arena bindings, reorders ordinary class fields by alignment, emits reflection metadata and binary `[serialize]` packing, and decides function inlining automatically. See [ADHD Language](ADHD-Language).
+Most code across `impl/`, `pipeline/` cook tools, `utilities/`, `CoolStuff/Testbed/`, and `tests/`—plus `.adhd` entry/helper/format modules paired with C++ boundary files in `loader/` and `logger/`—is authored in `.adhd` files and registered via `nwb_target_adhd_sources` in CMake. Retired `native{}` blocks, explicit `*Arena` type names/parameters, and `NotNull` are prohibited in `.adhd`; the `.adhd` compiler automatically propagates mother/root/scratch arena bindings, reorders ordinary class fields by alignment, emits reflection metadata and binary `[serialize]` packing, and decides function inlining automatically. See [ADHD Language](ADHD-Language).
 
 ### Namespace Ownership
 
