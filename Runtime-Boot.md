@@ -68,8 +68,8 @@ GPU crash reports are routed through a registered GPU crash sink. The Vulkan pro
 
 - graphics and the active backend
 - platform window lifecycle
-- input dispatch
-- clipboard and native text-input services
+- input dispatch (`InputDispatcher`, keyboard, pointer, and up to four polled gamepads)
+- OS services (`IClipboardService`, `ICursorService`, `IAccessibilityService`, and `ITextInputService`)
 - project update callback
 - project object arena
 - graphics object arena
@@ -142,6 +142,8 @@ The loader builds `ProjectRuntimeContext` after assets and shader archive record
 - `Core::GraphicsRuntime& graphics`
 - `Core::InputDispatcher& input`
 - `Core::IClipboardService& clipboard`
+- `Core::ICursorService& cursor`
+- `Core::IAccessibilityService& accessibility`
 - `Core::ITextInputService& textInput`
 - `Core::Alloc::GlobalArena& objectArena`
 - `Core::CpuTaskScheduler& cpuTasks`
@@ -170,7 +172,7 @@ After project startup succeeds, the loader sets a project update callback on the
 5. present the backbuffer
 6. collect timing, telemetry, and frame graph data as configured
 
-The frame does not tick the ECS world itself. The loader and frame hold no reference to the world, and `ProjectRuntimeContext` does not expose it. ECS systems advance because the project ticks the world it owns from inside the update callback (Testbed does this in `onUpdate`). The render passes registered with the frame — `MeshSkinningSystem`, `RendererSystem`, and `UiLayerSystem` — are the exception: they run in the prepare/render steps above.
+The frame does not tick the ECS world itself. The loader and frame hold no reference to the world, and `ProjectRuntimeContext` does not expose it. ECS systems advance because the project ticks the world it owns from inside the update callback (Testbed does this in `onUpdate`). The render passes registered with the frame — `MeshSkinningSystem`, `SoftBodyMeshSystem`, `RendererSystem`, and `UiLayerSystem` — are the exception: they run in the prepare/render steps above, with `PhysicsSystem` optionally contributing GPU instance-transform patches to `RendererSystem`. See [Physics and Simulation](Physics-and-Simulation).
 
 If project update returns failure or requests quit, the frame loop exits through the frame-owned shutdown path.
 

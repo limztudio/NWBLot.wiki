@@ -143,9 +143,11 @@ After wall-clock warmup, M4 snapshots timing-file EOF and waits for two valid, f
 
 For a separate M4 pixel-freeze diagnostic launch, `NWB_STRESS_FRAME_GRAPH_FILE` names the readable frame-graph JSON output, with the encoded public telemetry stream beside it at `<path>.nwbs`. The request requires `NWB_M4_PIXEL_CAPTURE_FREEZE_FRAME` and is excluded from presentation measurements. Keep it unset for ordinary paired timing runs. The snapshot records one completed frame's task assignments, packets, barrier counts, and accepted submission waits. Submission counters distinguish emitted timeline waits, same-queue elisions, duplicate merges, and inherited elisions covered by prior accepted waits. Planned tokens still conserve exactly. Its edges are public analysis edges: compiled state-seed IDs and extra compiler dependency IDs are not exported, so they cannot be reconstructed from those edges alone. Capture statistics are diagnostic evidence, not a timing qualification.
 
-### Reflection Statistics
+### Reflection and Refraction Statistics
 
 With `ReflectionSettings::diagnosticsEnabled`, the reflection readback chain publishes one completed-frame statistics record per accepted sequence, polled without waiting through `RendererSystem::tryGetLatestReflectionStatistics`. A record carries its source frame, requested mode, dimensions, requested and effective budgets, queue capacity, resource generation, and the accepted submission token including physical queue/device generation, plus eligible opaque/glass pixels, hardware candidates/rays/hits, screen attempts/accepted hits, fallback pixels, and optical-path counters (unsupported-path and exterior-eligible ratios, queries per admitted ray) that expose open-geometry terminations in stress diagnostics. Outcomes satisfy `opaquePixels + glassPixels = screenHits + hardwareHits + fallbackPixels`, and hardware rays never exceed either the effective budget or the candidate count. The reflection smoke logs each new completed sequence once and rejects stale, out-of-order, or mixed-generation samples. See [Reflections](Reflections).
+
+For camera refraction, `RendererSystem::setRefractionDiagnosticsEnabled(...)` and `tryGetLatestRefractionStatistics()` similarly toggle and read completed per-frame refraction query diagnostics. See [CSG and Transparency](CSG-and-Transparency#camera-refraction).
 
 ## Frame Graph
 

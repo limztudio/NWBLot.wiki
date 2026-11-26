@@ -10,7 +10,7 @@ NWBLot is organized from lowest-level building blocks at the bottom to projects 
 flowchart TD
     Apps["Projects & Tools<br/>CoolStuff/Testbed, pipeline/*, utilities/*"]
     Loader["Runtime Shell<br/>loader/"]
-    Impl["Engine Implementations<br/>impl/ecs_*, impl/assets_*, impl/assets/"]
+    Impl["Engine Implementations<br/>impl/ecs_*, impl/physics, impl/assets_*, impl/assets/"]
     Core["Core Engine Services<br/>core/frame, core/graphics, core/task, core/ecs, core/assets, core/filesystem, core/metascript, core/alloc"]
     Global["Global Primitives<br/>global/ (types, math, SIMD, strings, containers, Expected, OS helpers)"]
 
@@ -42,7 +42,8 @@ flowchart TD
 - **`core/ecs`**: Generic Entity-Component-System runtime (`World`, `EntityID`, `ComponentPool`, `ISystem`, `SystemScheduler`, `View`).
 - **`core/task/cpu` & `core/task/gpu`**: The shared `CpuTaskScheduler` and the `GpuTaskGraph` / `GpuTaskScheduler`.
 - **`core/graphics`**: Neutral RHI types (`core/graphics/rhi/`), compile-time backend selection (`core/graphics/backend_selection/`), `GraphicsRuntime`, and the Vulkan 1.3 implementation (`core/graphics/vulkan/`).
-- **`core/frame`**: Window creation, platform message pumping, `InputDispatcher`, and the main frame loop (`Core::Frame`).
+- **`core/os`**: Platform-neutral and per-OS clipboard (`IClipboardService`), cursor (`ICursorService`), accessibility (`IAccessibilityService`), and IME text-input (`ITextInputService`) services consumed by `Core::Frame` and UI hosts.
+- **`core/frame`**: Window creation, platform message pumping, `InputDispatcher` (keyboard, pointer, and gamepads), and the main frame loop (`Core::Frame`).
 - **`core/perf`, `core/telemetry`, `core/crash`**: CPU/GPU timing recorders, telemetry event streams, and early crash/GPU-dump packaging.
 
 ### 3. `impl/` — Concrete Assets, ECS Systems, and Engine Shaders
@@ -50,8 +51,8 @@ flowchart TD
 `impl/` builds concrete engine features on top of `core/` inside `namespace NWB::Impl`, authored in `.adhd` (with narrow domain-local C++/`.adhd` SDK adapters for third-party libraries such as FreeType and HarfBuzz in `impl/assets_font/` and `impl/ecs_ui/toolkit/text/`):
 
 - **Asset modules (`impl/assets_*`)**: Concrete `.adhd` schemas, offline cookers, and runtime codecs/loaders for shaders (`assets_shader`), materials (`assets_material`), textures (`assets_texture`), samplers (`assets_sampler`), meshes and skins (`assets_mesh`), skeletons (`assets_skeleton`), models (`assets_model`), CSG shapes (`assets_csg`), 3D physics (`assets_physics`), scenes (`assets_scene`), scene subsystems (`assets_subsystem`), fonts (`assets_font`, `assets_font_atlas`), UI skins (`assets_ui_skin`), and shared graphics volume metadata (`assets_graphics`).
-- **ECS modules (`impl/ecs_*`) and 3D physics (`impl/physics`)**: Concrete `.adhd` components and systems for scene transforms/cameras/lights (`ecs_scene`), meshes and GPU skinning (`ecs_mesh`), skeletons (`ecs_skeleton`), models (`ecs_model`), CSG and deformable cuts (`ecs_csg`), 3D rigid-body physics (`ecs_physics`, backed by `impl/physics/`), custom UI (`ecs_ui`), and the deferred/ray-tracing renderer (`ecs_render`).
-- **Shared engine assets (`impl/assets/graphics`)**: Engine Slang shaders (`.slang`, `.slangi`) and shared C++/Slang ABI headers (bindless heap slots, meshlet constants, push-constant layouts).
+- **ECS modules (`impl/ecs_*`) and 3D physics (`impl/physics`)**: Concrete `.adhd` components and systems for scene hierarchy/transforms/cameras/lights (`ecs_scene`), meshes, GPU skinning, and soft-body render meshes (`ecs_mesh`), skeletons (`ecs_skeleton`), models and child renderer sync (`ecs_model`, `ecs_model_renderer`), CSG and deformable cuts (`ecs_csg`), 3D rigid-body/soft-body/vehicle/ragdoll/articulation/fluid physics (`ecs_physics`, backed by `impl/physics/` and `impl/physics/gpu/`), custom UI and widgets (`ecs_ui`), and the deferred/ray-tracing renderer (`ecs_render`).
+- **Shared engine assets (`impl/assets/graphics`, `impl/assets/physics`)**: Engine Slang shaders (`.slang`, `.slangi`) and shared C++/Slang ABI headers (bindless heap slots, meshlet/refraction/UI effect constants, push-constant layouts, and GPU physics compute shaders/constants).
 
 ### 4. `loader/` — Common Application Shell
 

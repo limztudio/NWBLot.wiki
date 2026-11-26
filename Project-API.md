@@ -51,7 +51,7 @@ Testbed creates the initial world and its systems in the `Testbed::Project` cons
 
 - graphics runtime
 - input dispatcher
-- clipboard and native text-input services
+- clipboard, cursor, accessibility, and native text-input services
 - project object arena
 - frame-owned `CpuTaskScheduler`
 - frame-owned `GpuTaskScheduler`
@@ -79,10 +79,12 @@ The context is assembled by the loader after graphics start, cooked volume mount
 
 Testbed creates a `Core::ECS::World` using the context object arena and `cpuTasks`. It then adds these systems:
 
+- `PhysicsSystem`
 - `MeshSystem`
 - `RendererSystem`
 - `ModelSystem`
 - `MeshSkinningSystem`
+- `SoftBodyMeshSystem`
 - `UiLayerSystem`
 
 The renderer is constructed with:
@@ -92,27 +94,31 @@ The renderer is constructed with:
 - `AssetManager`
 - shader path resolver
 
-The model system is constructed with model renderer hooks, so model expansion can create renderer-facing components.
+`PhysicsSystem` is registered with `RendererSystem::setInstanceTransformPatchContributor(...)` so GPU-resident physics transforms patch renderer instances directly through the GPU task graph. See [Physics and Simulation](Physics-and-Simulation).
 
-The mesh skinning system is constructed with graphics, asset manager, the mesh system, and shader path resolver. It registers as a render pass before the main renderer, so skinned runtime mesh data is ready for renderer consumption.
+The model system is constructed with model renderer hooks (`impl/ecs_model_renderer`), so model expansion can create and sync renderer-facing components.
 
-The UI system (`UiLayerSystem`) is constructed with world, graphics, input, clipboard and text-input services, asset manager, shader path resolver, default skin reference, font references, and a `UiLayerPresentation` mode.
+The mesh skinning system (`MeshSkinningSystem`) and soft-body mesh system (`SoftBodyMeshSystem`) prepare skinned and deformable mesh payloads on the GPU/CPU before `RendererSystem` consumes them.
+
+The UI system (`UiLayerSystem`) is constructed with world, graphics, input, clipboard, cursor, accessibility, and text-input services, asset manager, shader path resolver, default skin reference, font references, and a `UiLayerPresentation` mode.
 
 ## Render Pass Registration
 
 Testbed registers render passes in this order:
 
 1. `MeshSkinningSystem`
-2. `RendererSystem`
-3. `UiLayerSystem`
+2. `SoftBodyMeshSystem`
+3. `RendererSystem`
+4. `UiLayerSystem`
 
 That order is important:
 
-- skinning updates runtime mesh buffers before scene rendering
+- skinning updates posed skeletal mesh buffers before scene rendering
+- soft-body mesh updates write deformed cloth/volumetric runtime meshes before scene rendering
 - renderer draws the scene into deferred/transparency/composite targets
 - UI prepares an independent display-linear layer that final presentation blends with mapped scene color
 
-Testbed uses `UiLayerPresentation::Scene`: the UI contributes its layer to the renderer graph and does not submit a separate backbuffer draw or presentation. Render-pass registration order establishes preparation and skinning inputs. Graph resource dependencies join the UI layer at final presentation. The output-layer contributor declares independent raster work and exact-generation consumption at accepted final presentation.
+Testbed uses `UiLayerPresentation::Scene`: the UI contributes its layer to the renderer graph and does not submit a separate backbuffer draw or presentation. Render-pass registration order establishes preparation, skinning, and soft-body inputs. Graph resource dependencies join the UI layer at final presentation. The output-layer contributor declares independent raster work and exact-generation consumption at accepted final presentation.
 
 Testbed also registers `RendererSystem` as a frame graph contributor so telemetry capture can include renderer frame-graph information.
 
@@ -120,8 +126,8 @@ Testbed also registers `RendererSystem` as a frame graph contributor so telemetr
 
 `DestroyInitialProjectWorld` validates that expected systems still exist, then:
 
-1. unregisters renderer frame graph contribution
-2. removes skinning, renderer, and UI render passes
+1. unregisters renderer frame graph contribution and the instance-transform patch contributor
+2. removes skinning, soft-body mesh, renderer, and UI render passes
 3. calls `GraphicsRuntime::waitForIdle()` and requires either a successful join or terminal device loss
 4. joins the world's CPU task scope while clearing the ECS world
 5. releases the world pointer
@@ -140,6 +146,6 @@ Do not call platform-specific quit APIs from project code or smoke-test projects
 
 ## Testbed Scene Creation
 
-During `onStartup`, Testbed loads the project start scene (`project/scenes/main`, set by `asset.start_scene` in `CoolStuff/Testbed/assets/project.nwb`) via `ActiveSceneSubsystems::loadProjectStartScene(...)` (which populates the camera, directional and point lights, ground plane, and skinned character model entities), and attaches a UI entity with a `UiPaintComponent` callback (`drawUiControls`).
+During `onStartup`, Testbed loads the project start scene (`project/scenes/main`, set by `asset.start_scene` in `CoolStuff/Testbed/assets/project.nwb`) via `ActiveSceneSubsystems::loadProjectStartScene(...)` (which binds the ten active scene subsystems and instantiates the initial female character and ground entities along with physics primitives), initializes the active Testbed physics scene mode (`Default`, `Stress`, or `Showcase`), creates the camera and lights, and attaches a UI entity with a `UiPaintComponent` callback (`drawUiControls`).
 
 The character and ground plane are model-driven. Their ECS entities contain `ModelComponent` and `RendererComponent` with typed asset references; model expansion and renderer systems do the rest.

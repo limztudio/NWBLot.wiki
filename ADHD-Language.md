@@ -137,7 +137,7 @@ f32 ComputePaddedWidth(in WidgetBox box){
 
 ### 1. Explicit Visibility on Every Class Member
 
-Inside a `class`, every field, constructor, destructor, operator, and method must start with `public`, `private`, or `protected`. C++-style `public:` section labels are not used.
+Inside an authored `class`, every field, constructor, destructor, operator, and method must start with `public`, `private`, or `protected`. C++-style `public:` section labels are not used. Members of an `extern class` default to `public` when no access specifier is written.
 
 ### 2. Single-Source Field Initialization
 
@@ -149,7 +149,7 @@ Every class field must be initialized in **one** place:
 
 ### 3. Parameter Passing Modes (`in`, `mut`, `borrow`, `cpp_ref`, `noexcept_like`)
 
-Every function, method, and lambda parameter must declare its mode (range-loop bindings follow the same `in` / `mut` modes):
+Every authored function, method, and lambda parameter must declare its mode (range-loop bindings follow the same `in` / `mut` modes; typed `extern` parameters may omit their mode, defaulting to `in`):
 
 - `in T`: read-only input (`CallTraits<T>::param_type`: value for scalars/SIMD, `const T&` for aggregates/containers).
 - `mut T`: mutable reference (`T&`).
@@ -157,7 +157,7 @@ Every function, method, and lambda parameter must declare its mode (range-loop b
 - `in cpp_ref T`: preserves a C++ `const T&` override parameter on `[cpp_flags(unwind)]` virtual SDK overrides.
 - `mut forward T` / `mut copy T` and trailing `noexcept_like(...)`: generic forwarding/owning modes and conditional exception specifications on free functions.
 
-Default parameter values are not allowed—write explicit function overloads instead (only `extern` declarations may use `= {}` placeholders).
+Authored callables prohibit default parameter values—write explicit function overloads instead. Typed `extern` declarations can represent C++ defaults with placeholders such as `= {}`, where parameters after the first default must also have defaults.
 
 ### 4. Mandatory `this.` Inside Classes
 

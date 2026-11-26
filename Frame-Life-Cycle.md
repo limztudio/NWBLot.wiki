@@ -23,7 +23,7 @@ The startup path is:
 5. create `Core::Frame`
 6. resolve the runtime resource directory and set the pipeline cache path when available
 7. call `ConfigureProjectRuntime`, then apply loader graphics options
-8. initialize frame, window, graphics, input, CPU/GPU task schedulers, and telemetry
+8. initialize frame, window, graphics, input (including keyboard, pointer, and gamepad pollers), OS services (clipboard, cursor, text input, accessibility), CPU/GPU task schedulers, and telemetry
 9. mount the cooked `graphics` volume through `IFilesystem`
 10. register asset codecs
 11. load shader archive records
@@ -89,11 +89,12 @@ During update, systems inspect components and perform work. Some systems update 
 
 Examples:
 
-- scene transform systems maintain world-space transforms
-- model systems expand model assets into renderable runtime state
+- scene transform and hierarchy systems maintain world-space transforms (`SceneHierarchySystem`)
+- physics systems step rigid bodies, constraints, characters, vehicles, ragdolls, articulations, fluids, and soft bodies, and export GPU transforms (`PhysicsSystem`, `SoftBodyMeshSystem`)
+- model systems expand model assets into renderable runtime state and sync child renderers (`ModelSystem`)
 - skinning systems update skeleton pose and GPU skinning data
 - renderer systems gather renderable state and material/mesh resources
-- UI systems update runtime controls
+- UI systems update runtime controls, text editing, accessibility trees, and cursor shapes (`UiLayerSystem`)
 
 The point of ECS update is to make current scene state explicit before render work is prepared.
 

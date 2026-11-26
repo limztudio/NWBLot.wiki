@@ -25,7 +25,7 @@ The asset pipeline (`dependency_computer`, `asset_builder`, and `asset_gatherer`
 `loader` (`loader/main.cpp`, paired with `loader/project_entry.{h,adhd}`) is the startup shell for NWBLot applications. When you launch an app:
 
 1. It installs crash capture and starts logging.
-2. It creates `Core::Frame`, which owns the OS window, input, the Vulkan device (`GraphicsRuntime`), the shared CPU task scheduler (`CpuTaskScheduler`), and the GPU task scheduler (`GpuTaskScheduler`).
+2. It creates `Core::Frame`, which owns the OS window, input (keyboard, mouse, and gamepads), OS cursor/text-input/accessibility/clipboard services, the Vulkan device (`GraphicsRuntime`), the shared CPU task scheduler (`CpuTaskScheduler`), and the GPU task scheduler (`GpuTaskScheduler`).
 3. It mounts the cooked `graphics` volume from `res/` and creates the `AssetManager`.
 4. It hands `ProjectRuntimeContext` to the application and enters the main frame loop.
 
@@ -35,7 +35,7 @@ See [Runtime Boot](Runtime-Boot) and [Frame Life Cycle](Frame-Life-Cycle).
 
 An application such as `CoolStuff/Testbed` supplies four loader entry functions. One creates a callback object with startup, update, and shutdown methods.
 
-During startup, the project creates an ECS `World` (`core/ecs/world.h`), registers systems (`MeshSystem`, `ModelSystem`, `MeshSkinningSystem`, `RendererSystem`, `UiLayerSystem`), and spawns scene entities (cameras, lights, 3D models, CSG shapes, and UI panels). Every frame, the project ticks its ECS world to update the scene. See [Project API](Project-API) and [Runtime and ECS](Runtime-and-ECS).
+During startup, the project creates an ECS `World` (`core/ecs/world.h`), registers systems (`PhysicsSystem`, `MeshSystem`, `ModelSystem`, `MeshSkinningSystem`, `SoftBodyMeshSystem`, `RendererSystem`, `UiLayerSystem`), and spawns scene entities (cameras, lights, rigid/soft bodies, 3D models, CSG shapes, and UI panels). Every frame, the project ticks its ECS world to update the scene. See [Project API](Project-API), [Runtime and ECS](Runtime-and-ECS), and [Physics and Simulation](Physics-and-Simulation).
 
 ### 5. Task-Graph Renderer
 
@@ -60,7 +60,7 @@ flowchart TD
 | --- | --- |
 | `global/` | Basic building blocks used everywhere: fixed-size numbers (`u32`, `f32`), math/SIMD, strings, containers, `Expected<T, E>`, and OS helpers. |
 | `core/` | Engine services that do not depend on a specific game: memory arenas (`alloc`), `.nwb`/`.adhd` compiler (`metascript`), virtual filesystem (`filesystem`), asset manager (`assets`), ECS (`ecs`), CPU/GPU task schedulers (`task`), window/frame (`frame`), and graphics/Vulkan (`graphics`). |
-| `impl/` | Concrete asset types (`impl/assets_*`), concrete ECS systems and components (`impl/ecs_*`), and shared engine shader/ABI files (`impl/assets/`). |
+| `impl/` | Concrete asset types (`impl/assets_*`), concrete ECS systems and components (`impl/ecs_*`), 3D CPU/GPU physics (`impl/physics`), and shared engine shader/ABI files (`impl/assets/`). |
 | `loader/` | Common startup executable shell that boots `Core::Frame` and calls into a project. |
 | `pipeline/` | Build-time tools: `adhd_compiler`, `dependency_computer`, `asset_builder`, and `asset_gatherer`. |
 | `utilities/` | Authoring tools: `fbx_to_nwb`, `tex_conv`, `font_builder`, and `ui_skin`. |

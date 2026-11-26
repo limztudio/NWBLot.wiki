@@ -40,7 +40,7 @@ See [Runtime Boot](Runtime-Boot).
 
 `Core::Frame` owns the main application loop and the core runtime services that live for the whole session:
 
-- the platform window and user input (`InputDispatcher`, clipboard, text input)
+- the platform window and user input (`InputDispatcher` for keyboard, pointer, and gamepads, plus OS clipboard, cursor, accessibility, and text-input services)
 - the graphics runtime (`GraphicsRuntime`) and active Vulkan device
 - the shared CPU thread pool (`CpuTaskScheduler`)
 - the GPU command scheduler (`GpuTaskScheduler`)
@@ -72,13 +72,13 @@ See [Project API](Project-API) and [Testbed](Testbed).
 NWBLot uses an **Entity-Component-System (ECS)** architecture to manage scene state:
 
 - **Entity**: A lightweight ID representing an object in the scene (a camera, a light, a character, a floor mesh, or a UI panel).
-- **Component**: A plain data class (usually defined in `.adhd`, such as `TransformComponent`, `CameraComponent`, `ModelComponent`, or `RendererComponent`) attached to an entity.
-- **System**: Logic that queries entities with specific components and updates them each frame (for example, `ModelSystem`, `MeshSkinningSystem`, `RendererSystem`, or `UiLayerSystem`).
+- **Component**: A plain data class (usually defined in `.adhd`, such as `TransformComponent`, `CameraComponent`, `ModelComponent`, `RigidBodyComponent`, or `RendererComponent`) attached to an entity.
+- **System**: Logic that queries entities with specific components and updates them each frame (for example, `SceneHierarchySystem`, `PhysicsSystem`, `ModelSystem`, `MeshSkinningSystem`, `SoftBodyMeshSystem`, `RendererSystem`, or `UiLayerSystem`).
 - **World**: The container that holds all entities, component pools, and systems, and runs system updates in parallel using `CpuTaskScheduler`.
 
-The core ECS framework in `core/ecs/` knows nothing about rendering, 3D physics, or 3D models. All concrete scene, mesh, model, CSG, 3D physics, UI, and renderer components live under `impl/ecs_*` (with rigid-body physics solvers under `impl/physics/`).
+The core ECS framework in `core/ecs/` knows nothing about rendering, 3D physics, or 3D models. All concrete scene, mesh, model, CSG, 3D physics, UI, and renderer components live under `impl/ecs_*` (with CPU/GPU physics solvers under `impl/physics/`).
 
-See [Runtime and ECS](Runtime-and-ECS).
+See [Runtime and ECS](Runtime-and-ECS) and [Physics and Simulation](Physics-and-Simulation).
 
 ---
 

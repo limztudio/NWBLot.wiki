@@ -69,9 +69,11 @@ Architecture support is evaluated package by package.
 
 `VulkanMemoryAllocator` is a separate top-level package. Renderer capability policy is implemented by engine code rather than by package-specific CPU architecture assumptions.
 
-## Texture Tooling
+## Texture Tooling, Compression, and Hashing
 
-`basis_universal` is built as an offline static wrapper for the encoder/transcoder sources used by `tex_conv`. Its lifted dependencies such as QOI, TinyEXR, TinyDDS, miniz, and zstd are consumed from their top-level packages. Optional integrations that are not used by the converter stay disabled.
+`basis_universal` (`nwb_vendor_basis_universal`) is built as an offline static wrapper for the encoder/transcoder sources used by `tex_conv`. Its lifted dependencies such as `jpeg_compressor` (`nwb::jpeg_compressor` scalar `jpgd` decoder), `qoi`, `tinyexr`, `tinydds`, `miniz`, and `zstd` are consumed from their top-level packages. Optional integrations that are not used by the converter stay disabled.
+
+Hashing packages are likewise flattened to top-level static libraries: `blake3` (`nwb::blake3`, portable C17 plus NEON on ARM64) and `xxhash` (`nwb::xxhash`, compiled with `NWB_XXHASH_` prefix and shared by `zstd` and engine consumers instead of nested copies).
 
 ## Compiler And Header Ingestion
 

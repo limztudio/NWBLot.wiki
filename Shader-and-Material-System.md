@@ -24,7 +24,8 @@ Shared engine shader assets live under `impl/assets/graphics`, including:
 - refractive caustic producer, geometry downsample, and resolve shaders
 - BVH build/sort shaders
 - skinning compute shaders
-- custom UI raster/output shaders (`impl/assets/graphics/ui/`: `vs`/`ps` plus `output_vs`/`output_ps`, with glyph SDF/coverage helpers)
+- custom UI raster/output shaders and effect ABI (`impl/assets/graphics/ui/`: `vs`/`ps`, `output_vs`/`output_ps`, `effect_records.h`, glyph SDF/coverage helpers)
+- GPU physics compute shaders (`impl/assets/physics/` for broadphase, LBVH, narrowphase, contact/joint/island solvers, GPU-resident step, subsystems, spatial queries, and render-transform export; see [Physics and Simulation](Physics-and-Simulation))
 - shared CPU/GPU macro headers
 
 ## Shader Metadata

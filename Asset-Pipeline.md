@@ -88,10 +88,11 @@ A `texture asset;` `.nwb` file pairs with a same-directory, same-basename `.tex`
 - **Skin (`impl/assets_mesh/skin_types.adhd`)**: Binds a mesh and a skeleton with 4-influence vertex weights and inverse bind matrices.
 - **Model (`impl/assets_model/types.adhd`)**: Composes named `skeletons`, `static_meshes`, and `skinned_meshes`. Skinned model objects reference a `Skin` and local skeleton name (omitting duplicate `mesh` fields because the `Skin` owns the mesh reference).
 
-## CSG Shape, Scene, and Subsystem Assets
+## CSG, Physics, Scene, and Subsystem Assets
 
 - **CSG Shapes (`impl/assets_csg/shape_id.adhd`)**: Built-in shapes (`engine/csg/plane`, `engine/csg/box`, `engine/csg/sphere`, `engine/csg/capsule`) receive deterministic GPU shape IDs derived from their canonical names and emit generated shader evaluation includes.
-- **Scenes & Subsystems (`impl/assets_scene/`, `impl/assets_subsystem/`)**: Scene assets compose entity component assets (`[arena, asset("...")]` classes implementing `IComponent` in `impl/assets_scene/component_binary.adhd`) and modular subsystem assets (`[arena, subsystem("...")]` classes).
+- **Physics Assets (`impl/assets_physics/`)**: Cook physics materials (`physics_material`), collision layer matrices (`collision_layer_matrix`), convex/compound hulls (`convex_hull`, `compound_hull`), collision BVH meshes (`collision_mesh`), heightfields (`heightfield`), `PhysicsSubsystem`, and 13 physics component assets.
+- **Scenes & Subsystems (`impl/assets_scene/`, `impl/assets_graphics/`, `impl/assets_subsystem/`)**: Scene and entity roots (`scene`, `entity`) compose `IComponent` asset records across `impl/assets_scene/`, `impl/assets_graphics/`, and `impl/assets_physics/`, plus modular subsystem assets (`[arena, subsystem("...")]` classes).
 
 ## Pipeline Tools in `pipeline/`
 

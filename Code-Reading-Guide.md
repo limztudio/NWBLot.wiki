@@ -58,22 +58,31 @@ When you want to trace how an app starts, creates its window, and shuts down:
 When you want to see how scene objects and animated characters work:
 
 - `core/ecs/world.h`, `core/ecs/system.h`, `core/ecs/query.h` — generic ECS world, system dependencies, and parallel views
-- `impl/ecs_scene/components.adhd`, `camera_types.adhd`, `lighting_types.adhd` — transform, camera, and light components
-- `impl/ecs_model/components.adhd` and `impl/ecs_model/system.adhd` — expanding `ModelComponent` into mesh and skeleton entities
+- `impl/ecs_scene/component_types.adhd`, `components.adhd`, `hierarchy.adhd`, `camera_types.adhd`, `lighting_types.adhd` — transform, local-transform/parent/name hierarchy (`SceneHierarchySystem`), camera, and light components
+- `impl/ecs_model/components.adhd`, `impl/ecs_model/system.adhd`, and `impl/ecs_model_renderer/` — expanding `ModelComponent` into mesh and skeleton entities and syncing child renderer/material components
 - `impl/ecs_skeleton/components.adhd` — skeleton pose and joint palette components
-- `impl/ecs_mesh/components.adhd` and `impl/ecs_mesh/skinning/` — runtime mesh registration and GPU compute skinning
+- `impl/ecs_mesh/components.adhd`, `impl/ecs_mesh/skinning/`, and `impl/ecs_mesh/soft_body/` — runtime mesh registration, GPU compute skinning, and dynamic soft-body mesh updates
 
-### 4. Custom UI Toolkit (`impl/ecs_ui`)
+### 4. Physics and Simulation (`impl/physics`, `impl/ecs_physics`, `impl/assets_physics`)
+
+When you want to trace rigid-body, GPU-accelerated, and subsystem physics:
+
+- `impl/physics/types.adhd` and `impl/physics/world.adhd` — `PhysicsWorld`, `WorldDef`, bodies, shapes, joints, spatial queries, and explosions
+- `impl/physics/character_controller.adhd`, `vehicle.adhd`, `ragdoll.adhd`, `buoyancy.adhd`, `articulation.adhd`, `soft_body.adhd`, `fracture.adhd`, `vhacd.adhd`, `snapshot.adhd` — simulation subsystems, fracturing, convex decomposition, and deterministic state snapshots
+- `impl/physics/gpu/gpu_dispatcher.adhd` and `impl/assets/physics/` — Vulkan compute island/resident solver, LBVH broadphase, GPU spatial queries, and direct render-transform export
+- `impl/ecs_physics/components.adhd`, `subsystem_components.adhd`, `system.adhd`, and `debug_draw.adhd` — `PhysicsSystem`, ECS physics components, CSG collider rebuilds, and debug visualization
+
+### 5. Custom UI Toolkit (`impl/ecs_ui`)
 
 When you want to inspect the retained/immediate UI layer and widgets:
 
-- `impl/ecs_ui/components.adhd`, `impl/ecs_ui/layer_types.adhd`, `impl/ecs_ui/edit_types.adhd`, `impl/ecs_ui/clipboard_types.adhd`, `impl/ecs_ui/skin_selection.adhd` — UI ECS components and layer settings
-- `impl/ecs_ui/layer_system.adhd` — `UiLayerSystem` input routing, text editing, and render pass integration
-- `impl/ecs_ui/toolkit/id.adhd`, `impl/ecs_ui/toolkit/paint.adhd`, `impl/ecs_ui/toolkit/paint_types.adhd`, `impl/ecs_ui/toolkit/layout/types.adhd`, `impl/ecs_ui/toolkit/layout/validation.adhd` — UI element IDs, paint commands, and layout math
-- `impl/ecs_ui/toolkit/input/event_types.adhd`, `impl/ecs_ui/toolkit/input/control.adhd`, `impl/ecs_ui/toolkit/input/pointer.adhd`, `impl/ecs_ui/toolkit/input/popup.adhd`, `impl/ecs_ui/toolkit/input/commands.adhd`, `impl/ecs_ui/toolkit/input/input.adhd`, `impl/ecs_ui/toolkit/input/router.adhd` — input contracts, pointer hit-testing, active control capture, keyboard focus, and nested popup stacks
-- `impl/ecs_ui/toolkit/widgets/*.adhd` — widget geometry and style schemas (including `window_geometry.adhd`, `window_style.adhd`, `style.adhd`, combo, list, edit box, slider, scrollbar, progress, radio group, image, popup, tooltip)
+- `impl/ecs_ui/components.adhd` (`UiPaintComponent`), `impl/ecs_ui/layer_types.adhd`, `impl/ecs_ui/edit_box_host.adhd`, `impl/ecs_ui/clipboard_types.adhd`, `impl/ecs_ui/skin_selection.adhd` — UI ECS component, edit-box host, and layer settings
+- `impl/ecs_ui/layer_system.adhd` — `UiLayerSystem` pointer/keyboard/gamepad routing, text editing, accessibility/cursor integration, and render pass integration
+- `impl/ecs_ui/toolkit/id.adhd`, `impl/ecs_ui/toolkit/paint.adhd`, `impl/ecs_ui/toolkit/paint_path.adhd`, `impl/ecs_ui/toolkit/paint_effects.adhd`, `impl/ecs_ui/toolkit/paint_types.adhd`, `impl/ecs_ui/toolkit/layout/` — UI element IDs, vector paths, gradients/shadows/blurs/analytic clips, and layout math
+- `impl/ecs_ui/toolkit/input/` — input contracts, pointer hit-testing, spatial focus traversal, `GamepadNavigationAdapter` (`gamepad.adhd`), active control capture, and nested popup stacks
+- `impl/ecs_ui/toolkit/widgets/` — immediate/retained widget builders and style schemas (buttons, checkboxes, radio groups, sliders, spin boxes, progress bars, combos, search combos, lists, trees, tables, scroll areas, collapsible headers, tab bars, splitters, dock spaces, modal dialogs, menus, toolbars, status bars, toasts, color pickers, drag/drop, hyperlinks, rich text, plots/canvases, edit boxes, text areas, tooltips)
 
-### 5. Assets, Cooking, and Mounted Volumes
+### 6. Assets, Cooking, and Mounted Volumes
 
 When you want to see how `.nwb` files are cooked and loaded:
 
@@ -81,9 +90,9 @@ When you want to see how `.nwb` files are cooked and loaded:
 - `core/filesystem/filesystem.h`, `factory.h`, `volume_file_system.h`, `volume_staging.h` — virtual filesystem and segmented volumes
 - `core/assets/volume/` — `.nwba` artifacts, `.nwbobj` cook cache, pack manifest, and volume writer
 - `pipeline/dependency_computer/`, `pipeline/asset_builder/`, `pipeline/asset_gatherer/` — the pipeline executables
-- `impl/assets_shader/`, `impl/assets_material/`, `impl/assets_texture/`, `impl/assets_mesh/`, `impl/assets_skeleton/`, `impl/assets_model/`, `impl/assets_csg/`, `impl/assets_scene/`, `impl/assets_subsystem/`, `impl/assets_font/`, `impl/assets_font_atlas/`, `impl/assets_ui_skin/` — per-asset schemas (`.adhd`), cookers, and runtime loaders
+- `impl/assets_shader/`, `impl/assets_material/`, `impl/assets_texture/`, `impl/assets_sampler/`, `impl/assets_mesh/`, `impl/assets_skeleton/`, `impl/assets_model/`, `impl/assets_csg/`, `impl/assets_physics/`, `impl/assets_scene/`, `impl/assets_subsystem/`, `impl/assets_font/`, `impl/assets_font_atlas/`, `impl/assets_ui_skin/`, `impl/assets_graphics/` — per-asset schemas (`.adhd`), cookers, and runtime loaders
 
-### 6. Renderer, GPU Task Graph, and Vulkan Backend
+### 7. Renderer, GPU Task Graph, and Vulkan Backend
 
 When you want to understand frame rendering, shaders, or Vulkan execution:
 

@@ -221,7 +221,8 @@ Main inputs:
 
 - scene camera and light components
 - transform components
-- mesh/model/skinning ECS components
+- mesh/model/skinning/soft-body ECS components and runtime mesh providers
+- optional `IGpuTaskGraphInstanceTransformPatchContributor` (such as `PhysicsSystem` for GPU-resident rigid-body transforms)
 - material assets
 - shader assets
 - material instance overrides
@@ -245,7 +246,8 @@ Main outputs:
 Testbed registers render passes in this order:
 
 1. `MeshSkinningSystem`
-2. `RendererSystem`
-3. `UiLayerSystem`
+2. `SoftBodyMeshSystem`
+3. `RendererSystem`
+4. `UiLayerSystem`
 
-The renderer receives skinned runtime mesh data after the skinning pass has updated it. Testbed's scene UI prepares an independent layer. Graph dependencies join it with mapped scene color in the renderer's terminal presentation pass.
+The renderer receives skinned and soft-body runtime mesh data after `MeshSkinningSystem` and `SoftBodyMeshSystem` update it, plus optional GPU instance-transform patches from `PhysicsSystem`. Testbed's scene UI prepares an independent layer. Graph dependencies join it with mapped scene color in the renderer's terminal presentation pass.

@@ -1,17 +1,19 @@
 # Testbed
 
-The Testbed is the current executable project using NWBLot. Its application classes and helpers, including `Testbed::Project`, live in the `Testbed` namespace set by `CoolStuff/Testbed/CMakeLists.txt`. The four loader adapters remain in `NWB`. It links the loader/runtime pieces, scene/model/mesh/skinning/render/UI ECS systems, material/shader/mesh/model/skeleton assets, and the cooked engine/project assets.
+The Testbed is the current executable project using NWBLot. Its application classes and helpers, including `Testbed::Project`, live in the `Testbed` namespace set by `CoolStuff/Testbed/CMakeLists.txt`. The four loader adapters remain in `NWB`. It links the loader/runtime pieces, scene/model/mesh/skinning/soft-body/physics/render/UI ECS systems, material/shader/mesh/model/skeleton/physics assets, and the cooked engine/project assets.
 
 It is a useful reference for how a project should use the loader and ECS runtime because it exercises:
 
 - project callback API
-- initial world creation
-- render pass registration
+- initial world creation and destruction
+- render pass registration (`MeshSkinningSystem`, `SoftBodyMeshSystem`, `RendererSystem`, `UiLayerSystem`)
+- 3D rigid-body/subsystem CPU and GPU physics (`PhysicsSystem` + `PhysicsDebugDrawOptions`)
+- direct GPU transform patching (`setInstanceTransformPatchContributor`)
 - cooked volume loading
 - shader archive resolution
 - typed model/material references
-- skinned mesh rendering
-- custom UI (paint callbacks over `impl/ecs_ui/toolkit` + `impl/ecs_ui`)
+- skinned and soft-body mesh rendering
+- custom UI (5-tab physics/inspection UI plus widget galleries over `impl/ecs_ui/toolkit` + `impl/ecs_ui`)
 - smoke-test window capture
 
 ## Build and run
@@ -25,39 +27,32 @@ python -m launcher testbed --config opt
 
 Both commands select the matching preset, configure when needed, and build Testbed with its pipeline and asset dependencies. `--build-only` stops before starting Testbed. The project owns `CoolStuff/Testbed/launch.py`; the root launcher discovers it through `CoolStuff/launch.py`. To build several targets or all targets, use `python -m launcher build <targets...>`. See [Build and Verification](Build-and-Verification) for architecture, domain, custom directory, and test controls.
 
-## Startup Scene
+## Startup Scene and Physics Scene Modes
 
-At startup, `Project::onStartup()` loads the project start scene (`project/scenes/main`, set by `asset.start_scene` in `CoolStuff/Testbed/assets/project.nwb`) via `ActiveSceneSubsystems::loadProjectStartScene(...)`, which instantiates from `CoolStuff/Testbed/assets/scenes/main.nwb`:
+At startup, `Project::onStartup()` loads the project start scene (`project/scenes/main`, set by `asset.start_scene` in `CoolStuff/Testbed/assets/project.nwb`) via `ActiveSceneSubsystems::loadProjectStartScene(...)`, which binds ten modular subsystems (`renderer`, `mesh`, `deferred`, `bvh`, `shadow`, `gi`, `reflection`, `skinning`, `ui`, `physics`) and instantiates initial entities from `CoolStuff/Testbed/assets/scenes/main.nwb`:
 
-- 45-degree directional light
-- point light
-- female skinned character
-- white ground plane
+- female skinned character (`project/characters/female/model` + `project/materials/mat_skinned_uv`)
+- white ground plane (`project/meshes/ground_plane/model` + `project/materials/mat_white_opaque`)
+- physics box and sphere primitives (`physics_box`, `physics_sphere`)
 
-`Project::onStartup()` also creates:
+`Project::onStartup()` also sets up directional and point lighting, spawns the active Testbed physics scene (`Default`, `Stress`, or `Showcase` via `TestbedPhysicsSceneMode`), creates the active camera, and attaches the custom UI entity (`NWB Testbed`):
 
-- active camera
-- custom UI window (`NWB Testbed` window with renderer/character notes plus widget galleries)
+- **`Default`**: stacked boxes/tower and rigid spheres over the ground plane.
+- **`Stress`**: multi-body and constrained-joint dynamic simulation workload.
+- **`Showcase`**: demonstrates character controller (`CharacterControllerComponent`), vehicle (`VehicleComponent`), ragdoll (`RagdollComponent`), buoyancy fluid volume (`FluidVolumeComponent`) and force field (`ForceFieldComponent`), reduced-coordinate articulation (`ArticulationComponent`), cloth/soft body (`SoftBodyComponent`), sensors, joints, and multiple shape types.
 
-The active camera starts at `1280x900` default client size and looks back toward the model. The directional light uses a 45-degree pitch/yaw setup. The point light provides a cool fill from above/right.
-
-The main scene asset references are:
-
-- character model: `project/characters/female/model`
-- character material: `project/materials/mat_skinned_uv`
-- ground plane model: `project/meshes/ground_plane/model`
-- ground plane material: `project/materials/mat_white_opaque`
-
-The character and ground are model-driven ECS entities. Each owner entity has a `ModelComponent` and a `RendererComponent`; the model system expands the underlying static/skinned objects.
+See [Physics and Simulation](Physics-and-Simulation) for the underlying simulation and subsystem contracts.
 
 ## World Systems
 
 Testbed creates and verifies these systems:
 
+- `PhysicsSystem` (registered with `RendererSystem::setInstanceTransformPatchContributor`)
 - `MeshSystem`
 - `RendererSystem`
 - `ModelSystem`
 - `MeshSkinningSystem`
+- `SoftBodyMeshSystem`
 - `UiLayerSystem`
 
 These systems are bootstrap requirements. World creation checks allocation and the shader resolver, then creates these systems. If scene entity creation fails, `onStartup` logs the failure and returns false so the loader stops startup.
@@ -65,33 +60,43 @@ These systems are bootstrap requirements. World creation checks allocation and t
 Render pass order:
 
 1. `MeshSkinningSystem`
-2. `RendererSystem`
-3. `UiLayerSystem`
+2. `SoftBodyMeshSystem`
+3. `RendererSystem`
+4. `UiLayerSystem`
 
 `RendererSystem` is also registered as a frame graph contributor.
 
 ## Controls
 
-Camera controls are project-level state:
+Project controls cover camera navigation, physics interaction, and character/vehicle driving (`TestbedControlMode`: `Camera`, `Character`, `Vehicle`; `TestbedCameraMode`: `Fly`, `Chase`, `Orbit`):
 
-- `W/S`: forward/back
-- `A/D`: left/right
-- `Shift`: speed boost
-- right mouse drag: mouse look
+- `W/S`, `A/D`, `Q/E`: move / strafe / vertical fly movement (or drive/move character and vehicle in those control modes)
+- `Shift`: speed boost in `Fly` camera mode
+- Right mouse drag: look / orbit
+- Mouse wheel: adjust grab distance while holding an object, orbit distance in `Chase`/`Orbit` mode, or `Fly` speed scale
+- Left click / drag: ray-pick entities, soft-body particles, ragdoll bones, or articulation links and manipulate 3D translation gizmo axes
+- `Tab`: cycle control mode (`Camera` -> `Character` -> `Vehicle`)
+- `Space`: pause/resume physics simulation (or character action / handbrake outside `Camera` mode when UI does not capture keyboard)
+- `.` (Period): advance a single fixed physics step
+- `R`: reset active physics scene
+- `F`: shoot a projectile body forward from the camera
+- `G`: trigger a radial explosion
+- `F1`: toggle `PhysicsDebugDraw` wireframe overlay
+- `F5` / `F9`: save and restore deterministic `PhysicsWorld` snapshots
 
-The Testbed displays the selected mesh-processing path. The same authored mesh contract supplies native mesh rendering, eligible persistent indexed raster, or compute-emulated compute-plus-raster draws.
-
-Project camera input yields to the UI when `UiLayerSystem::wantsKeyboard()`/`wantsPointer()` report capture. This prevents fly-camera movement while the user interacts with UI controls.
+Project camera and gameplay inputs yield to the UI when `UiLayerSystem::wantsKeyboard()` / `wantsPointer()` report capture. The Testbed displays the selected mesh-processing path (`VK_EXT_mesh_shader`, persistent `VertexIndexed`, or compute emulation).
 
 ## UI
 
-The Testbed UI is an ECS `UiPaintComponent` with a paint callback (`drawUiControls` in `CoolStuff/Testbed/`). The main window shows:
+The Testbed UI is an ECS `UiPaintComponent` with a paint callback (`drawUiControls` in `CoolStuff/Testbed/`). The main `NWB Testbed` window uses five tabs (`TestbedUiTab`):
 
-- renderer path note
-- character note
+- **`Sim`**: physics scene/backend/timing stats, sparklines, scene mode selector (`Default`, `Stress`, `Showcase`), backend selector (`Hybrid`, `CpuOnly`, `GpuFull`), pause/step/reset, and snapshot save/load.
+- **`Dbg`**: `PhysicsDebugDrawOptions` toggles (shapes, AABBs, broadphase/BVH trees, contacts, impulses, joints, islands, color modes, labels, and subsystem debug overlays).
+- **`Spn`**: interactive spawner for rigid shapes (`Box`, `Sphere`, `Capsule`, `Cylinder`, `Cone`, `Stack`, `Barrel`), `SoftBody`, `Ragdoll`, `Articulation`, `Character`, and `Vehicle`.
+- **`Prm`**: runtime physics world/solver settings (gravity, substeps, iterations, interpolation, LBVH/GPU resident toggles).
+- **`Ins`**: selected entity inspector (transform, wake/enable/body-type/bullet toggles, gravity scale, impulses, delete, camera focus).
 
-with further widget galleries (combo/list/edit/image/popup/slider/radio/progress/skin-preview) beside it.
-Scene and UI gallery constants live in `CoolStuff/Testbed/scene_constants.adhd` and `CoolStuff/Testbed/ui_gallery_constants.adhd`. Combo, list, nested-popup, popup-tools, and search-combo galleries are backed by `ui_skin_preview.adhd`, `ui_gallery_interop.adhd`, and `ui_gallery_layout.adhd`; numeric-edit and text-area galleries cover the remaining input widgets.
+Alongside the main panel sit widget galleries covering combos, search combos, lists, nested popups, numeric integer/float spin and edit boxes, multiline text areas, sliders, radio groups, progress bars, tables/trees/tabs/plots/dock/effects, and `UiSkinPreview` (`ui_skin_preview.adhd`, `ui_gallery_interop.adhd`, `ui_gallery_layout.adhd`, `scene_constants.adhd`, `ui_gallery_constants.adhd`).
 
 The UI system follows the scene renderer in the render pass list and uses `UiLayerPresentation::Scene`. It prepares an independent display-linear layer. The renderer graph joins that layer with mapped scene color in final presentation rather than issuing a second backbuffer draw. The layer is frozen before recording.
 
@@ -108,7 +113,7 @@ The Testbed target automatically cooks assets when `nwb_asset_builder` is availa
 
 The output is written to the runtime `res` directory. The runtime loader then mounts the cooked `graphics` volume from that directory.
 
-The Testbed executable links asset modules with whole-archive linkage for mesh, skeleton, model, material, and shader assets so auto-registration can provide the needed codecs.
+The Testbed executable links asset modules with whole-archive linkage for mesh, skeleton, model, material, shader, texture, font, font atlas, UI skin, sampler, subsystem, scene, graphics, and physics assets so auto-registration can provide the needed codecs.
 
 ## Platform-Sensitive Feature Selection
 

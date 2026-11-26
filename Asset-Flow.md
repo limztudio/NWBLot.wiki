@@ -51,7 +51,7 @@ You create or import source assets under an asset root:
 - `impl/assets` — shared engine shaders, samplers, and built-in CSG shapes (`engine/...` virtual paths).
 - `CoolStuff/Testbed/assets` (or `tests/smoke/assets`) — project models, materials, textures, shaders, and UI assets (`project/...` virtual paths).
 
-Each asset type's data layout is defined in `.adhd` (such as `impl/assets_material/types.adhd`, `impl/assets_mesh/payload_types.adhd`, `impl/assets_model/types.adhd`, `impl/assets_scene/component_binary.adhd`, and `impl/assets_subsystem/types.adhd`). A `[serialize]` class can generate binary serialization, `.nwb` parsing, and `AssetRef<T>` dependency collection. Asset and subsystem classes use their own `[arena, asset("...")]` and `[arena, subsystem("...")]` contracts. See [ADHD Language](ADHD-Language).
+Each asset type's data layout is defined in `.adhd` (such as `impl/assets_material/types.adhd`, `impl/assets_mesh/payload_types.adhd`, `impl/assets_model/types.adhd`, `impl/assets_scene/component_binary.adhd`, `impl/assets_graphics/components.adhd`, `impl/assets_physics/`, and `impl/assets_subsystem/types.adhd`). A `[serialize]` class can generate binary serialization, `.nwb` parsing, and `AssetRef<T>` dependency collection. Asset and subsystem classes use their own `[arena, asset("...")]` and `[arena, subsystem("...")]` contracts. See [ADHD Language](ADHD-Language).
 
 ---
 
@@ -86,7 +86,8 @@ When an ECS system or the renderer needs an asset:
 3. `AssetManager` reads the cooked bytes from the mounted `IFilesystem` and uses the registered codec in `AssetRegistry` to deserialize the typed C++/`.adhd` asset object.
 4. Subsystems turn those loaded assets into runtime state:
    - **`ModelSystem`** expands a `Model` asset into child entities with mesh, skinning, and skeleton components.
-   - **`MeshSystem` & `MeshSkinningSystem`** upload meshlet buffers and run GPU compute skinning.
+   - **`MeshSystem`, `MeshSkinningSystem`, & `SoftBodyMeshSystem`** upload meshlet buffers, run GPU compute skinning, and generate deformed soft-body meshes.
+   - **`PhysicsSystem`** loads `PhysicsSubsystem`, physics materials, collision layer matrices, convex/compound hulls, collision meshes, and heightfields into `PhysicsWorld`.
    - **`RendererSystem`** uploads textures, samplers, and typed material bytes into the global [Bindless Descriptor Heap](Bindless-Descriptor-Heap) and draws the scene.
 
 ## Where to Go Next

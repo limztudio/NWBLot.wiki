@@ -153,7 +153,9 @@ Common expansion components:
 
 This approach keeps authored composition in assets while allowing renderer and skinning systems to operate on simple component sets.
 
-The model system separates expansion from per-frame transform maintenance. `prepare` synchronizes model runtimes and creates or removes spawned model objects; `update` refreshes model object transforms and static mesh attachments. Projects that create model entities during startup can call `syncModelRuntimes` immediately to make expanded objects available before the first render.
+The model system separates expansion from per-frame transform maintenance. `prepare` synchronizes model runtimes and creates or removes spawned model objects; `update` refreshes model object transforms and static mesh attachments. Projects that create model entities during startup can call `syncModelRuntimes` immediately to make expanded objects available before the first render. Paired renderer hooks in `impl/ecs_model_renderer` sync child `RendererComponent` and `MaterialInstanceComponent` overrides from owner entities.
+
+`SoftBodyMeshSystem` (`impl/ecs_mesh/soft_body/system.adhd`) is a sibling `IRenderPass` and `IRuntimeMeshProvider` for deformable soft-body entities (`SoftBodyComponent`), building updated vertex/normal/tangent/bound streams for `RendererSystem` before rendering. See [Physics and Simulation](Physics-and-Simulation).
 
 ## Mesh System
 

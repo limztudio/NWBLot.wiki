@@ -23,12 +23,12 @@ Short, plain-language definitions of common terms and file types in NWBLot.
 - **Virtual Path**: The logical runtime name of an asset inside a cooked volume, such as `engine/graphics/mesh/shared_ms` or `project/characters/female/model`.
 - **`AssetRef<T>`**: A typed handle to an asset identified by its virtual path (`Name`) and asset type.
 - **Scene Subsystem Asset (`[arena, subsystem("...")]`)**: A modular slice of scene data (such as environment or subsystem configuration) referenced by a `Scene` asset.
-- **Component Asset**: An `[arena, asset("...")]` class implementing `IComponent` in `impl/assets_scene/component_binary.adhd`. It applies authored component data to an entity when the scene loads.
+- **Component Asset**: An `[arena, asset("...")]` class implementing `IComponent` across `impl/assets_scene/component_binary.adhd`, `impl/assets_graphics/components.adhd`, and `impl/assets_physics/components.adhd`. It applies authored component data to an entity when the scene loads.
 
 ## Runtime and ECS Terms
 
 - **Loader (`loader/`)**: The startup shell that initializes crash reporting, logging, `Core::Frame`, the Vulkan device, the mounted `graphics` volume, and the project callbacks.
-- **`Core::Frame`**: The central runtime object that owns the OS window, input, `GraphicsRuntime`, `CpuTaskScheduler`, `GpuTaskScheduler`, telemetry, and the main frame loop.
+- **`Core::Frame`**: The central runtime object that owns the OS window, input, OS services (clipboard, cursor, text input, accessibility), `GraphicsRuntime`, `CpuTaskScheduler`, `GpuTaskScheduler`, telemetry, and the main frame loop.
 - **`ProjectRuntimeContext`**: The bundle of engine services passed to project code (`CoolStuff/Testbed`) at startup.
 - **ECS (`Core::ECS::World`)**: Entity-Component-System container where **entities** are IDs, **components** are pure data structs (mostly authored in `.adhd`), and **systems** are update passes that process matching entities.
 - **`Name`**: A hashed string identifier (`StringHash`) used for fast comparisons and lookups across assets, arenas, and shaders.

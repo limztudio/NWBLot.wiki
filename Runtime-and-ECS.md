@@ -29,28 +29,29 @@ When a project ticks its world (`world.tick(delta)`):
 
 ### 1. Scene (`impl/ecs_scene`)
 
-Defined in `impl/ecs_scene/components.adhd`, `camera_types.adhd`, `lighting_types.adhd`, and `view_types.adhd`:
+Defined in `impl/ecs_scene/component_types.adhd`, `components.adhd`, `hierarchy.adhd`, `camera_types.adhd`, `lighting_types.adhd`, and `view_types.adhd`:
 
-- **`TransformComponent`**: Local position, rotation, scale, optional parent entity, and world matrix.
-- **`CameraComponent` & `ActiveCameraComponent`**: Projection settings (FOV, near/far planes) and active camera selection. The renderer reads camera state from these components, not from player input state.
+- **`TransformComponent`**, **`LocalTransformComponent`**, **`SceneParentComponent`**, & **`SceneEntityNameComponent`**: Store world-space transforms, local offsets relative to a parent entity (`inheritScale`), and runtime/scoped names. **`SceneHierarchySystem`** (`hierarchy.adhd`) resolves parent-to-child world transforms and prevents cycles.
+- **`CameraComponent` & `ActiveCameraComponent`**: Projection settings (FOV, near/far planes, aspect ratio) and active camera selection. The renderer reads camera state from these components, not from player input state.
 - **`LightComponent`**: Directional, point, and spot light properties, shadow/caustic slots, and soft-shadow source radius / angular radius.
 
-### 2. Mesh and Skinning (`impl/ecs_mesh`, `impl/ecs_skeleton`)
+### 2. Mesh, Skinning, and Soft-Body Meshes (`impl/ecs_mesh`, `impl/ecs_skeleton`)
 
-Defined in `impl/ecs_mesh/components.adhd`, `impl/ecs_mesh/runtime/types.adhd`, `impl/ecs_mesh/skinning/submission_state.adhd`, and `impl/ecs_skeleton/components.adhd`:
+Defined in `impl/ecs_mesh/components.adhd`, `impl/ecs_mesh/runtime/types.adhd`, `impl/ecs_mesh/skinning/`, `impl/ecs_mesh/soft_body/`, and `impl/ecs_skeleton/components.adhd`:
 
 - **`MeshComponent`**: Attaches a `Mesh` asset or runtime mesh handle to an entity.
 - **`SkeletonPoseComponent` & `SkeletonJointPaletteComponent`**: Hold local joint poses and skinning matrices (linear blend or dual quaternion).
 - **`SkinnedMeshBindingComponent`**: Links a skinned entity to its `Skin` asset and skeleton entity.
 - **`MeshSystem`**: Tracks static and skinned runtime mesh handles and GPU buffers.
 - **`MeshSkinningSystem`**: Runs as a render pass before `RendererSystem` to deform skinned vertices and update meshlet bounds on the GPU.
+- **`SoftBodyMeshSystem`** (`impl/ecs_mesh/soft_body/system.adhd`): Implements `IRenderPass` and `IRuntimeMeshProvider` to build deformed cloth and volumetric soft-body runtime meshes for `SoftBodyComponent` entities before rendering.
 
-### 3. Model Expansion (`impl/ecs_model`)
+### 3. Model Expansion and Renderer Sync (`impl/ecs_model`, `impl/ecs_model_renderer`)
 
-Defined in `impl/ecs_model/components.adhd` and `impl/ecs_model/types.adhd`:
+Defined in `impl/ecs_model/components.adhd`, `types.adhd`, `system.adhd`, and `impl/ecs_model_renderer/model_renderer.adhd`:
 
 - **`ModelComponent`**: References a cooked `Model` asset.
-- **`ModelSystem`**: During `prepare`, expands each `ModelComponent` into child entities (`ModelRuntimeComponent`, `ModelObjectComponent`, `ModelSkeletonComponent`, `ModelStaticMeshAttachmentComponent`, `MeshComponent`, `SkinnedMeshBindingComponent`, `RendererComponent`). During `update`, it refreshes object and joint-attachment transforms.
+- **`ModelSystem`**: During `prepare`, expands each `ModelComponent` into child entities (`ModelRuntimeComponent`, `ModelObjectComponent`, `ModelSkeletonComponent`, `ModelStaticMeshAttachmentComponent`, `MeshComponent`, `SkinnedMeshBindingComponent`, `RendererComponent`). During `update`, it refreshes object and joint-attachment transforms, and `impl/ecs_model_renderer` syncs child `RendererComponent` and `MaterialInstanceComponent` state from owner entities.
 
 ### 4. CSG and Deformable Cuts (`impl/ecs_csg`)
 
@@ -68,32 +69,37 @@ Defined in `impl/ecs_render/components.adhd` and domain `.adhd` files (`impl/ecs
 - **`MaterialInstanceComponent`**: Supplies per-entity overrides for `material_mutable` parameter blocks.
 - **`RendererSystem`**: Gathers scene cameras, lights, meshes, materials, and CSG objects, builds the per-frame `GpuTaskGraph`, and records Vulkan rendering passes. See [Renderer](Renderer).
 
-### 6. 3D Rigid-Body Physics (`impl/ecs_physics`, `impl/physics`, `impl/assets_physics`)
+### 6. 3D Physics and Subsystems (`impl/ecs_physics`, `impl/physics`, `impl/assets_physics`)
 
-Defined in `impl/ecs_physics/components.adhd`, `impl/ecs_physics/system_sync.adhd`, `impl/ecs_physics/system.adhd`, `impl/assets_physics/physics_subsystem.adhd`, and `impl/physics/*.adhd`:
+Defined in `impl/ecs_physics/components.adhd`, `subsystem_components.adhd`, `system.adhd`, `system_sync.adhd`, `subsystem_bridges.adhd`, `debug_draw.adhd`, `impl/assets_physics/physics_subsystem.adhd`, and `impl/physics/*.adhd`:
 
-- **`RigidBodyComponent`, `ColliderComponent`, & `PhysicsWorldConfigComponent`**: Rigid-body dynamics/damping/sleep properties, collision shape descriptors, and fixed-step / GPU threshold settings (`PhysicsBackendMode::Auto`).
-- **`PhysicsSystem` & `PhysicsWorld`**: Synchronizes ECS transforms, rigid bodies, and colliders with `PhysicsWorld` and optionally dispatches compute shaders via `PhysicsGpuDispatcher` and `PhysicsSubsystem` (falling back to the CPU solver if GPU pipelines are unavailable).
+- **Core Components**: `RigidBodyComponent` (`"rigid_body"`), `ColliderComponent` (`"collider"`), `JointComponent` (`"joint"`), `PhysicsParentComponent` (`"physics_parent"`), and `PhysicsWorldConfigComponent` (`"physics_world_config"`).
+- **Subsystem & GPU Export Components**: `CharacterControllerComponent`, `VehicleComponent`, `RagdollComponent`, `FluidVolumeComponent`, `ForceFieldComponent`, `ArticulationComponent`, `SoftBodyComponent`, and `GpuRenderTransformExportComponent`.
+- **`PhysicsSystem` & `PhysicsWorld`**: Synchronizes ECS state with `PhysicsWorld`, executes fixed-step CPU or GPU-accelerated simulation (`PhysicsGpuDispatcher`), keeps colliders synchronized with deformable CSG cuts (`syncCsgCuts`), and implements `IGpuTaskGraphInstanceTransformPatchContributor` for direct GPU instance-transform patching. See [Physics and Simulation](Physics-and-Simulation).
 
 ---
 
 ## 7. Custom UI System and Toolkit (`impl/ecs_ui`)
 
-NWBLot includes a complete GPU-rendered UI layer in `impl/ecs_ui` and `impl/ecs_ui/toolkit/`. Its components, input state, layout validation, and widget styles are authored in `.adhd`:
+NWBLot includes a complete GPU-rendered UI layer in `impl/ecs_ui/` and `impl/ecs_ui/toolkit/`. Its components, input router, layout solver, paint engine, text shaper, and widget builders are authored in `.adhd`:
 
-- **ECS Components (`impl/ecs_ui/components.adhd`, `layer_types.adhd`, `edit_types.adhd`, `clipboard_types.adhd`, `skin_selection.adhd`)**:
-  - `UiPaintComponent`: Attaches a custom UI paint callback to an entity.
-  - `UiCanvasComponent`, `UiInteractionComponent`, `UiEditStateComponent`: Manage canvas sizing, focus/capture, and text editing state.
-- **Toolkit Core (`impl/ecs_ui/toolkit/`)**:
-  - `impl/ecs_ui/toolkit/id.adhd`, `impl/ecs_ui/toolkit/paint.adhd`, and `impl/ecs_ui/toolkit/paint_types.adhd`: Stable `UiId` hashing, draw-snapshot builders, and GPU draw/clip command records.
-  - `impl/ecs_ui/toolkit/layout/types.adhd` and `impl/ecs_ui/toolkit/layout/validation.adhd`: Box layout, padding, scroll clamping, and finite-value validation.
-  - `impl/ecs_ui/toolkit/input/event_types.adhd`, `impl/ecs_ui/toolkit/input/control.adhd`, `impl/ecs_ui/toolkit/input/pointer.adhd`, `impl/ecs_ui/toolkit/input/popup.adhd`, `impl/ecs_ui/toolkit/input/commands.adhd`, `impl/ecs_ui/toolkit/input/input.adhd`, and `impl/ecs_ui/toolkit/input/router.adhd`: Input contracts, pointer hit-testing, active control capture, keyboard focus, and nested popup stacks.
-  - `impl/ecs_ui/toolkit/widgets/*.adhd`: Geometry, state, and style schemas for windows (`impl/ecs_ui/toolkit/widgets/window_geometry.adhd` and `window_style.adhd`), common controls and buttons (`style.adhd`), combo boxes (`combo_style.adhd`), lists (`list_style.adhd`), edit boxes (`edit_box_style.adhd` style/metrics alongside `edit_box_state.adhd` host contract and `edit_box.adhd` view), sliders (`slider_style.adhd`), scrollbars (`scrollbar_style.adhd`, `scroll_viewport_placement.adhd`), progress bars (`progress_style.adhd`), radio groups (`radio_group_style.adhd`), images (`image_style.adhd`), popups (`popup_style.adhd`), and tooltips (`tooltip_style.adhd`).
-- **UTF-8 Text & OS Clipboard (`core/os/`)**:
-  - `core/os/clipboard_service.h`, `clipboard_text.h`, `text_input_service.h`, `text_input_text.h` provide cross-platform UTF-8 clipboard and IME/text input support used by `UiLayerSystem`.
+- **ECS Component & Layer Host (`impl/ecs_ui/`)**:
+  - `UiPaintComponent` (`"ui_paint"` in `impl/ecs_ui/components.adhd`, carrying `paint`, `visible`, and `order`) is the ECS component that attaches a callback (`Context` / `Builder` declaration) to an entity.
+  - `UiLayerSystem` (`layer_system.adhd`, `edit_box_host.adhd`, `clipboard_publications.adhd`, `edit_clipboard_controller.adhd`) drives declaration, layout, input routing, multi-click selection, IME/clipboard synchronization, accessibility tree publication, cursor shape updates, and GPU submission.
+- **Paint & GPU Effects (`impl/ecs_ui/toolkit/paint*.adhd`, `impl/ecs_ui/toolkit/gpu/`)**:
+  - `PaintBuilder` and `PaintPath` support primitives (`fillRect`, `strokeRect`, `drawLine`, `drawPolyline`, `fillRoundedRect`, `fillCircle`, `fillEllipse`, `drawArc`, `fillConvexPolygon`, Bezier curves, filled/stroked vector paths), linear/radial/conic gradients, drop shadows, blurs, analytic rounded/ellipse clip masks, blend modes, and `rgba16f` offscreen effect layers.
+- **Layout & Text (`impl/ecs_ui/toolkit/layout/`, `impl/ecs_ui/toolkit/text/`)**:
+  - Non-recursive `LayoutTree` supports `Row`, `Column`, `Overlay`, `Grid`, `ScrollArea`, `Absolute` anchoring, `zIndex` ordering, and shared `validation.adhd` geometry predicates.
+  - `TextService` provides UTF-8 extended grapheme boundaries (`GraphemeBoundaryState`), HarfBuzz/FreeType shaping, `TextBidiMode`, word/character wrapping, and rich text spans.
+- **Input, Gamepad & Widgets (`impl/ecs_ui/toolkit/input/`, `impl/ecs_ui/toolkit/edit/`, `impl/ecs_ui/toolkit/widgets/`)**:
+  - `InputRouter` handles pointer hit-testing, spatial/directional focus traversal, nested popup stacks, and `GamepadNavigationAdapter` (`gamepad.adhd`, supporting up to four gamepads).
+  - `EditModel`, `IntegerEditModel`, and `FloatEditModel` back single-line and multiline text editing with undo/redo, ordered `IEditActionSink` actions, and styled IME preedit clauses (`Raw`, `Converted`, `Target`, `Selected`).
+  - `Builder` provides windows, buttons, checkboxes, radio groups, sliders, progress bars, combo boxes, searchable combos, virtualized lists, trees (`ITreeDataSource`), tables (`ITableDataSource`), scroll areas, collapsible headers, tab bars, splitters, dock spaces, modal dialogs, menu bars, context menus, toolbars, status bars, toasts, color pickers, drag/drop, hyperlinks, rich text, plots/canvases, and tooltips.
+- **OS Services (`core/os/`)**:
+  - `IClipboardService`, `ICursorService`, `IAccessibilityService`, and `ITextInputService` provide cross-platform UTF-8 clipboard, hardware cursor shapes/hiding, accessibility trees/announcements/actions, and IME composition/preedit support consumed by `UiLayerSystem`.
 - **Presentation (`UiLayerPresentation`)**:
   - In `UiLayerPresentation::Scene` mode (used by Testbed), `UiLayerSystem` renders a premultiplied display-linear UI texture that the renderer composites with the 3D scene in the final presentation pass.
-  - In standalone mode, it presents the UI layer directly over a black background.
+  - In `UiLayerPresentation::Standalone` mode, it presents the UI layer directly over a black background.
 
 ```mermaid
 flowchart LR

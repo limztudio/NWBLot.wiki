@@ -65,7 +65,7 @@ Normal handling is explicit:
 
 | Mode | Result |
 | --- | --- |
-| `imported` (default) | Uses the imported per-corner normal stream. |
+| `imported` (default) | Uses the loader-provided per-corner normal stream; the loader is configured to generate missing normals. |
 | `smooth` | Rebuilds smooth normals shared by identical output positions. |
 | `regenerate` | Rebuilds one face normal per triangle. |
 
