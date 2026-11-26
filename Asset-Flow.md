@@ -18,7 +18,7 @@ Runtime code never reads authored `.nwb` files or compiles shader source. All he
 ```mermaid
 flowchart TD
     subgraph Authoring["1. Authored Files"]
-        ADHD[".adhd schemas<br/>[arena, asset], [serialize], [arena, subsystem]"]
+        ADHD[".adhd schemas<br/>[asset], [serialize], [subsystem]"]
         NWB[".nwb metadata + .tex / .slang / .bind / .surface / .bxdf"]
     end
 
@@ -51,7 +51,7 @@ You create or import source assets under an asset root:
 - `impl/assets` — shared engine shaders, samplers, and built-in CSG shapes (`engine/...` virtual paths).
 - `CoolStuff/Testbed/assets` (or `tests/smoke/assets`) — project models, materials, textures, shaders, and UI assets (`project/...` virtual paths).
 
-Each asset type's data layout is defined in `.adhd` (such as `impl/assets_material/types.adhd`, `impl/assets_mesh/payload_types.adhd`, `impl/assets_model/types.adhd`, `impl/assets_scene/component_binary.adhd`, `impl/assets_graphics/components.adhd`, `impl/assets_physics/`, and `impl/assets_subsystem/types.adhd`). A `[serialize]` class can generate binary serialization, `.nwb` parsing, and `AssetRef<T>` dependency collection. Asset and subsystem classes use their own `[arena, asset("...")]` and `[arena, subsystem("...")]` contracts. See [ADHD Language](ADHD-Language).
+Each asset type's data layout is defined in `.adhd` (such as `impl/assets_material/types.adhd`, `impl/assets_mesh/payload_types.adhd`, `impl/assets_model/types.adhd`, `impl/assets_scene/component_binary.adhd`, `impl/assets_graphics/components.adhd`, `impl/assets_physics/`, and `impl/assets_subsystem/types.adhd`). A `[serialize]` class can generate binary serialization, `.nwb` parsing, and `AssetRef<T>` dependency collection. Asset and subsystem classes use their own `[asset("...")]` and `[subsystem("...")]` contracts. See [ADHD Language](ADHD-Language).
 
 ---
 

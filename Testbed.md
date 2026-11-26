@@ -1,6 +1,6 @@
 # Testbed
 
-The Testbed is the current executable project using NWBLot. Its application classes and helpers, including `Testbed::Project`, live in the `Testbed` namespace set by `CoolStuff/Testbed/CMakeLists.txt`. The four loader adapters remain in `NWB`. It links the loader/runtime pieces, scene/model/mesh/skinning/soft-body/physics/render/UI ECS systems, material/shader/mesh/model/skeleton/physics assets, and the cooked engine/project assets.
+The Testbed is the current executable project using NWBLot. Its application classes and helpers, including `NWB::Testbed::Project`, live in the `NWB::Testbed` namespace set by `CoolStuff/Testbed/CMakeLists.txt`. The four loader adapters remain in `NWB`. It links the loader/runtime pieces, scene/model/mesh/skinning/soft-body/physics/render/UI ECS systems, material/shader/mesh/model/skeleton/physics assets, and the cooked engine/project assets.
 
 It is a useful reference for how a project should use the loader and ECS runtime because it exercises:
 

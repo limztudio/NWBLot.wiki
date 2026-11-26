@@ -61,7 +61,7 @@ During cooking:
 - `ComputeSlangCompilerFingerprint` and `CompileSlangShaderVariant` (`impl/assets_shader/cook_slang_compiler.adhd`) compile each variant to SPIR-V with warnings treated as errors and preserve the exact authored entry-point name.
 - `global/source_text.{h,adhd}` owns source-line splicing and comment masking, `impl/assets_shader/cook_types.adhd` parses `#include` directives (`TryExtractIncludeDirective`), and `impl/assets_shader/source_dependencies.adhd` resolves included files (`ResolveShaderIncludeFile`, rejecting unplanned macro includes, `#include_next`, and `#import`) so source checksums and BOM-stripped temporary overlays stay exact.
 - Before a `.spv` cache record (`<16-hex-source-checksum>.spv`) or runtime payload is accepted, `nwb_shader_bytecode` (`core/graphics/spirv_entry_point.*`) validates the complete bounded SPIR-V stream, exact entry point, and physical stage.
-- At runtime, `interface IShader` defines the pure entry-point/bytecode/stage contract (`entryPoint()`, `bytecode()`, `valid()`, `stage()`), while final `[arena, asset("...")]` concrete physical-stage classes own `ShaderPayload` storage and concrete codecs and derive their stage via `s_ShaderAssetTypes` and `RequireAssetTypeIndex`.
+- At runtime, `interface IShader` defines the pure entry-point/bytecode/stage contract (`entryPoint()`, `bytecode()`, `valid()`, `stage()`), while final `[asset("...")]` concrete physical-stage classes own `ShaderPayload` storage and concrete codecs and derive their stage via `s_ShaderAssetTypes` and `RequireAssetTypeIndex`.
 
 ## Material Assets
 
@@ -92,7 +92,7 @@ A `texture asset;` `.nwb` file pairs with a same-directory, same-basename `.tex`
 
 - **CSG Shapes (`impl/assets_csg/shape_id.adhd`)**: Built-in shapes (`engine/csg/plane`, `engine/csg/box`, `engine/csg/sphere`, `engine/csg/capsule`) receive deterministic GPU shape IDs derived from their canonical names and emit generated shader evaluation includes.
 - **Physics Assets (`impl/assets_physics/`)**: Cook physics materials (`physics_material`), collision layer matrices (`collision_layer_matrix`), convex/compound hulls (`convex_hull`, `compound_hull`), collision BVH meshes (`collision_mesh`), heightfields (`heightfield`), `PhysicsSubsystem`, and 13 physics component assets.
-- **Scenes & Subsystems (`impl/assets_scene/`, `impl/assets_graphics/`, `impl/assets_subsystem/`)**: Scene and entity roots (`scene`, `entity`) compose `IComponent` asset records across `impl/assets_scene/`, `impl/assets_graphics/`, and `impl/assets_physics/`, plus modular subsystem assets (`[arena, subsystem("...")]` classes).
+- **Scenes & Subsystems (`impl/assets_scene/`, `impl/assets_graphics/`, `impl/assets_subsystem/`)**: Scene and entity roots (`scene`, `entity`) compose `IComponent` asset records across `impl/assets_scene/`, `impl/assets_graphics/`, and `impl/assets_physics/`, plus modular subsystem assets (`[subsystem("...")]` classes).
 
 ## Pipeline Tools in `pipeline/`
 

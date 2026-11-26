@@ -22,8 +22,8 @@ Short, plain-language definitions of common terms and file types in NWBLot.
 - **Cooked Volume**: The segmented binary archive (mounted from `res/graphics` via `IFilesystem`) that the runtime reads assets from.
 - **Virtual Path**: The logical runtime name of an asset inside a cooked volume, such as `engine/graphics/mesh/shared_ms` or `project/characters/female/model`.
 - **`AssetRef<T>`**: A typed handle to an asset identified by its virtual path (`Name`) and asset type.
-- **Scene Subsystem Asset (`[arena, subsystem("...")]`)**: A modular slice of scene data (such as environment or subsystem configuration) referenced by a `Scene` asset.
-- **Component Asset**: An `[arena, asset("...")]` class implementing `IComponent` across `impl/assets_scene/component_binary.adhd`, `impl/assets_graphics/components.adhd`, and `impl/assets_physics/components.adhd`. It applies authored component data to an entity when the scene loads.
+- **Scene Subsystem Asset (`[subsystem("...")]`)**: A modular slice of scene data (such as environment or subsystem configuration) referenced by a `Scene` asset.
+- **Component Asset**: An `[asset("...")]` class implementing `IComponent` across `impl/assets_scene/component_binary.adhd`, `impl/assets_graphics/components.adhd`, and `impl/assets_physics/components.adhd`. It applies authored component data to an entity when the scene loads.
 
 ## Runtime and ECS Terms
 

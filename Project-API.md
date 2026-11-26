@@ -4,7 +4,7 @@ NWBLot projects plug into the loader through a small callback surface. The Testb
 
 ## Namespace Ownership
 
-Project classes and helpers belong to the application namespace. `CoolStuff/Testbed/CMakeLists.txt` sets the generated namespace to `Testbed`. Testbed uses engine types through API headers, which may include `engine_namespace.h` transitively.
+Project classes and helpers belong to the application namespace. `CoolStuff/Testbed/CMakeLists.txt` sets the generated namespace to `NWB::Testbed`. Testbed uses engine types through API headers, which may include `engine_namespace.h` transitively.
 
 The required functions below form the loader integration adapter and keep their declarations in `NWB`. Their application implementations delegate to project-owned code. Ordinary application types are not declared inside `NWB` or exposed through compatibility aliases. Public features under `NWB::Impl`, such as UI and renderer systems, remain valid application-facing engine APIs; private/detail and selected graphics-provider boundaries still apply.
 
@@ -23,9 +23,9 @@ The loader requires four project functions:
 
 `ConfigureProjectRuntime(ProjectStartupContext&)` runs after the loader creates its `Core::Frame` but before graphics/device start. The context provides `graphics`, the project object arena, and `filesystemFactory`. Use it for pre-device policies such as the required bindless heap ABI, an HDR10 request, or a project-owned `IFilesystem` factory; return false to stop startup. Testbed sets the bindless heap ABI and requests HDR10 through this callback, and leaves `filesystemFactory` empty so every mount uses `VolumeFileSystem`. See [HDR10 Presentation](HDR10-Presentation) and [Filesystem](Filesystem).
 
-`CreateProjectEntryCallbacks` returns an `IProjectEntryCallbacks` implementation. Testbed returns `Testbed::Project`.
+`CreateProjectEntryCallbacks` returns an `IProjectEntryCallbacks` implementation. Testbed returns `NWB::Testbed::Project`.
 
-Testbed's `CreateInitialProjectWorld(context)` creates and wires the ECS world. It returns `Expected<UniquePtr<Core::ECS::World>>`. On failure, it logs a fatal diagnostic and returns `Failure()`. `CreateInitialWorldOrDie` checks the result and throws if creation fails. `ShaderPathResolveCallback` returns `Expected<Name>` for the requested shader/variant/stage, without an output path parameter.
+Testbed's `CreateInitialProjectWorld(context)` creates and wires the ECS world. It returns `Expected<NotNullUniquePtr<World>>`. On failure, it logs an error and returns `MakeUnexpected(Failure())`, and `CreateProjectEntryCallbacks` returns an empty `UniquePtr<IProjectEntryCallbacks>` so startup aborts cleanly. `ShaderPathResolveCallback` returns `Expected<Name>` for the requested shader/variant/stage, without an output path parameter.
 
 Testbed's `DestroyInitialProjectWorld` unregisters render passes and frame graph contributors, waits for graphics work, clears the world, and releases it.
 
@@ -43,7 +43,7 @@ The default implementation returns success and does nothing. Real projects norma
 - `onUpdate` to update project-side state and return whether runtime should continue.
 - `onShutdown` to release project-only resources.
 
-Testbed creates the initial world and its systems in the `Testbed::Project` constructor, creates scene entities during `onStartup`, and destroys the world during shutdown/destruction.
+Testbed creates the initial world and its systems in the `NWB::Testbed::Project` constructor, creates scene entities during `onStartup`, and destroys the world during shutdown/destruction.
 
 ## Project Runtime Context
 

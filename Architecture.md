@@ -80,7 +80,7 @@ Most code across `impl/`, `pipeline/` cook tools, `utilities/`, `CoolStuff/Testb
 
 - `global/` stays in the global namespace.
 - Root `engine_namespace.h` defines `NWB_BEGIN` and `NWB_END` for `namespace NWB`. Domain umbrella sources (`core/global.h`, `impl/global.adhd`, `logger/global.h`, `pipeline/adhd_compiler/global.h`, `utilities/global.adhd`) include `<engine_namespace.h>` and define their domain namespace macros, while `.adhd` source files declare `namespace_wrapper` names in CMake (`nwb_target_adhd_sources`) and headers.
-- Applications own their own namespace. `CoolStuff/Testbed/CMakeLists.txt` sets the generated namespace to `Testbed`. The four loader entry functions remain in `NWB`.
+- Applications own their own namespace. `CoolStuff/Testbed/CMakeLists.txt` sets the generated namespace to `NWB::Testbed`. The four loader entry functions remain in `NWB`.
 
 ### Compile-Time Graphics Backend Selection
 

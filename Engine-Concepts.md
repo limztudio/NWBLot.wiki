@@ -8,7 +8,7 @@ This page explains the main building blocks of NWBLot in plain, everyday languag
 
 Instead of writing repetitive C++ boilerplate, reflection macros, and serialization code by hand, most first-party code outside `global/`, `core/`, and `pipeline/adhd_compiler/`—spanning `impl/`, `pipeline/` cook tools, `utilities/`, `CoolStuff/Testbed/`, and `tests/`, plus `.adhd` helper/entry/format modules paired with C++ files in `loader/` and `logger/`—is authored in `.adhd` files.
 
-- **What you write**: Classes, `[move_only]` resources (`MoveInto<T>`), interfaces, ECS components and systems, asset schemas (`[arena, asset("...")]` and `[arena, subsystem("...")]`), binary layouts (`[serialize]`), enums, flags, free functions, and separate `.h`/`.cpp` C++ boundaries bound via domain `.h` + `extern` `.adhd` declarations (using the `libclang` importer; `native{}` blocks are retired and prohibited).
+- **What you write**: Classes, `MoveOnly` resources (`MoveInto<T>`), interfaces, ECS components and systems, asset schemas (`[asset("...")]` and `[subsystem("...")]`), binary layouts (`[serialize]`, `[align(N)]`), enums, flags, free functions, and separate `.h`/`.cpp` C++ boundaries bound via domain `.h` + `extern` `.adhd` declarations (using the `libclang` importer; `native{}` blocks are retired and prohibited).
 - **What `adhd_compiler` generates**: A `<name>.adhd.h` header and `<name>.adhd.cpp` source file.
 - **What happens automatically**:
   - Arena-backed fields propagate automatically from their root or mother arena and local containers use `ScratchArena`; explicit `*Arena` type names and parameters are prohibited in `.adhd`.
@@ -59,7 +59,7 @@ A **project** is the application that runs on top of the engine. `CoolStuff/Test
 
 A project stays small and focused:
 
-- It lives in its own namespace (`namespace Testbed`).
+- It lives in its own namespace (`namespace NWB::Testbed`).
 - It implements four loader entry functions: `QueryProjectFrameClientSize`, `QueryProjectWindowTitle`, `ConfigureProjectRuntime`, and `CreateProjectEntryCallbacks`. Testbed also owns its `CreateInitialProjectWorld` and `DestroyInitialProjectWorld` helpers.
 - It creates the ECS `World`, registers the systems it wants, loads its startup scene from `project/scenes/main` (`CoolStuff/Testbed/assets/project.nwb` `asset.start_scene`) via `ActiveSceneSubsystems::loadProjectStartScene(...)`, and updates gameplay/camera controls each frame.
 

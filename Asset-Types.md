@@ -2,7 +2,7 @@
 
 This page is the quick reference for every asset type in NWBLot, what files you author, and what the runtime loads.
 
-All asset payloads and metadata structures are defined in `.adhd` files across `impl/assets_*/` (using `[arena, asset("...")]`, `[arena, subsystem("...")]`, and `[serialize]`). See [ADHD Language](ADHD-Language).
+All asset payloads and metadata structures are defined in `.adhd` files across `impl/assets_*/` (using `[asset("...")]`, `[subsystem("...")]`, and `[serialize]`). See [ADHD Language](ADHD-Language).
 
 ---
 
@@ -132,7 +132,7 @@ Scene assets describe entities and modular subsystem configurations composed in 
 - **Scene Component Assets (`impl/assets_scene/component_binary.adhd`)**: `TransformComponentAsset` (`transform_component`), `LocalTransformComponentAsset` (`local_transform_component`), `SceneParentComponentAsset` (`scene_parent_component`), `CameraComponentAsset` (`camera_component`), `LightComponentAsset` (`light_component`), and `ActiveCameraComponentAsset` (`active_camera_component`).
 - **Graphics Component Assets (`impl/assets_graphics/components.adhd`)**: `ModelComponentAsset` (`model_component`), `MeshComponentAsset` (`mesh_component`), `RendererComponentAsset` (`renderer_component`), `MaterialInstanceComponentAsset` (`material_instance_component`), `SkeletonJointPaletteComponentAsset` (`skeleton_joint_palette_component`), `SkeletonPoseComponentAsset` (`skeleton_pose_component`), `SkinnedMeshBindingComponentAsset` (`skinned_mesh_binding_component`), `CsgReceiverComponentAsset` (`csg_receiver_component`), `StaticCsgMeshComponentAsset` (`static_csg_mesh_component`), `SkinnedCsgMeshComponentAsset` (`skinned_csg_mesh_component`), and `CsgCutterComponentAsset` (`csg_cutter_component`).
 - **Physics Assets & Component Assets (`impl/assets_physics/`)**: Standalone assets (`physics_material`, `collision_layer_matrix`, `convex_hull`, `compound_hull`, `collision_mesh`, `heightfield`) plus 13 `IComponent` asset types (`rigid_body_component`, `collider_component`, `joint_component`, `physics_parent_component`, `physics_world_config_component`, `character_controller_component`, `vehicle_component`, `ragdoll_component`, `fluid_volume_component`, `force_field_component`, `articulation_component`, `soft_body_component`, `gpu_render_transform_export_component`). See [Physics and Simulation](Physics-and-Simulation).
-- **Subsystem Assets**: Classes in `impl/assets_graphics/*_subsystem.adhd`, `impl/assets_mesh/skin_types.adhd` (`SkinningSubsystem`), `impl/assets_ui_skin/types.adhd` (`UiSubsystem`), and `impl/assets_physics/physics_subsystem.adhd` (`PhysicsSubsystem`) use `[arena, subsystem("...")]` and derive from `Core::Assets::TypedAsset<Decl, Impl::ISubsystem>`. Scenes such as `CoolStuff/Testbed/assets/scenes/main.nwb` reference these modular configurations as independent typed assets.
+- **Subsystem Assets**: Classes in `impl/assets_graphics/*_subsystem.adhd`, `impl/assets_mesh/skin_types.adhd` (`SkinningSubsystem`), `impl/assets_ui_skin/types.adhd` (`UiSubsystem`), and `impl/assets_physics/physics_subsystem.adhd` (`PhysicsSubsystem`) use `[subsystem("...")]` and derive from `Core::Assets::TypedAsset<Decl, Impl::ISubsystem>`. Scenes such as `CoolStuff/Testbed/assets/scenes/main.nwb` reference these modular configurations as independent typed assets.
 
 ---
 

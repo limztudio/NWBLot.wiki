@@ -42,13 +42,14 @@ The `.adhd` compiler owns several low-level decisions so authors do not have to 
    - The `.adhd` compiler automatically decides whether a function or method should be emitted inline in the `.adhd.h` header or out-of-line in the `.adhd.cpp` source (`ShouldAutoInlineCallable`).
    - **Users never write `[inline]`, `[noinline]`, `inline`, or `noinline` in `.adhd` files.** Writing any of them is a compile-time error.
 2. **Automatic Memory Arenas (No Explicit `*Arena` Parameters)**:
-   - **Explicit `*Arena` type names and parameters are prohibited in `.adhd`.** Arena-backed fields propagate automatically from their root or mother arena (hidden `::ArenaBase&` parameters in generated C++). Standalone `[arena]` roots and components own a `GlobalArena`; `[arena, asset("...")]` and `[arena, subsystem("...")]` classes derive from `TypedAsset<Decl>` / `TypedAsset<Decl, Impl::ISubsystem>` and use their asset arena; systems borrow their mother arena; `[owner_result]` methods return an independently owned copy allocated from the receiver's mother arena.
+   - **Explicit `*Arena` type names and parameters are prohibited in `.adhd`.** Arena-backed fields propagate automatically from their root or mother arena (hidden `::ArenaBase&` parameters in generated C++). Standalone `[arena]` roots and `[component("...")]` classes own a `GlobalArena`; `[asset("...")]` and `[subsystem("...")]` classes derive from `TypedAsset<Decl>` / `TypedAsset<Decl, Impl::ISubsystem>` and use their asset arena; `[system("...")]` classes borrow their mother arena; `[owner_result]` methods return an independently owned copy allocated from the receiver's mother arena. Because role attributes (`asset`, `subsystem`, `component`, `system`) imply arena ownership automatically, writing explicit `[arena]` alongside them is prohibited.
    - Owning containers declared as local variables inside a function are automatically bound to a function-local `ScratchArena`.
-3. **Automatic Field Layout Reordering (`cpp_layout` Retired)**:
-   - For a normal `class`, the compiler automatically reorders fields from largest alignment to smallest (`32B -> 16B -> 8B -> 4B -> 2B -> 1B`) to reduce padding. (The legacy `cpp_layout` attribute was completely retired.)
-   - Use `[serialize]` or `[layout(alignment)]` when a class needs a stable authored field order, such as for a binary payload or aligned ABI struct. `[serialize]` uses 1-byte packing only when its fields do not contain over-aligned built-in types.
-4. **Automatic Last-Use Move**:
+3. **Automatic Field Layout & Declaration Order (`cpp_layout` and `[ordered]` Retired)**:
+   - For independent fields in an ordinary `class`, the compiler automatically reorders fields from largest alignment to smallest (`32B -> 16B -> 8B -> 4B -> 2B -> 1B`) to reduce padding, while order-dependent classes (those with destructors, out-of-line constructors, `[extensible]`/polymorphic/role bases, side-effecting initializers, user-constructed/non-trivial/`NoCopy` members, or `this`/sibling references) preserve declaration order automatically (`[ordered]` and `cpp_layout` are retired and prohibited).
+   - Use `[serialize]` or `[align(alignment)]` (replacing retired `[layout(...)]`) when a class needs a stable authored field order, such as for a binary payload or aligned ABI struct. `[serialize]` uses 1-byte packing when not combined with `[align(...)]` and when its fields do not contain over-aligned built-in types.
+4. **Automatic Last-Use Move & Out-of-Line Methods (`[modular]` Retired)**:
    - You never write `Move(...)` in `.adhd`. The compiler may emit `Move(...)` at a value's last use when its analysis permits it. Calls without a known signature are handled conservatively.
+   - `[modular]` is retired and prohibited; out-of-line methods on non-template classes are decided automatically from bodyless method declarations.
 
 ---
 
@@ -83,7 +84,6 @@ const f32 s_DefaultPadding = 4.0f;
 
 type WidgetIndex = u32;
 
-[reflect]
 enum<u8> AlignmentMode{
     Leading = 0,
     Center = 1,
@@ -171,7 +171,7 @@ When a value can be missing, borrowed, transferred, or pooled, use:
 
 - `Optional<T>` (or `Optional<in T>` for borrowed read-only observation) for optional values
 - `Expected<T, E>` (or `Expected<mut T>` where a mutable borrow is returned) for operations that can fail
-- `[move_only]` classes with `MoveInto<T>(destination, source)` for unique transferable ownership
+- Classes inheriting from `MoveOnly` (`class Handle : MoveOnly`) with `MoveInto<T>(destination, source)` for unique transferable ownership (`[move_only]` is retired and prohibited)
 - `Shared<T>`, `SharedPool`, and `PlanReservation<Control, Plan>` for pooled/shared or reserved resources
 - `AssetRef<T>` for typed asset references
 
@@ -198,23 +198,20 @@ Use NWBLot's fixed-size types instead of native C types (`bool`, `int`, `float`,
 
 ## Attributes (`[...]`)
 
-Multiple attributes on the same declaration must be combined inside a single bracket pair (`[arena, asset("foo")]`), never stacked (`[arena][asset("foo")]`).
+Multiple attributes on the same declaration must be combined inside a single bracket pair (`[align(16), serialize]`, `[arena, friend(Peer)]`), never stacked (`[align(16)][serialize]`). Retired attributes (`[modular]`, `[ordered]`, `[layout(...)]`, `[move_only]`, `cpp_layout`) and redundant forms (`[arena]` on role classes, `[reflect]` on `enum`/`flag`/`interface`/`interface` methods/`public` members/`[serialize]`/`[asset]`/`[component]`) are prohibited.
 
 | Attribute | Target | What It Does |
 | --- | --- | --- |
-| `[serialize]` | `class` | Keeps authored field order and generates serialization and metadata support. Packing is 1 byte only when fields do not contain over-aligned built-in types. |
-| `[layout(N)]` | `class` | Enforces explicit alignment and preserves ABI field order without reordering (`cpp_layout` was retired). |
-| `[modular]` | `class` | Allows class methods to be declared in one module and defined across split `.adhd` implementation modules. |
-| `[ordered]` | `class` | Constructs fields in declaration order and destructs them in reverse order so later fields can safely borrow earlier siblings. |
+| `[serialize]` | `class` | Keeps authored field order and generates serialization, reflection, and metadata support. Packing is 1 byte when not combined with `[align(...)]` and when fields do not contain over-aligned built-in types. |
+| `[align(N)]` | `class` | Replaces retired `[layout(N)]`. Enforces explicit power-of-two alignment and preserves ABI field order without reordering. |
 | `[extensible]` | `class` | Enables non-template single-inheritance polymorphic class hierarchies with virtual destruction. |
-| `[move_only]` | `class` | Prohibits copies on a value class and enables checked ownership transfer via `MoveInto<T>`. |
 | `[friend(Peer...)]` | `class` | Grants C++ `friend` access between named `.adhd` peer classes. |
-| `[reflect]` | `class`, `interface`, `enum`, `flag`, `field`, `method` | Emits reflection metadata for fields, methods, and enum values. |
-| `[arena]` | `class` | Declares a root arena owner. Asset, subsystem, component, and system classes also require it. |
-| `[asset("type_name")]` | `class`, `interface` | Declares an asset contract. An asset class combines it with `[arena]`. |
-| `[component("type_name")]` | `class` | Declares an ECS runtime component; combine it with `[arena]`. |
-| `[system("type_name")]` | `class` | Declares an ECS system; combine it with `[arena]`. |
-| `[subsystem("type_name")]` | `class` | Declares a modular scene subsystem asset derived from `TypedAsset<Decl, Impl::ISubsystem>`. Combine with `[arena]` (class-only; not valid on fields). |
+| `[reflect]` | non-`[serialize]`/non-`[asset]`/non-`[component]` `class`, non-`public` field/method | Emits reflection metadata explicitly where not automatic (`enum`, `flag`, `interface`, `interface` methods, `public` members, and `[serialize]`/`[asset]`/`[component]` classes reflect automatically). |
+| `[arena]` | `class` | Declares a standalone root arena owner. Prohibited alongside `[asset]`, `[component]`, `[system]`, and `[subsystem]`, which imply arena ownership automatically. |
+| `[asset("type_name")]` | `class`, `interface` | Declares an asset contract (implies arena ownership and automatic reflection on classes; do not combine with `[arena]`). |
+| `[component("type_name")]` | `class` | Declares an ECS runtime component (implies arena ownership and automatic reflection; do not combine with `[arena]`). |
+| `[system("type_name")]` | `class` | Declares an ECS system (implies arena ownership; do not combine with `[arena]`). |
+| `[subsystem("type_name")]` | `class` | Declares a modular scene subsystem asset derived from `TypedAsset<Decl, Impl::ISubsystem>` (implies arena ownership; class-only, do not combine with `[arena]`). |
 | `[transient]` | `field` | Excludes a runtime-only field from `[serialize]` binary reading/writing and `.nwb` metadata parsing. |
 | `[owner_result]` | `method` | Allocates the returned copy from the receiver's mother arena instead of the caller's temporary arena. |
 | `[cpp_name("...")]`, `[cpp_header("<...>")]`, `[cpp_flags(...)]`, `[cpp_unwind]`, `[cpp_base(...)]` | `extern` / override | Maps `.adhd` declarations onto existing C++ headers/types/functions (`self_defaulted`, `small_value`, `borrow_view`, `binary_serializable`, `arena_first_ctor`, `arena_omit_ctor`, `abstract`, etc.) and SDK virtual bases/overrides. |
