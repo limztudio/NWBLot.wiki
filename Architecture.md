@@ -36,7 +36,7 @@ flowchart TD
 
 - **`core/alloc`**: Arena-based memory allocators (`CoreArena`, `GlobalArena`, `CustomArena`, `ScratchArena`, `ThreadLocalArena`).
 - **`core/common`**: Common diagnostics and logging interfaces (`ILogger`, `LoggerRegistrationGuard`, `LogType` in `core/common/log.h`).
-- **`core/metascript`**: The `.nwb` document parser and the `.adhd` compiler (`core/metascript/adhd/`), including the `libclang`-based C++ header importer (`core/metascript/adhd/clang/`) and split prelude/export tables (`export_global_prelude.adhd`, `export_core_prelude.adhd`), which compiles `.adhd` files into `.adhd.h` and `.adhd.cpp`.
+- **`core/metascript`**: The `.nwb` document parser and the `.adhd` compiler (`core/metascript/adhd/`), including the `libclang`-based C++ header importer (`core/metascript/adhd/clang/`), the `nwb::slang`-based Slang header importer (`core/metascript/adhd/slang/`), split prelude/export tables (`export_global_prelude.adhd`, `export_core_prelude.adhd`), and peer C++/Slang codegen backends (`codegen/cpp/`, `codegen/slang/`), which compile `.adhd` files into `.adhd.h`, `.adhd.cpp`, and `.adhd.slangi`.
 - **`core/filesystem`**: Virtual `IFilesystem` interface and segmented `VolumeFileSystem` used for cooked asset volumes and pipeline caches.
 - **`core/assets`**: Generic typed asset system (`IAsset`, `TypedAsset<T>`, `AssetRef<T>`, `AssetRegistry`, `AssetManager`) and volume packing helpers (`core/assets/volume`).
 - **`core/ecs`**: Generic Entity-Component-System runtime (`World`, `EntityID`, `ComponentPool`, `ISystem`, `SystemScheduler`, `View`).
@@ -52,7 +52,7 @@ flowchart TD
 
 - **Asset modules (`impl/assets_*`)**: Concrete `.adhd` schemas, offline cookers, and runtime codecs/loaders for shaders (`assets_shader`), materials (`assets_material`), textures (`assets_texture`), samplers (`assets_sampler`), meshes and skins (`assets_mesh`), skeletons (`assets_skeleton`), models (`assets_model`), CSG shapes (`assets_csg`), 3D physics (`assets_physics`), scenes (`assets_scene`), scene subsystems (`assets_subsystem`), fonts (`assets_font`, `assets_font_atlas`), UI skins (`assets_ui_skin`), and shared graphics volume metadata (`assets_graphics`).
 - **ECS modules (`impl/ecs_*`) and 3D physics (`impl/physics`)**: Concrete `.adhd` components and systems for scene hierarchy/transforms/cameras/lights (`ecs_scene`), meshes, GPU skinning, and soft-body render meshes (`ecs_mesh`), skeletons (`ecs_skeleton`), models and child renderer sync (`ecs_model`, `ecs_model_renderer`), CSG and deformable cuts (`ecs_csg`), 3D rigid-body/soft-body/vehicle/ragdoll/articulation/fluid physics (`ecs_physics`, backed by `impl/physics/` and `impl/physics/gpu/`), custom UI and widgets (`ecs_ui`), and the deferred/ray-tracing renderer (`ecs_render`).
-- **Shared engine assets (`impl/assets/graphics`, `impl/assets/physics`)**: Engine Slang shaders (`.slang`, `.slangi`) and shared C++/Slang ABI headers (bindless heap slots, meshlet/refraction/UI effect constants, push-constant layouts, and GPU physics compute shaders/constants).
+- **Shared engine assets & GPU shaders (`impl/assets/`, `impl/*/gpu/`, `impl/assets_graphics/`)**: Engine CSG shapes, samplers, built-in meshes, subsystem descriptors, and default UI skins/fonts live in `impl/assets/`; code-owned GPU shaders (`[gpu_kernel]`, `gpu_for`, `[gpu_pipeline]`, `[shader(...)]`) and shared CPU/GPU ABI definitions live alongside their owning modules in `impl/ecs_render/**/gpu/`, `impl/physics/gpu/`, `impl/ecs_mesh/skinning/gpu/`, `impl/ecs_ui/toolkit/gpu/`, and `impl/assets_graphics/{bindless,common}/`.
 
 ### 4. `loader/` — Common Application Shell
 
@@ -63,7 +63,7 @@ flowchart TD
 - **`pipeline/`**: Four offline build/cook tools, with `adhd_compiler` written in C++ and the three asset-cook tools authored in `.adhd` sharing `nwb_pipeline_tools_common` (`pipeline/CMakeLists.txt`, `pipeline/*.adhd`) and domain cook workspaces:
   - `adhd_compiler`: compiles `.adhd` files into `.adhd.h` and `.adhd.cpp` (C++23 + `libclang`).
   - `dependency_computer`: resolves input `.nwb` asset lists and their transitive dependencies (`.adhd`).
-  - `asset_builder`: compiles `.nwb`, `.slang`, `.bind`, `.surface`, `.bxdf`, and `.tex` inputs into `.nwba` artifacts (`.adhd`).
+  - `asset_builder`: compiles `.nwb`, code-owned `.adhd` shaders (`adhd_shaders.list`), `.bind`, `.surface`, `.bxdf`, and `.tex` inputs into `.nwba` artifacts (`.adhd`).
   - `asset_gatherer`: packs `.nwba` artifacts into the staged `graphics` volume (`.adhd`).
 - **`utilities/`**: Standalone `.adhd` authoring tools (`fbx_to_nwb`, `tex_conv`, `font_builder`, `ui_skin`) plus shared CLI argument/host helpers in `utilities/cli/`.
 - **`CoolStuff/Testbed/`**: The `.adhd` reference interactive application.

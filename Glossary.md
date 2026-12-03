@@ -9,7 +9,7 @@ Short, plain-language definitions of common terms and file types in NWBLot.
 - **`.nwba`**: Version-2 cooked asset artifact (`BuiltAssetFileHeader`, 64 bytes) produced by `asset_builder` before `asset_gatherer` packs it into a volume. Standalone `.nwb` cooked assets live directly under `__asset_cache/<sha1(lower(absolute path))>.nwba` and are shared across projects.
 - **`.nwbobj`**: Cached content-addressed binary object stored in the cook cache to speed up repeated cooks.
 - **`.tex`**: Raw linear UASTC compressed texture block file paired with a `.nwb` texture file. Produced by `tex_conv`.
-- **`.slang` / `.slangi`**: Slang shader source file and shared shader include file. Compiled offline to SPIR-V bytecode during cooking.
+- **`.slang` / `.slangi`**: Slang shader source and shared include files. Engine shaders are authored directly in `.adhd` modules (`[gpu_kernel]`, `gpu_for`, `[gpu_pipeline]`, `[shader(...)]`), which emit `.adhd.slangi` and lower to Slang for offline SPIR-V compilation during cooking; `.slang` / `.slangi` remain supported for Slang `extern` header imports and generated intermediates.
 - **`.bind`**: Material parameter interface file declaring `material_constant` and `material_mutable` parameter blocks, textures, and samplers.
 - **`.surface`**: Per-material shader hook that computes surface properties (base color, normal, roughness, F0, opacity, and refraction IOR/tint).
 - **`.bxdf`**: Per-material lighting function used by deferred lighting and transparent accumulation.
@@ -20,7 +20,7 @@ Short, plain-language definitions of common terms and file types in NWBLot.
 - **Asset Pipeline**: The three-step offline cook workflow (`dependency_computer` -> `asset_builder` -> `asset_gatherer`) that turns authored source files into runtime volumes.
 - **Asset Bunch (`bunch`)**: A single `.nwb` file that defines multiple related assets together (for example, a mesh, skeleton, skin, and model imported from one FBX file).
 - **Cooked Volume**: The segmented binary archive (mounted from `res/graphics` via `IFilesystem`) that the runtime reads assets from.
-- **Virtual Path**: The logical runtime name of an asset inside a cooked volume, such as `engine/graphics/mesh/shared_ms` or `project/characters/female/model`.
+- **Virtual Path**: The logical runtime name of an asset inside a cooked volume, such as `impl/ecs_render/mesh/gpu/shared_ms/mesh` or `project/characters/female/model`.
 - **`AssetRef<T>`**: A typed handle to an asset identified by its virtual path (`Name`) and asset type.
 - **Scene Subsystem Asset (`[subsystem("...")]`)**: A modular slice of scene data (such as environment or subsystem configuration) referenced by a `Scene` asset.
 - **Component Asset**: An `[asset("...")]` class implementing `IComponent` across `impl/assets_scene/component_binary.adhd`, `impl/assets_graphics/components.adhd`, and `impl/assets_physics/components.adhd`. It applies authored component data to an entity when the scene loads.

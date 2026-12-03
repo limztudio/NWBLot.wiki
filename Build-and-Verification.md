@@ -25,7 +25,7 @@ Common tools:
 - `lld-link` for Windows
 - Python 3.8 or newer for `python -m launcher` and the string-literal compiler pipeline
 - The compiler host's LLVM C API shared library matching both C and C++ Clang exactly
-- `slangc` when `NWB_BUILD_PIPELINE=ON`, which is the default
+- Slang shader compilation support when `NWB_BUILD_PIPELINE=ON` (the default), provided by vendored `nwb::slang` and `nwb::slangc` under `3rd_parties/slang/`
 - A Vulkan loader and compatible Vulkan driver for runtime rendering
 
 Configuration selects a supported latest/C++23 frontend flag and compiles a real `std::expected` success/error probe. Both compiler mode and target standard library must provide `__cpp_lib_expected >= 202202L`; accepting a flag alone does not qualify a toolchain. `global/expected.h` enforces the same requirement, and `global/compile.h` explicitly rejects non-Clang compilers. CMake owns real compiler/frontend detection. Headers query Clang attributes/builtins and use current SIMD implementations directly, without compiler-ID/frontend adapter macros or older-compiler emulations. The C++23 filesystem `Path` API always supports `char8_t` input, and `genericU8String()` returns `std::u8string`.
@@ -45,7 +45,7 @@ The launcher resolves CMake in this order:
 3. `__cmake/tool-venv/` when that local environment exists.
 4. `cmake` on `PATH`.
 
-The asset pipeline resolves `slangc` through `NWB_SLANGC_EXECUTABLE`, `__cmake/slang`, `VULKAN_SDK`, or `PATH`. Missing `slangc` is fatal when `NWB_BUILD_PIPELINE=ON`.
+The asset pipeline builds and invokes the vendored `nwb::slangc` target from `3rd_parties/slang/`, passing its path directly to `impl/assets_shader` via `NWB_SLANGC_EXECUTABLE`.
 
 ### Windows
 
@@ -60,7 +60,7 @@ Install Visual Studio 2022 Build Tools or Visual Studio 2022 with:
 
 CMake, Ninja, and LLVM may be installed separately or supplied through Visual Studio. The presets invoke `clang` and `clang++`, use `lld-link`, and target the Windows/MSVC ABI. So the Microsoft C++ runtime and Windows SDK remain required. First-party compilation requires a Clang-based compiler. GNU-style Clang/AppleClang (`-O0` / `-O2` / `-O3`) and `clang-cl` (`/Od` / `/O2` / `/O2`) frontend handling remain current (with `configuration/UnityBuild.cmake` managing unity batching exclusions and vendor headers). Native `cl.exe` compilation is unsupported.
 
-The Vulkan SDK is optional because Vulkan headers and Volk are vendored. Installing it is useful for `slangc`, validation layers, and Vulkan diagnostic tools.
+The Vulkan SDK is optional because Vulkan headers, Volk, and Slang (`3rd_parties/slang/`) are vendored. Installing it is useful for validation layers and Vulkan diagnostic tools.
 
 ### Linux
 
@@ -246,7 +246,7 @@ python -m launcher build testbed --config opt --build-dir "__cmake/build/custom 
 
 Build-only commands reject application arguments after `--` and contradictory `--skip-build` requests before making changes. Installed toolchain dependencies are still required. See the source-managed [launcher guide](https://github.com/limztudio/NWBLot/blob/main/launcher/README.md) for the complete build workflow.
 
-The root launcher discovers `pipeline/launch.py` as a normal runnable directory. Build and asset options share one argument list. The pipeline launcher configures when needed with `NWB_BUILD_PIPELINE=ON`, builds `nwb_pipeline`, and runs `dependency_computer`, `asset_builder`, then `asset_gatherer` (while `adhd_compiler` in `pipeline/adhd_compiler` compiles `.adhd` source files during the CMake build). Use `--skip-build` with `--tool-directory` to reuse already-built tools; `--dry-run` prints planned commands without writing artifacts. Within `pipeline/`, `adhd_compiler` is implemented in C++23 (with `libclang`), while `dependency_computer`, `asset_builder`, and `asset_gatherer` are `.adhd` executables sharing `nwb_pipeline_tools_common` (`pipeline/CMakeLists.txt`, `pipeline/*.adhd`) and domain cook workspaces.
+The root launcher discovers `pipeline/launch.py` as a normal runnable directory. Build and asset options share one argument list. The pipeline launcher configures when needed with `NWB_BUILD_PIPELINE=ON`, builds `nwb_pipeline`, and runs `dependency_computer`, `asset_builder`, then `asset_gatherer` (while `adhd_compiler` in `pipeline/adhd_compiler` compiles `.adhd` source files to `.adhd.h`, `.adhd.cpp`, and `.adhd.slangi` during the CMake build and `nwb_finalize_adhd_shaders()` emits `${CMAKE_BINARY_DIR}/adhd_shaders.list` for `--shader-list`). Use `--skip-build` with `--tool-directory` to reuse already-built tools; `--dry-run` prints planned commands without writing artifacts. Within `pipeline/`, `adhd_compiler` is implemented in C++23 (with `libclang` and `nwb::slang`), while `dependency_computer`, `asset_builder`, and `asset_gatherer` are `.adhd` executables sharing `nwb_pipeline_tools_common` (`pipeline/CMakeLists.txt`, `pipeline/*.adhd`) and domain cook workspaces.
 
 Surfel-GI A/B captures use `python -m launcher renderer-baseline surfel-gi-complex` (closed 20-body skylight scene, `NWB_GI_SMOKE_COMPLEX_SCENE=1`, freeze frame 360; extend settling with `NWB_GI_SMOKE_MIN_SETTLE_SECONDS`, e.g. `100`, keeping the override and GPU-validation choice identical between reference and candidate runs; see `tests/ab/renderer_baseline/README.md`).
 

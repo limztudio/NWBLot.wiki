@@ -1,6 +1,6 @@
 # Asset Pipeline
 
-NWBLot separates authored source assets from runtime binary payloads. Authors edit text files (`.nwb`, `.slang`, `.bind`, `.surface`, `.bxdf`) and tools prepare binary `.tex` sidecars. The offline asset pipeline cooks and packs them into a `graphics` volume. The runtime loads it through `IFilesystem` and `AssetManager`.
+NWBLot separates authored source assets from runtime binary payloads. Authors edit text files (`.nwb`, `.bind`, `.surface`, `.bxdf`, plus code-owned `.adhd` shaders) and tools prepare binary `.tex` sidecars. The offline asset pipeline cooks and packs them into a `graphics` volume. The runtime loads it through `IFilesystem` and `AssetManager`.
 
 Detailed contracts for specific asset domains live in:
 
@@ -17,7 +17,8 @@ Source files live under asset roots (`impl/assets` for shared `engine/` assets, 
 
 - **`.nwb`**: Asset metadata and data declarations parsed by `core/metascript`.
 - **`.tex`**: Raw linear UASTC texture block sidecars paired with texture `.nwb` files.
-- **`.slang` / `.slangi`**: Slang shader source and shared shader includes.
+- **`.adhd` code-owned shaders**: Engine and smoke shaders (`[gpu_kernel]`, `gpu_for`, `[gpu_pipeline]`, `[shader(...)]`) compiled alongside their owning modules and collected in `adhd_shaders.list`.
+- **`.slang` / `.slangi`**: Generated Slang shader/include intermediates and Slang `extern` headers compiled to SPIR-V offline.
 - **`.bind`**: Typed material parameter block declarations (`material_constant` and `material_mutable`).
 - **`.surface`**: Material surface shader hooks.
 - **`.bxdf`**: Material lighting BXDF shader hooks.
@@ -54,11 +55,11 @@ flowchart TD
 
 ## Shader Assets
 
-Shader `.nwb` files declare a concrete physical stage (such as `mesh_shader asset;`, `pixel_shader asset;`, `compute_shader asset;`, or a ray-tracing stage), a required `entry_point`, optional `include_roots` and `defines`, optional `ray_query` (`0` or `1`, default `0`), `optimization_level`, and (for mesh shaders) `emit_mesh_compute_shadow`. Generic `shader` declarations and `asset.stage`, `target_profile`, or `mesh_object_vertex` fields are rejected.
+Shader `.nwb` metadata files are retired. Code-owned `.adhd` shaders declare concrete physical stage entrypoints directly (`[gpu_kernel]`, `gpu_for`, `[gpu_pipeline]`, or `[shader("compute"|"fragment"|"vertex"|"mesh"|...)]`) alongside `[shader_opt("none"|"default"|"high"|"maximal")]`, `[shader_define("KEY", "v0", ...)]`, and `[shader_name("...")]`. SPIR-V capabilities (`spvRayQueryKHR`, `spvGroupNonUniform*`), mesh `payload` parameters, and mesh compute-emulation variants (`NWB_MESH_SHADER_EMULATION_COMPUTE`) are deduced automatically. During CMake build finalization, `nwb_finalize_adhd_shaders()` invokes `adhd_compiler --emit-shader-list` to write `${CMAKE_BINARY_DIR}/adhd_shaders.list`, which `pipeline/launch.py` passes to `asset_builder --shader-list`.
 
 During cooking:
 
-- `ComputeSlangCompilerFingerprint` and `CompileSlangShaderVariant` (`impl/assets_shader/cook_slang_compiler.adhd`) compile each variant to SPIR-V with warnings treated as errors and preserve the exact authored entry-point name.
+- `ExtractAdhdShaderCookEntries` (`impl/assets_shader/cook_shader_metadata.adhd` -> `adhd_shader_bridge.*`) extracts shader entries and define sets; `ComputeSlangCompilerFingerprint` and `CompileSlangShaderVariant` (`impl/assets_shader/cook_slang_compiler.adhd`) lower `.adhd` shaders via `CompileAdhdShaderToSlang`, invoke vendored `nwb::slangc` with warnings treated as errors, and preserve the exact authored entry-point name.
 - `global/source_text.{h,adhd}` owns source-line splicing and comment masking, `impl/assets_shader/cook_types.adhd` parses `#include` directives (`TryExtractIncludeDirective`), and `impl/assets_shader/source_dependencies.adhd` resolves included files (`ResolveShaderIncludeFile`, rejecting unplanned macro includes, `#include_next`, and `#import`) so source checksums and BOM-stripped temporary overlays stay exact.
 - Before a `.spv` cache record (`<16-hex-source-checksum>.spv`) or runtime payload is accepted, `nwb_shader_bytecode` (`core/graphics/spirv_entry_point.*`) validates the complete bounded SPIR-V stream, exact entry point, and physical stage.
 - At runtime, `interface IShader` defines the pure entry-point/bytecode/stage contract (`entryPoint()`, `bytecode()`, `valid()`, `stage()`), while final `[asset("...")]` concrete physical-stage classes own `ShaderPayload` storage and concrete codecs and derive their stage via `s_ShaderAssetTypes` and `RequireAssetTypeIndex`.
@@ -73,9 +74,9 @@ Material schemas and metadata structures live in `impl/assets_material/types.adh
 - `shader_variant` and `parameters`
 - explicit `0`/`1` flags for `transparent`, `two_sided`, and `refractive`
 
-When a material uses `surface`, the cooker wraps the `.surface` hook with the engine pixel-shader header and the generated `.bind` header. It assigns the shared engine mesh shader (`engine/graphics/mesh/shared_ms`). If `transparent = 1`, the cooker also generates the three AVBOIT pixel shaders (occupancy, extinction, accumulate). A transparent material must carry all three AVBOIT shader references, and an opaque material must carry none.
+When a material uses `surface`, the cooker wraps the `.surface` hook with the engine pixel-shader header and the generated `.bind` header into a generated `.adhd` pixel shader. It assigns the shared engine mesh shader (`impl/ecs_render/mesh/gpu/shared_ms/mesh`). If `transparent = 1`, the cooker also generates the three AVBOIT pixel shaders (occupancy, extinction, accumulate). A transparent material must carry all three AVBOIT shader references, and an opaque material must carry none.
 
-The cooker also assigns deterministic IDs for each unique `.bxdf` and `.surface` file and generates `deferred/generated/bxdf_dispatch.slangi` and `shadow/generated/surface_dispatch.slangi`. Static `texture2d` and `sampler` fields in `material_constant` blocks are stored as asset references with byte offsets. At runtime, the renderer resolves their global descriptor heap slots and patches a working copy of the material constant bytes.
+The cooker also assigns deterministic IDs for each unique `.bxdf` and `.surface` file and generates `deferred/generated/bxdf_dispatch.adhd` and `shadow/generated/surface_dispatch.adhd`. Static `texture2d` and `sampler` fields in `material_constant` blocks are stored as asset references with byte offsets. At runtime, the renderer resolves their global descriptor heap slots and patches a working copy of the material constant bytes.
 
 ## Texture Assets
 
@@ -90,7 +91,7 @@ A `texture asset;` `.nwb` file pairs with a same-directory, same-basename `.tex`
 
 ## CSG, Physics, Scene, and Subsystem Assets
 
-- **CSG Shapes (`impl/assets_csg/shape_id.adhd`)**: Built-in shapes (`engine/csg/plane`, `engine/csg/box`, `engine/csg/sphere`, `engine/csg/capsule`) receive deterministic GPU shape IDs derived from their canonical names and emit generated shader evaluation includes.
+- **CSG Shapes (`impl/assets_csg/shape_id.adhd`)**: Built-in shapes (`engine/csg/plane`, `engine/csg/box`, `engine/csg/sphere`, `engine/csg/capsule`) declare `shape`, `module`, and `eval` (`.adhd` evaluators under `impl/assets/csg/`), receive deterministic GPU shape IDs derived from their canonical names, and emit generated shader evaluation includes.
 - **Physics Assets (`impl/assets_physics/`)**: Cook physics materials (`physics_material`), collision layer matrices (`collision_layer_matrix`), convex/compound hulls (`convex_hull`, `compound_hull`), collision BVH meshes (`collision_mesh`), heightfields (`heightfield`), `PhysicsSubsystem`, and 13 physics component assets.
 - **Scenes & Subsystems (`impl/assets_scene/`, `impl/assets_graphics/`, `impl/assets_subsystem/`)**: Scene and entity roots (`scene`, `entity`) compose `IComponent` asset records across `impl/assets_scene/`, `impl/assets_graphics/`, and `impl/assets_physics/`, plus modular subsystem assets (`[subsystem("...")]` classes).
 
@@ -100,7 +101,7 @@ The `pipeline/` folder contains four tool executables (`adhd_compiler` written i
 
 1. **`adhd_compiler` (`pipeline/adhd_compiler/`)**: Compiles `.adhd` source files into `.adhd.h` and `.adhd.cpp` during the CMake build.
 2. **`dependency_computer` (`pipeline/dependency_computer/`)**: Finds transitive `.nwb` dependencies, including textures referenced by selected UI skins.
-3. **`asset_builder` (`pipeline/asset_builder/build.adhd`)**: Compiles `.nwb` assets into version-2 `.nwba` artifacts (64-byte `BuiltAssetFileHeader` with `0x4142574e` magic, `version = 2`, `headerSize = 64`, flags, entry count, SHA-256 input fingerprint, payload section byte size, and 64-bit FNV payload-section checksum). Standalone `.nwb` cooked assets are published directly under `__asset_cache/<sha1(lower(absolute path))>.nwba` so projects share cached cooked assets, while project-scoped `.nwba` files are written in the output directory and referenced together in `assets.list`. Already-cached standalone assets and cached shader variants notify via `info(...)`. Roots under `impl` map to `engine/`. Other roots map to `project/`.
+3. **`asset_builder` (`pipeline/asset_builder/build.adhd`)**: Compiles `.nwb` assets and code-owned ADHD shaders (`--shader-list`) into version-2 `.nwba` artifacts (64-byte `BuiltAssetFileHeader` with `0x4142574e` magic, `version = 2`, `headerSize = 64`, flags, entry count, SHA-256 input fingerprint, payload section byte size, and 64-bit FNV payload-section checksum). Standalone `.nwb` cooked assets are published directly under `__asset_cache/<sha1(lower(absolute path))>.nwba` so projects share cached cooked assets, while project-scoped `.nwba` files are written in the output directory and referenced together in `assets.list`. Already-cached standalone assets and cached shader variants notify via `info(...)`. Roots under `impl` map to `engine/`. Other roots map to `project/`.
 4. **`asset_gatherer` (`pipeline/asset_gatherer/gather.adhd`)**: Validates `.nwba` artifacts and cached `.nwbobj` objects, merges identical duplicates or registered graphics metadata via `QueryAutoCollectedAssetGatherMerge()`, writes a staged `VolumeFileSystem`, and promotes the final `graphics` volume into `res/`, attempting rollback on failure.
 
 Run the full asset pipeline from the repository root with:

@@ -2,7 +2,7 @@
 
 `.adhd` is NWBLot's engine implementation and schema language used across most first-party code outside `global/`, `core/`, and `pipeline/adhd_compiler/`—spanning `impl/`, `pipeline/` cook tools, `utilities/`, `CoolStuff/Testbed/`, and `tests/`, alongside `.adhd` entry/helper/format modules paired with C++ files in `loader/` and `logger/`.
 
-Instead of hand-writing repetitive C++ boilerplate for memory arenas, struct padding, binary serialization, reflection tables, and `.nwb` asset parsing, you write clean `.adhd` modules. During the build, `adhd_compiler` (`core/metascript/adhd/` and `pipeline/adhd_compiler/`, backed by `libclang`) compiles each `foo.adhd` file into generated `foo.adhd.h` and `foo.adhd.cpp` C++ files.
+Instead of hand-writing repetitive C++ boilerplate for memory arenas, struct padding, binary serialization, reflection tables, `.nwb` asset parsing, and separate CPU/Slang GPU glue, you write clean `.adhd` modules. During the build, `adhd_compiler` (`core/metascript/adhd/` and `pipeline/adhd_compiler/`, backed by `libclang` and `nwb::slang`) compiles each `foo.adhd` file through a unified single-file CPU/GPU pipeline into generated `foo.adhd.h` and `foo.adhd.cpp` C++ files—and automatically emits a self-contained `foo.adhd.slangi` Slang shader include whenever GPU code is present.
 
 ---
 
@@ -15,7 +15,8 @@ In a large C++ engine, application and subsystem modules often repeat the same m
 - writing binary serialize/deserialize functions for cooked assets
 - writing `.nwb` metadata parsers, gather/merge hooks, and `AssetRef<T>` dependency collectors
 - maintaining reflection tables for enums, fields, and methods
-- wrapping domain C++ APIs manually instead of importing checked headers with `extern` `.adhd` bindings
+- wrapping domain C++ and Slang APIs manually instead of importing checked headers with `extern` `.adhd` bindings
+- authoring separate host push-constant/descriptor mirrors and Slang compute/raster shader boilerplate instead of unified `[gpu_kernel]`, `gpu_for`, `[gpu_pipeline]`, and `[shader(...)]` declarations
 
 `.adhd` automates all of those tasks while enforcing strict safety rules at compile time.
 
@@ -23,8 +24,8 @@ In a large C++ engine, application and subsystem modules often repeat the same m
 flowchart LR
     Source["Authored .adhd file"]
     Compiler["adhd_compiler<br/>core/metascript/adhd"]
-    Header["Generated .adhd.h<br/>classes, enums, flags, reflection"]
-    Cpp["Generated .adhd.cpp<br/>methods, serializers, .nwb parsers"]
+    Header["Generated .adhd.h / .adhd.slangi<br/>classes, enums, flags, GPU shaders"]
+    Cpp["Generated .adhd.cpp<br/>methods, serializers, dispatchers"]
     Target["Linked C++ target"]
 
     Source --> Compiler
@@ -45,8 +46,8 @@ The `.adhd` compiler owns several low-level decisions so authors do not have to 
    - **Explicit `*Arena` type names and parameters are prohibited in `.adhd`.** Arena-backed fields propagate automatically from their root or mother arena (hidden `::ArenaBase&` parameters in generated C++). Standalone `[arena]` roots and `[component("...")]` classes own a `GlobalArena`; `[asset("...")]` and `[subsystem("...")]` classes derive from `TypedAsset<Decl>` / `TypedAsset<Decl, Impl::ISubsystem>` and use their asset arena; `[system("...")]` classes borrow their mother arena; `[owner_result]` methods return an independently owned copy allocated from the receiver's mother arena. Because role attributes (`asset`, `subsystem`, `component`, `system`) imply arena ownership automatically, writing explicit `[arena]` alongside them is prohibited.
    - Owning containers declared as local variables inside a function are automatically bound to a function-local `ScratchArena`.
 3. **Automatic Field Layout & Declaration Order (`cpp_layout` and `[ordered]` Retired)**:
-   - For independent fields in an ordinary `class`, the compiler automatically reorders fields from largest alignment to smallest (`32B -> 16B -> 8B -> 4B -> 2B -> 1B`) to reduce padding, while order-dependent classes (those with destructors, out-of-line constructors, `[extensible]`/polymorphic/role bases, side-effecting initializers, user-constructed/non-trivial/`NoCopy` members, or `this`/sibling references) preserve declaration order automatically (`[ordered]` and `cpp_layout` are retired and prohibited).
-   - Use `[serialize]` or `[align(alignment)]` (replacing retired `[layout(...)]`) when a class needs a stable authored field order, such as for a binary payload or aligned ABI struct. `[serialize]` uses 1-byte packing when not combined with `[align(...)]` and when its fields do not contain over-aligned built-in types.
+   - For independent fields in CPU-only classes, the compiler automatically reorders fields from largest alignment to smallest (`32B -> 16B -> 8B -> 4B -> 2B -> 1B`) to reduce padding, while GPU-reachable classes (`ClassDecl::isGpuReachable`) and order-dependent classes (those with destructors, out-of-line constructors, `[extensible]`/polymorphic/role bases, side-effecting initializers, user-constructed/non-trivial/`NoCopy` members, or `this`/sibling references) preserve declaration order automatically (`[ordered]` and `cpp_layout` are retired and prohibited). `ValidateGpuStructAbiLayout` enforces exact C++/Slang struct ABI layout matching.
+   - Use `[serialize]` or `[align(alignment)]` (replacing retired `[layout(...)]`) when a CPU class needs a stable authored field order, such as for a binary payload or aligned ABI struct. `[serialize]` uses 1-byte packing when not combined with `[align(...)]` and when its fields do not contain over-aligned built-in types.
 4. **Automatic Last-Use Move & Out-of-Line Methods (`[modular]` Retired)**:
    - You never write `Move(...)` in `.adhd`. The compiler may emit `Move(...)` at a value's last use when its analysis permits it. Calls without a known signature are handled conservatively.
    - `[modular]` is retired and prohibited; out-of-line methods on non-template classes are decided automatically from bodyless method declarations.
@@ -60,7 +61,7 @@ Every `.adhd` file uses lowercase `snake_case.adhd`, UTF-8 encoding with `CRLF` 
 Keep file sections in this top-to-bottom order:
 
 1. `.adhd` `#include` directives (`#include <...>` or `#include "..."` for other `.adhd` modules and `global/**/*.adhd` / `core/**/*.adhd` preludes)
-2. Domain `extern` bindings (`[cpp_header("<...>")]` / `[cpp_name("...")]` generated or checked with `libclang`, `register_asset`, and `namespace_wrapper` declarations; raw C++ boundary code lives in separate `.h`/`.cpp` files rather than inside `.adhd` sources)
+2. Domain `extern` bindings (`[cpp_header("<...>")]` / `[cpp_name("...")]` and/or `[slang_header("...")]` / `[slang_name("...")]`, or `extern "*.slang"`/`"*.slangi"`, `register_asset`, and `namespace_wrapper` declarations; raw C++ boundary code lives in separate `.h`/`.cpp` files rather than inside `.adhd` sources)
 3. File-scope `const` constants (`const u32 s_MaxCount = 64u;`), `type` aliases (`type EntityId = u64;`), and compile-time `static_assert(...)` checks
 4. `enum<SizeType>` and `flag<SizeType>` declarations
 5. `interface` declarations
@@ -147,15 +148,15 @@ Every class field must be initialized in **one** place:
 - inside the constructor body (`this.speed = s;`),
 - **never both**, and never with a C++ `: speed(s)` initializer list.
 
-### 3. Parameter Passing Modes (`in`, `mut`, `borrow`, `cpp_ref`, `noexcept_like`)
+### 3. Parameter Passing Modes (`in`, `mut`, `out`, `borrow`, `forward`, `copy`)
 
 Every authored function, method, and lambda parameter must declare its mode (range-loop bindings follow the same `in` / `mut` modes; typed `extern` parameters may omit their mode, defaulting to `in`):
 
 - `in T`: read-only input (`CallTraits<T>::param_type`: value for scalars/SIMD, `const T&` for aggregates/containers).
 - `mut T`: mutable reference (`T&`).
+- `out T`: output parameter (`T&` in C++, `out T` in Slang; used by shared CPU/GPU and shader helpers).
 - `in borrow T`: retains a read-only reference to the caller's lvalue (forces `const T&` even for small types in generated C++, preventing dangling temporaries).
-- `in cpp_ref T`: preserves a C++ `const T&` override parameter on `[cpp_flags(unwind)]` virtual SDK overrides.
-- `mut forward T` / `mut copy T` and trailing `noexcept_like(...)`: generic forwarding/owning modes and conditional exception specifications on free functions.
+- `mut forward T` / `mut copy T`: generic forwarding/owning modes (`in cpp_ref` and `noexcept_like(...)` are retired and prohibited; exception specifications and `extern` C++ traits are deduced automatically by `CppExternTraitResolver` via `libclang`).
 
 Authored callables prohibit default parameter values—write explicit function overloads instead. Typed `extern` declarations can represent C++ defaults with placeholders such as `= {}`, where parameters after the first default must also have defaults.
 
@@ -198,36 +199,50 @@ Use NWBLot's fixed-size types instead of native C types (`bool`, `int`, `float`,
 
 ## Attributes (`[...]`)
 
-Multiple attributes on the same declaration must be combined inside a single bracket pair (`[align(16), serialize]`, `[arena, friend(Peer)]`), never stacked (`[align(16)][serialize]`). Retired attributes (`[modular]`, `[ordered]`, `[layout(...)]`, `[move_only]`, `cpp_layout`) and redundant forms (`[arena]` on role classes, `[reflect]` on `enum`/`flag`/`interface`/`interface` methods/`public` members/`[serialize]`/`[asset]`/`[component]`) are prohibited.
+Multiple attributes on the same declaration must be combined inside a single bracket pair (`[align(16), serialize]`, `[arena, friend(Peer)]`), never stacked (`[align(16)][serialize]`). Retired attributes (`[modular]`, `[ordered]`, `[layout(...)]`, `[move_only]`, `[cpp_unwind]`, `[cpp_flags(...)]`, `[cpp_base(...)]`, `[cook_setup]`, `[cook_registrar]`, `[cook_sidecar(...)]`, `[cook_entry(...)]`, `[asset_writer]`, `[gather_merge]`, `[volume_prepare]`, `cpp_layout`) and redundant forms (`[arena]` on role classes, `[reflect]` on `enum`/`flag`/`interface`/`interface` methods/`public` members/`[serialize]`/`[asset]`/`[component]`) are prohibited.
 
 | Attribute | Target | What It Does |
 | --- | --- | --- |
 | `[serialize]` | `class` | Keeps authored field order and generates serialization, reflection, and metadata support. Packing is 1 byte when not combined with `[align(...)]` and when fields do not contain over-aligned built-in types. |
-| `[align(N)]` | `class` | Replaces retired `[layout(N)]`. Enforces explicit power-of-two alignment and preserves ABI field order without reordering. |
+| `[align(N)]` | `class` | Enforces explicit power-of-two alignment and preserves ABI field order without reordering. |
 | `[extensible]` | `class` | Enables non-template single-inheritance polymorphic class hierarchies with virtual destruction. |
 | `[friend(Peer...)]` | `class` | Grants C++ `friend` access between named `.adhd` peer classes. |
 | `[reflect]` | non-`[serialize]`/non-`[asset]`/non-`[component]` `class`, non-`public` field/method | Emits reflection metadata explicitly where not automatic (`enum`, `flag`, `interface`, `interface` methods, `public` members, and `[serialize]`/`[asset]`/`[component]` classes reflect automatically). |
 | `[arena]` | `class` | Declares a standalone root arena owner. Prohibited alongside `[asset]`, `[component]`, `[system]`, and `[subsystem]`, which imply arena ownership automatically. |
 | `[asset("type_name")]` | `class`, `interface` | Declares an asset contract (implies arena ownership and automatic reflection on classes; do not combine with `[arena]`). |
+| `[subsystem("type_name")]` | `class` | Declares a modular scene subsystem asset derived from `TypedAsset<Decl, Impl::ISubsystem>` (implies arena ownership; class-only, do not combine with `[arena]`). |
 | `[component("type_name")]` | `class` | Declares an ECS runtime component (implies arena ownership and automatic reflection; do not combine with `[arena]`). |
 | `[system("type_name")]` | `class` | Declares an ECS system (implies arena ownership; do not combine with `[arena]`). |
-| `[subsystem("type_name")]` | `class` | Declares a modular scene subsystem asset derived from `TypedAsset<Decl, Impl::ISubsystem>` (implies arena ownership; class-only, do not combine with `[arena]`). |
+| `[gpu_pipeline]` | `class` | Groups GPU pipeline stages (`vertex`, `fragment`, `amplification`, `mesh`, `compute`, raytracing stages) with adjacent stage I/O checks, >128B param spilling, and generated C++ `<Pipeline>` wrappers (`GpuDraw*`, `GpuDispatchMesh*`, `GpuDispatchRays*`). |
+| `[gpu_kernel]` / `[gpu_kernel(x[, y[, z]])]` | free function | Declares a compute kernel (default `64x1x1`, up to `1024` threads) emitting both Slang `[shader("compute")]` and C++ `<Kernel>GpuKernel` (`GpuDispatch*`, `GpuRunCpu`, `GpuRunCpuParallel`). |
+| `[shader("stage")]` | free function | Declares a low-level shader entry point (`"compute"`, `"vertex"`, `"fragment"`, `"mesh"`, raytracing stages, etc.), paired with `[numthreads]`, `[outputtopology]`, `[earlydepthstencil]`, `[return_semantic]`. |
+| `[shader_opt(...)]`, `[shader_define(...)]`, `[shader_name(...)]` | `[gpu_kernel]`, `[gpu_pipeline]`, `gpu_for`, `[shader(...)]` | Authors shader optimization level, define variant axes (generating typed variant enums and `VariantName`), and virtual shader asset name directly in `.adhd`. |
+| `[groupshared]`, `[vk_binding(b, s)]`, `[push_constant]`, `[globallycoherent]` | shader global / local | Declares GPU groupshared variables, Vulkan bindless descriptor bindings, push constants, and coherent storage globals. |
+| `[semantic("...")]`, `[vk_location(n)]`, `[row_major]`, `[nointerpolation]`, `[noperspective]`, `[centroid]`, `[sample]`, `[mutating]` | shader field / param / method | Declares stage I/O semantics, interpolation modes, matrix layout, and mutable shader struct methods. |
 | `[transient]` | `field` | Excludes a runtime-only field from `[serialize]` binary reading/writing and `.nwb` metadata parsing. |
 | `[owner_result]` | `method` | Allocates the returned copy from the receiver's mother arena instead of the caller's temporary arena. |
-| `[cpp_name("...")]`, `[cpp_header("<...>")]`, `[cpp_flags(...)]`, `[cpp_unwind]`, `[cpp_base(...)]` | `extern` / override | Maps `.adhd` declarations onto existing C++ headers/types/functions (`self_defaulted`, `small_value`, `borrow_view`, `binary_serializable`, `arena_first_ctor`, `arena_omit_ctor`, `abstract`, etc.) and SDK virtual bases/overrides. |
-| `[cook_setup]`, `[cook_registrar]`, `[cook_sidecar(ext)]`, `[cook_entry(...)]`, `[asset_writer]`, `[gather_merge]`, `[volume_prepare]` | free function | Declares asset pipeline auto-registration hooks for sidecars, cookers, serializers, duplicate merges, and volume preparation. |
-| `[core(Any\|Heavy\|Light\|MainThread)]` | `parallel`, `parallel_for` | Sets the `CpuTaskScheduler` worker cost/target preference. |
-| `[priority(Normal\|Critical\|Background)]` | `parallel`, `parallel_for` | Sets the `CpuTaskScheduler` priority. |
+| `[cpp_name("...")]`, `[cpp_header("<...>")]`, `[slang_name("...")]`, `[slang_header("...")]` | `extern` | Maps `.adhd` `extern` declarations onto existing C++ or Slang headers and symbols (C++ traits and `noexcept` are deduced automatically via `libclang`). |
+| `[core(Any\|Heavy\|Light\|MainThread)]`, `[priority(Normal\|Critical\|Background)]` | `parallel`, `parallel_for` | Sets the `CpuTaskScheduler` worker cost/target preference and priority. |
+| `[numthreads(x, y, z)]`, `[cpu_threshold(N[, parallel])]` | `gpu_for` | Sets `gpu_for` compute workgroup dimensions and CPU/GPU dispatch threshold. |
+| `[unroll]` / `[loop]`, `[branch]` / `[flatten]` | loop / branch | Emits shader loop/branch control-flow hints (also honored in portable CPU kernel execution). |
 | `[essential]` | `assert`, `info`, `warning`, `error` | Keeps the diagnostic active even in `fin` (`NWB_FINAL`) builds. |
 
-File-scope `static_assert(...)` checks (`size_of<T>()`, `align_of<T>()`, `offset_of<T>(field)`, `is_standard_layout<T>()`, `is_trivially_copyable<T>()`, `is_nothrow_call`, etc.) validate binary/GPU contracts at C++ compile time. Top-level `register_asset Type using Registrar;` registers asset codecs/families in the owning module, and `namespace_wrapper MACRO;` exports domain namespace macros from public umbrellas.
+Asset runtime codecs and cook entries register explicitly via file-scope `register_asset Type using Registrar;` (`AssetCodecRegistration<Codec>`, `TypedAssetRegistration<Base, Type, Codec>`, `CompositeRootRegistration<Type>`, `NonStandaloneAssetRegistration<Type>`, or `FamilyCookRegistration<...>`) and companion C++ `cook_registration.cpp` / `volume_entry_registration.cpp` / `gather_registration.cpp` files under `NWB_COOK`. File-scope `static_assert(...)` checks (`size_of<T>()`, `align_of<T>()`, `offset_of<T>(field)`, `is_standard_layout<T>()`, `is_trivially_copyable<T>()`, `is_nothrow_call`, etc.) validate binary/GPU contracts at C++ compile time, and `namespace_wrapper MACRO;` exports domain namespace macros from public umbrellas.
+
+### Seamless Single-File CPU/GPU Execution
+
+`.adhd` compiles CPU and GPU code in a single translation unit (`GpuPartitionAnalyzer` + `SlangBackend` + `GpuKernelPipelineCache` / `GpuGraphicsPipelineCache` / `GpuRayTracingPipelineCache` in `impl/assets_shader/gpu_kernel_dispatcher.adhd`):
+
+- **Typed Bindless Handles (`<global/gpu_span.h>`)**: `GpuSpan<T>`, `GpuDualSpan<T>`, `GpuBuffer<T>`, `GpuRawBuffer`, `GpuRWRawBuffer`, `GpuDualRawBuffer`, `GpuConstant<T>`, `GpuTexture2D<T>`, `GpuRWTexture2D<T>`, `GpuTexture2DArray<T>`, `GpuRWTexture2DArray<T>`, `GpuTextureCube<T>`, `GpuTexture3D<T>`, `GpuRWTexture3D<T>`, `GpuSampler`, `GpuSamplerComparison`, `GpuAccelStruct`, and CPU software-runner texture views `GpuCpuTexture*<T>` map directly to the global descriptor heap (`set 0`/`1`/`2`).
+- **`gpu_for` Compute Loops**: `gpu_for(cmd, u32 i = 0u; i < count; ++i){ ... }` (1D/2D/3D) captures `in`/`mut` GPU handles and `in` values, synthesizes a `[gpu_kernel]`, and dispatches on the GPU (or runs on CPU when `[cpu_threshold]` triggers).
+- **Auto-Collected Shader Cooking**: Non-`tests/(unit|integration)/` `.adhd` files registered via `nwb_target_adhd_sources` are collected by `nwb_finalize_adhd_shaders()` (`adhd_compiler --emit-shader-list`) into `${CMAKE_BINARY_DIR}/adhd_shaders.list` for `asset_builder` and `pipeline/launch.py`. Host code references compile-time `::Name s_ShaderAssetId` / `s_<Stage>ShaderAssetId` (or `GpuShaderId(...)`) and `ShaderAssetLoader::Load<...>(...)`.
 
 ---
 
-## Header Ingestion, `extern` Bindings, and C++ Boundaries
+## Header Ingestion, `extern` Bindings, and C++ / Slang Boundaries
 
 - **`native` blocks are retired and prohibited everywhere**: `[header] native{ ... }`, `[source] native{ ... }`, and statement-level `native(...){ ... }` are rejected by `adhd_compiler` (`"native"` is a prohibited top-level and statement keyword).
-- **Separate C++ boundary files + typed `extern` bindings**: Place genuine C++, OS, or third-party SDK entry/interop code in dedicated `.h`/`.cpp` files (such as `loader/main.cpp` + `loader/project_entry.h` or `logger/` C++ implementations) and bind them through checked domain `.h` headers + `extern` `.adhd` declarations imported by `core/metascript/adhd/clang/` (`adhd_compiler --cpp-header` / `--emit-cpp-externs`), alongside the split compiler preludes (`export_global_prelude.adhd` / `export_core_prelude.adhd`, X-macro tables, and per-header `global/**/*.adhd` / `core/**/*.adhd` preludes).
+- **Separate C++ / Slang boundary files + typed `extern` bindings**: Place genuine C++, OS, or third-party SDK entry/interop code in dedicated `.h`/`.cpp` files (such as `loader/main.cpp` + `loader/project_entry.h` or `logger/` C++ implementations) and bind them through checked domain `.h` headers + `extern` `.adhd` declarations imported by `core/metascript/adhd/clang/` (`adhd_compiler --cpp-header` / `--emit-cpp-externs`) alongside the split compiler preludes (`export_global_prelude.adhd` / `export_core_prelude.adhd`, X-macro tables, and per-header `global/**/*.adhd` / `core/**/*.adhd` preludes). Native `.slang` / `.slangi` declarations bind directly via `extern "*.slang";` / `[slang_header("...")]` powered by `core/metascript/adhd/slang/` (`nwb::slang`).
 
 ---
 
@@ -246,7 +261,7 @@ nwb_target_adhd_sources(nwb_ecs_scene
 )
 ```
 
-Notice that `.adhd` files never write `namespace` inside the source file—the target's CMake registration supplies the C++ namespace. C++ files then include the generated header by replacing `.adhd` with `.adhd.h` (for example, `#include <impl/ecs_scene/components.adhd.h>`).
+Notice that `.adhd` files never write `namespace` inside the source file—the target's CMake registration supplies the C++ namespace (`nwb_finalize_adhd_shaders()` also collects non-unit/integration sources into `adhd_shaders.list` for shader cooking). C++ files then include the generated header by replacing `.adhd` with `.adhd.h` (for example, `#include <impl/ecs_scene/components.adhd.h>`).
 
 ---
 
@@ -255,5 +270,5 @@ Notice that `.adhd` files never write `namespace` inside the source file—the t
 - [`.helper/adhd.md`](https://github.com/limztudio/NWBLot/blob/main/.helper/adhd.md) — concise authoring checklist and formatting rules.
 - [`.helper/standard.md`](https://github.com/limztudio/NWBLot/blob/main/.helper/standard.md) — C++/`.adhd` formatting, naming, and strict no-explanatory-comments rules.
 - [`docs/adhd_language_design.md`](https://github.com/limztudio/NWBLot/blob/main/docs/adhd_language_design.md) — full `.adhd` language and compiler design reference.
-- `core/metascript/adhd/` — the lexer, AST, parser, `libclang` header importer (`clang/`), split prelude/export tables (`export_global_prelude.adhd`, `export_core_prelude.adhd`), semantic analyzer, and C++ header/source code generators.
+- `core/metascript/adhd/` — the lexer, AST, parser, `libclang` C++ header importer (`clang/`), `nwb::slang` Slang header importer (`slang/`), split prelude/export tables (`export_global_prelude.adhd`, `export_core_prelude.adhd`, `export_shader_*.h`), semantic analyzer (`sema/gpu_partition_analyzer.*`, `sema/exception_spec_analyzer.*`), and peer C++ / Slang code generators (`codegen/cpp/`, `codegen/slang/`).
 - `pipeline/adhd_compiler/` — the standalone `adhd_compiler` executable invoked during builds.

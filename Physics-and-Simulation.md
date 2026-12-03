@@ -2,7 +2,7 @@
 
 NWBLot provides a 3D rigid-body, continuous-collision, joint, and multi-subsystem physics engine with CPU multi-threaded execution and optional Vulkan compute GPU acceleration.
 
-Core simulation types and algorithms live in `impl/physics/` (`nwb_physics`, `nwb_physics_gpu`), ECS integration and debug rendering live in `impl/ecs_physics/` (`nwb_ecs_physics_components`, `nwb_ecs_physics`), runtime soft-body mesh rendering lives in `impl/ecs_mesh/soft_body/` (`nwb_ecs_mesh_soft_body`), physics assets and component serializers live in `impl/assets_physics/` (`nwb_assets_physics`), and GPU compute shaders live in `impl/assets/physics/`.
+Core simulation types and algorithms live in `impl/physics/` (`nwb_physics`, `nwb_physics_gpu`), ECS integration and debug rendering live in `impl/ecs_physics/` (`nwb_ecs_physics_components`, `nwb_ecs_physics`), runtime soft-body mesh rendering lives in `impl/ecs_mesh/soft_body/` (`nwb_ecs_mesh_soft_body`), physics assets and component serializers live in `impl/assets_physics/` (`nwb_assets_physics`), and GPU compute shaders live alongside the dispatcher in `impl/physics/gpu/`.
 
 ---
 
@@ -20,7 +20,7 @@ The entry point is `PhysicsWorld` (`impl/physics/world.adhd`), configured by `Wo
 
 - **Broad phase and trees**: `broad_phase.adhd` and `dynamic_tree.adhd` maintain active/static spatial trees; large mesh shapes use internal BVH structures.
 - **Narrow phase and manifolds**: `distance.adhd`, `manifold.adhd`, and `manifold_hull.adhd` compute signed distances and up to `s_MaxManifoldPoints = 4` contact points per manifold.
-- **Island splitting and graph-colored solver**: `island.adhd`, `solver_set.adhd`, `constraint_graph.adhd`, `contact_solver.adhd`, and `solver.adhd` partition awake bodies into active/sleeping solver sets and graph-colored islands (`NWB_PHYSICS_GRAPH_COLOR_COUNT = 24`) executed in parallel across `Core::Task` workers.
+- **Island splitting and graph-colored solver**: `island.adhd`, `solver_set.adhd`, `constraint_graph.adhd`, `contact_solver.adhd`, and `solver.adhd` partition awake bodies into active/sleeping solver sets and graph-colored islands (`s_GraphColorCount` / `s_ShaderPhysicsGraphColorCount = 24`) executed in parallel across `Core::Task` workers.
 - **Spatial queries and explosions**: `PhysicsWorld` provides `rayCastClosest`, `rayCastAny`, `rayCastAll`, `rayCastBatch`, `rayCastCollect`, `shapeCastClosest`, `shapeCastAny`, `shapeCastAll`, `shapeCastBatch`, `shapeCastCollect`, `shapeDistance`, `closestPoint`, `overlapAabb`, `overlapPoint`, `overlapShape`, `overlapShapeDetailed`, `overlapShapeCollect`, and radial `explode(ExplosionDef)`.
 
 ### Subsystems and Utility Modules
@@ -38,15 +38,15 @@ The entry point is `PhysicsWorld` (`impl/physics/world.adhd`), configured by `Wo
 
 ---
 
-## GPU Acceleration and Compute Shaders (`impl/physics/gpu/`, `impl/assets/physics/`)
+## GPU Acceleration and Compute Shaders (`impl/physics/gpu/`)
 
 `PhysicsWorld` supports three backend modes (`PhysicsBackendMode::Auto`, `CpuOnly`, `GpuPreferred`) and reports the executed path per step (`ExecutionBackendUsed::None`, `Cpu`, `Gpu`, `Hybrid`) in `WorldStepStats`:
 
-- **Island-dispatched GPU steps** (`PhysicsGpuDispatcher` in `impl/physics/gpu/gpu_dispatcher.adhd`): offloads broadphase/narrowphase (`broadphase_aabb_cs.slang`, `narrowphase_cs.slang`) and graph-colored contact/joint solving (`solver_islands_cs.slang`, `solver_joint_islands_cs.slang`, `solver_contacts_cs.slang`, `solver_joints_cs.slang`, `solver_integrate_velocities_cs.slang`, `solver_integrate_positions_cs.slang`, `solver_finalize_bodies_cs.slang`).
-- **LBVH broadphase** (`WorldDef::useGpuLbvhBroadphase`): Morton encoding, radix sort, and hierarchy construction (`lbvh_broadphase_cs.slang`).
-- **GPU-resident rigid bodies and subsystems** (`WorldDef::gpuResidentMode`): steps rigid-body transforms (`gpu_resident_contact_prep_cs.slang`, `gpu_resident_step_cs.slang`) and soft-body / environment workloads (`gpu_subsystems_cs.slang`) directly in device buffers while keeping CPU synchronization on demand (`syncGpuResidentToWorld`).
-- **GPU batch spatial queries**: `spatial_query_cs.slang` accelerates batched ray and shape queries via `dispatchBatchSpatialQueries`.
-- **Direct GPU render-transform export**: `export_render_transforms_cs.slang` writes simulated world transforms straight into renderer instance buffers.
+- **Island-dispatched GPU steps** (`PhysicsGpuDispatcher` in `impl/physics/gpu/gpu_dispatcher.adhd`): offloads broadphase/narrowphase (`broadphase_aabb_cs.adhd`, `narrowphase_cs.adhd`) and graph-colored contact/joint solving (`solver_islands_cs.adhd`, `solver_joint_islands_cs.adhd`, `solver_contacts_cs.adhd`, `solver_joints_cs.adhd`, `solver_integrate_velocities_cs.adhd`, `solver_integrate_positions_cs.adhd`, `solver_finalize_bodies_cs.adhd`).
+- **LBVH broadphase** (`WorldDef::useGpuLbvhBroadphase`): Morton encoding, radix sort, and hierarchy construction (`lbvh_broadphase_cs.adhd`).
+- **GPU-resident rigid bodies and subsystems** (`WorldDef::gpuResidentMode`): steps rigid-body transforms (`gpu_resident_contact_prep_cs.adhd`, `gpu_resident_step_cs.adhd`) and soft-body / environment workloads (`gpu_subsystems_cs.adhd`) directly in device buffers while keeping CPU synchronization on demand (`syncGpuResidentToWorld`).
+- **GPU batch spatial queries**: `spatial_query_cs.adhd` accelerates batched ray and shape queries via `dispatchBatchSpatialQueries`.
+- **Direct GPU render-transform export**: `export_render_transforms_cs.adhd` writes simulated world transforms straight into renderer instance buffers.
 
 ---
 
@@ -78,7 +78,7 @@ Declared in `impl/ecs_physics/components.adhd` and `impl/ecs_physics/subsystem_c
 
 #### Direct GPU Render-Transform Patching
 
-`PhysicsSystem` implements `Core::Task::IGpuTaskGraphInstanceTransformPatchContributor` (`core/task/gpu/instance_transform_patch_contributor.h`). When registered with `RendererSystem::setInstanceTransformPatchContributor`, `PhysicsSystem` dispatches `export_render_transforms_cs` via the GPU task graph right before culling/rendering so GPU-resident body transforms update renderer instance matrices without a CPU readback stall.
+`PhysicsSystem` implements `Core::Task::IGpuTaskGraphInstanceTransformPatchContributor` (`core/task/gpu/instance_transform_patch_contributor.h`). When registered with `RendererSystem::setInstanceTransformPatchContributor`, `PhysicsSystem` dispatches `ExportRenderTransformsPipeline` (`impl/physics/gpu/export_render_transforms_cs.adhd`) via the GPU task graph right before culling/rendering so GPU-resident body transforms update renderer instance matrices without a CPU readback stall.
 
 #### Soft-Body Render Mesh Provider (`impl/ecs_mesh/soft_body/system.adhd`)
 
@@ -94,7 +94,7 @@ Declared in `impl/ecs_physics/components.adhd` and `impl/ecs_physics/subsystem_c
 
 `impl/assets_physics/` defines runtime and cooked asset types under virtual `.nwb` paths and scene metadata:
 
-- **Subsystem asset**: `PhysicsSubsystem` (`"physics_subsystem"`), referencing the 15 physics compute shaders in `impl/assets/physics/`.
+- **Subsystem asset**: `PhysicsSubsystem` (`"physics_subsystem"`, `impl/assets/subsystems/physics.nwb` / `impl/assets_physics/physics_subsystem.adhd`), paired with the 15 GPU physics compute pipelines authored in `impl/physics/gpu/`.
 - **Standalone data assets**:
   - `PhysicsMaterialAsset` (`"physics_material"`)
   - `CollisionLayerMatrixAsset` (`"collision_layer_matrix"`, up to 32 named collision layers and pair masks)

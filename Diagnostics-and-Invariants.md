@@ -53,7 +53,7 @@ Several current engine rules matter when changing code:
 - Runtime graphics consumes cooked shader bytecode; shader source compilation belongs only to cook targets.
 - Shader-language compilation stays in cook targets, including `impl/assets_shader`, `NWB_COOK`, and the `NWB_BUILD_PIPELINE` tools.
 - Runtime asset bytes go through `IFilesystem`. Do not restore `VolumeSession` or mount cooked volumes by scanning source directories.
-- Shared CPU/GPU shader ABI constants live under `impl/assets/graphics` in macro-only headers usable by C++ and Slang.
+- Shared CPU/GPU shader ABI constants live alongside their owning engine modules in `.adhd` headers usable by both C++ and Slang (`impl/assets_graphics/{bindless,common}/`, `impl/ecs_render/**/gpu/`, `impl/ecs_ui/toolkit/gpu/`, `impl/ecs_mesh/skinning/gpu/`, `impl/physics/gpu/`).
 - Material parameters are schema-driven by `.bind` files and typed generated accessors.
 - Material and shader parameter binding is typed-only through generated `.bind` helpers over the global descriptor heap (resource set 0, storage-buffer table).
 - Shaders that include a generated material bind require `NWB_MATERIAL_TYPED_BINDING == 1`.
@@ -68,8 +68,8 @@ Several current engine rules matter when changing code:
 - In `.adhd` files, function/method inlining is decided automatically by the `.adhd` compiler (`ShouldAutoInlineCallable`). Never write `[inline]`, `[noinline]`, `inline`, or `noinline` in `.adhd`. See [ADHD Language](ADHD-Language).
 - Configure and build through `python -m launcher`, then run the matching CTest preset with the platform prerequisites listed in [Build and Verification](Build-and-Verification).
 - Project code should request shutdown through `ProjectRuntimeContext::requestQuit`.
-- Runtime graphics should not parse authored `.nwb`, `.bind`, `.slang`, `.slangi`, `.surface`, or `.bxdf` files.
-- Engine-owned renderer shader infrastructure and shared CPU/GPU ABI assets belong under `impl/assets`.
+- Runtime graphics should not parse authored `.nwb`, `.bind`, code-owned `.adhd` shader sources, `.surface`, or `.bxdf` files or invoke `slangc`.
+- Engine-owned renderer shader sources and shared CPU/GPU ABI modules live alongside their owning engine modules (`impl/ecs_render/**/gpu/`, `impl/ecs_mesh/skinning/gpu/`, `impl/ecs_ui/toolkit/gpu/`, `impl/physics/gpu/`, and `impl/assets_graphics/{bindless,common}/`), while shared engine metadata, CSG shapes, samplers, and default UI assets live under `impl/assets/`.
 - Material interfaces, surfaces, and BXDF policy belong to the project asset root that authors them.
 - Project-specific authored assets belong under project trees such as `CoolStuff/Testbed/assets` or `tests/smoke/assets`.
 - The logger server is the sole normal name-symbol resolver. Do not move sidecar loading or symbol-table upload ownership back into the logger client.
@@ -98,7 +98,7 @@ Material metadata and runtime schemas are defined in `impl/assets_material/types
 
 Material metadata requires a cook-resolved `bxdf`. A material declares exactly one of `surface` or explicit `shaders`: the `surface` path generates the material pixel shader and assigns the shared engine mesh shader, while `shaders` remains the explicit stage map.
 
-`refractive` is a caster classification, not a replacement for `transparent`. The material `.surface` hook returns `refractionIor`, `shadowAbsorptionTint`, and `renderCoverage`. A transparent surface with finite `refractionIor` above 1.0 (`nwbRefractionIorEligible` in `impl/assets/graphics/refraction/ior.slangi`) becomes a camera-refraction primary: the renderer retains at most one primary per pixel, omits it from AVBOIT occupancy/extinction/color accumulation, and resolves its transmission separately. `renderCoverage` is the AVBOIT opacity parameter, not an optical transmission mask, so clear glass may report zero coverage.
+`refractive` is a caster classification, not a replacement for `transparent`. The material `.surface` hook returns `refractionIor`, `shadowAbsorptionTint`, and `renderCoverage`. A transparent surface with finite `refractionIor` above 1.0 (`NwbRefractionIorEligible` in `impl/ecs_render/refraction/gpu/ior.adhd`) becomes a camera-refraction primary: the renderer retains at most one primary per pixel, omits it from AVBOIT occupancy/extinction/color accumulation, and resolves its transmission separately. `renderCoverage` is the AVBOIT opacity parameter, not an optical transmission mask, so clear glass may report zero coverage.
 
 Reflection and presentation settings are external control boundaries. `ValidateReflectionSettings` and `ValidatePresentationSettings` reject invalid values before they reach shaders, history state, or the display transform.
 

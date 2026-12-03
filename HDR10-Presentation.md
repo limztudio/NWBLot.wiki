@@ -41,9 +41,9 @@ When those conditions hold, the swapchain uses a 10-bit Rec.2020/PQ surface and 
 
 Scene rendering, deferred composition, and AVBOIT retain linear radiance until the final Graphics presentation pass. For HDR10 that pass converts scene Rec.709 values to Rec.2020, maps reference white to 203 nits with a shoulder toward the 1,000-nit mastering peak, and applies ST.2084/PQ before writing the 10-bit swapchain image.
 
-The SDR path uses the presentation attachment's sRGB conversion. Opaque and AVBOIT shading preserve linear RGB highlights above one until final presentation. Alpha remains bounded coverage. Scene UI contributes a premultiplied display-linear Rec.709 layer. SDR blends that layer after scene exposure and tone mapping, before the attachment encodes sRGB. HDR10 converts mapped scene color and UI paper white to linear Rec.2020 nits, blends there, and encodes PQ once. UI paper white is 203 nits (`NWB_HDR10_UI_PAPER_WHITE_NITS` in `impl/assets/graphics/common/hdr10.slangi`).
+The SDR path uses the presentation attachment's sRGB conversion. Opaque and AVBOIT shading preserve linear RGB highlights above one until final presentation. Alpha remains bounded coverage. Scene UI contributes a premultiplied display-linear Rec.709 layer. SDR blends that layer after scene exposure and tone mapping, before the attachment encodes sRGB. HDR10 converts mapped scene color and UI paper white to linear Rec.2020 nits, blends there, and encodes PQ once. UI paper white is 203 nits (`s_Hdr10UiPaperWhiteNits` in `impl/assets_graphics/common/hdr10.adhd`).
 
-`impl/assets/graphics/deferred/composite_ps.slang` performs the scene/UI join. Standalone UI uses `impl/assets/graphics/ui/output_ps.slang` to present the already-linear premultiplied layer over black, applying the same UI paper-white contract for HDR10.
+`impl/ecs_render/deferred/gpu/composite_pipeline.adhd` (`DeferredCompositePipeline`) performs the scene/UI join. Standalone UI uses `impl/ecs_ui/toolkit/gpu/output_pipeline.adhd` (`UiOutputPipeline`) to present the already-linear premultiplied layer over black, applying the same UI paper-white contract for HDR10.
 
 ## Presentation Settings
 

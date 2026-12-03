@@ -10,7 +10,7 @@ All asset payloads and metadata structures are defined in `.adhd` files across `
 
 | Asset Type | `.nwb` Declaration | Schema / Implementation | What It Contains |
 | --- | --- | --- | --- |
-| **Shader** | `compute_shader`, `pixel_shader`, `vertex_shader`, `mesh_shader`, etc. | `impl/assets_shader/types.adhd` | Compiled SPIR-V bytecode and entry-point name (`.slang` source compiled offline). |
+| **Shader** | Code-owned `.adhd` (`[gpu_kernel]`, `gpu_for`, `[gpu_pipeline]`, `[shader("...")]`) | `impl/assets_shader/types.adhd` | Compiled SPIR-V bytecode and entry-point name (lowered via `adhd_shader_bridge` and compiled offline by `nwb::slangc`). |
 | **Material** | `material asset;` | `impl/assets_material/types.adhd`, `cook_types.adhd` | Typed `.bind` parameter bytes, `.surface` & `.bxdf` dispatch IDs, texture/sampler refs, and shader refs. |
 | **Texture** | `texture asset;` | `impl/assets_texture/types.adhd`, `global/texture_payload.h` | Linear UASTC 2D, cubemap, or 3D volume mip chain paired with a `.tex` sidecar. |
 | **Sampler** | `sampler asset;` | `impl/assets_sampler/types.adhd` | GPU texture filtering, addressing, and anisotropy settings. |
@@ -18,7 +18,7 @@ All asset payloads and metadata structures are defined in `.adhd` files across `
 | **Skeleton** | `skeleton asset;` | `impl/assets_skeleton/joint_types.adhd` | Joint names, parent hierarchy, and local bind poses. |
 | **Skin** | `skin asset;` | `impl/assets_mesh/skin_types.adhd` | Mesh reference, skeleton reference, 4-joint vertex weights, and inverse bind matrices. |
 | **Model** | `model asset;` | `impl/assets_model/types.adhd` | Named maps of `skeletons`, `static_meshes`, and `skinned_meshes` that compose a 3D object. |
-| **CSG Shape** | `csg_shape asset;` | `impl/assets_csg/shape_id.adhd` | Analytic boolean cutter shape (`plane`, `box`, `sphere`, `capsule`) and shader include paths. |
+| **CSG Shape** | `csg_shape asset;` | `impl/assets_csg/shape_id.adhd` | Analytic boolean cutter shape (`plane`, `box`, `sphere`, `capsule`), module name, and `.adhd` eval path. |
 | **Physics Assets** | `physics_material`, `collision_layer_matrix`, `convex_hull`, `compound_hull`, `collision_mesh`, `heightfield` | `impl/assets_physics/physics_assets.adhd` | Surface material friction/restitution, 32-layer collision matrix, convex/compound hulls, BVH collision meshes, and terrain heightfields. |
 | **Scene & Subsystems** | `scene asset;`, `entity asset;`, component & subsystem types | `impl/assets_scene/`, `impl/assets_graphics/`, `impl/assets_physics/`, `impl/assets_subsystem/` | Entities, graphics/scene/physics component assets, and modular subsystem references (`renderer`, `mesh`, `deferred`, `bvh`, `shadow`, `gi`, `reflection`, `csg`, `transparent`, `refractive`, `skinning`, `ui`, `physics`). |
 | **Font & Font Atlas** | `font asset;`, `font_atlas asset;` | `impl/assets_font/types.adhd`, `impl/assets_font_atlas/types.adhd` | Baked glyph metrics, kerning, and SDF/coverage atlas textures for UI text. |
@@ -28,35 +28,34 @@ All asset payloads and metadata structures are defined in `.adhd` files across `
 
 ## 1. Shader Assets (`impl/assets_shader`)
 
-A shader `.nwb` file sits next to its `.slang` file and declares a concrete physical shader stage:
+Standalone shader `.nwb` metadata files are retired. Code-owned `.adhd` shader files sit alongside their owning modules (`impl/ecs_render/**/gpu/`, `impl/physics/gpu/`, `impl/ecs_mesh/skinning/gpu/`, `impl/ecs_ui/toolkit/gpu/`, `tests/smoke/gpu/`) and declare concrete physical stages using `[gpu_kernel]`, `gpu_for`, `[gpu_pipeline]`, or `[shader("stage")]`:
 
-- `vertex_shader`
-- `hull_shader`
-- `domain_shader`
-- `geometry_shader`
-- `pixel_shader`
-- `compute_shader`
-- `amplification_shader`
-- `mesh_shader`
-- `ray_generation_shader`
-- `any_hit_shader`
-- `closest_hit_shader`
-- `miss_shader`
-- `intersection_shader`
-- `callable_shader`
+- `"vertex"` (`VertexShader`)
+- `"hull"` (`HullShader`)
+- `"domain"` (`DomainShader`)
+- `"geometry"` (`GeometryShader`)
+- `"fragment"` (`PixelShader`)
+- `"compute"` (`ComputeShader`)
+- `"amplification"` (`AmplificationShader`)
+- `"mesh"` (`MeshShader`)
+- `"raygeneration"` (`RayGenerationShader`)
+- `"anyhit"` (`AnyHitShader`)
+- `"closesthit"` (`ClosestHitShader`)
+- `"miss"` (`MissShader`)
+- `"intersection"` (`IntersectionShader`)
+- `"callable"` (`CallableShader`)
 
-```nwb
-compute_shader asset;
-
-asset.entry_point = "main";
-asset.ray_query = 1;
+```cpp
+[shader("compute"), numthreads(8, 8, 1), shader_opt("maximal"), shader_define("MODE", "0", "1")]
+void main([semantic("SV_DispatchThreadID")] in u32x3u tid){
+    // ...
+}
 ```
 
-- Generic `shader asset;` and `asset.stage` are rejected.
-- `entry_point` is required and preserved in the compiled SPIR-V.
-- `ray_query` is optional (`0` or `1`, default `0`).
-- `optimization_level` is optional (`none`, `default`, `high`, or `maximal`).
-- `emit_mesh_compute_shadow` is optional on `mesh_shader` (`0` or `1`, default `1`) and controls whether the cooker also generates the compute-emulation shader.
+- Generic `shader asset;` `.nwb` files and authored `asset.stage` are rejected.
+- The entrypoint name is preserved in the compiled SPIR-V.
+- `shader_opt("none"|"default"|"high"|"maximal")`, `shader_define("NAME", "v0", ...)`, and `shader_name("...")` author cook options directly in `.adhd`.
+- SPIR-V capabilities (`spvRayQueryKHR`, `spvGroupNonUniform*`), mesh `payload` parameters, and mesh compute-emulation variants (`NWB_MESH_SHADER_EMULATION_COMPUTE`) are deduced automatically.
 
 See [Shader and Material System](Shader-and-Material-System).
 
@@ -85,7 +84,7 @@ asset.parameters = {
 ```
 
 - `transparent`, `two_sided`, and `refractive` must always be written explicitly (`0` or `1`).
-- A material declares either `surface` (which generates the G-buffer pixel shader, plus AVBOIT occupancy/extinction/accumulate pixel shaders when `transparent = 1`) or explicit `shaders` (allowed only when `transparent = 0` and `refractive = 0`).
+- A material declares either `surface` (which generates the G-buffer pixel shader, assigns `impl/ecs_render/mesh/gpu/shared_ms/mesh`, and generates AVBOIT occupancy/extinction/accumulate pixel shaders when `transparent = 1`) or explicit `shaders` (allowed only when `transparent = 0` and `refractive = 0`).
 - `texture2d` and `sampler` fields live in `material_constant` blocks inside the `.bind` file and are resolved into global bindless heap slots at runtime.
 
 See [Shader and Material System](Shader-and-Material-System).

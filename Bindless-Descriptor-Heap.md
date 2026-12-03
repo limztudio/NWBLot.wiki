@@ -38,13 +38,13 @@ When a backing resource grows or a target is recreated, the owner publishes a ne
 
 ## Heap Sets And Bindings
 
-The shared host/shader ABI is defined in `impl/assets/graphics/bindless/binding_slots.h`.
+The shared host/shader ABI is defined in `impl/assets_graphics/bindless/binding_slots.adhd`.
 
 | Symbol | Value | Meaning |
 | --- | ---: | --- |
-| `NWB_BINDLESS_HEAP_RESOURCE_SET` | 0 | resource table |
-| `NWB_BINDLESS_HEAP_SAMPLER_SET` | 1 | sampler table |
-| `NWB_BINDLESS_HEAP_ACCEL_STRUCT_SET` | 2 | generation-specific TLAS block |
+| `s_BindlessResourceSetIndex` | 0 | resource table |
+| `s_BindlessSamplerSetIndex` | 1 | sampler table |
+| `s_BindlessAccelStructSetIndex` | 2 | generation-specific TLAS block |
 | sampled image binding | 0 | sampled images |
 | storage image binding | 1 | storage images |
 | sampled buffer binding | 2 | sampled buffers |
@@ -74,11 +74,11 @@ It does not store a heap handle. Runtime loading reconstructs `AssetRef<Texture>
 
 ## Shader Access
 
-Shader accessors live under `impl/assets/graphics/`:
+Shader accessors live in `.adhd` GPU modules:
 
-- `bindless/bindless_heap.slangi`: image, sampler, buffer, uniform, and TLAS accessors
-- `bvh/bindless_heap_bvh.slangi`: structured BVH-node access
-- `mesh/bindless_heap_mesh.slangi`: typed raster mesh and frame views
+- `impl/assets_graphics/bindless/bindless_heap.adhd`: image, sampler, buffer, uniform, and TLAS accessors
+- `impl/ecs_render/bvh/gpu/bindless_heap_bvh.adhd`: structured BVH-node access
+- `impl/ecs_render/mesh/gpu/bindless_heap_mesh.adhd`: typed raster mesh and frame views
 
 Dynamic indexes use non-uniform access helpers and must match the declared descriptor class.
 
@@ -93,7 +93,7 @@ The resource and sampler backing segments declare their Graphics/Compute sharing
 - `core/graphics/vulkan/gpu_descriptor_heap_descriptor_buffer.cpp`: descriptor-buffer implementation
 - `core/graphics/rhi/binding.h`: resource layout contract
 - `core/graphics/vulkan/resource_bindings*.cpp`: layout, write, and bind commands
-- `impl/assets/graphics/bindless/`: host/shader ABI and typed accessors
+- `impl/assets_graphics/bindless/`: host/shader ABI and typed accessors
 - `impl/ecs_render/shared/frame_types.adhd`: renderer slot records
 - `impl/ecs_render/raytrace/raytracing_scene_acceleration.adhd` and `impl/ecs_render/raytrace/raytracing_prepared_mesh_sw_bvh.adhd`: software scene and mesh BVH preparation and descriptor handles. Related build paths live in `prepared_scene_tlas_build.adhd`, `raytracing_mesh_blas_and_tlas_builds.adhd`, and `raytracing_software_bvh.adhd`.
 Startup and rendering coverage uses selected public runtime smoke contracts.

@@ -14,7 +14,7 @@ Instead of writing repetitive C++ boilerplate, reflection macros, and serializat
   - Arena-backed fields propagate automatically from their root or mother arena and local containers use `ScratchArena`; explicit `*Arena` type names and parameters are prohibited in `.adhd`.
   - Ordinary class fields are reordered by alignment and size to reduce padding. `[serialize]` preserves field order and uses 1-byte packing when its fields do not need over-aligned storage.
   - Inlining is decided automatically by the `.adhd` compiler itself—users never write `[inline]` or `[noinline]`.
-  - Safe parameter passing (`in` for read-only, `mut` for writable, `in borrow` / `in cpp_ref` for interop), mandatory `this.` for member access, and no raw pointers, `null`, or `NotNull`.
+  - Safe parameter passing (`in` for read-only, `mut` for writable, `out` for output/GPU `out`, `in borrow` / `mut forward` / `mut copy`), mandatory `this.` for member access, and no raw pointers, `null`, or `NotNull`.
 
 See [ADHD Language](ADHD-Language).
 
@@ -87,7 +87,7 @@ See [Runtime and ECS](Runtime-and-ECS) and [Physics and Simulation](Physics-and-
 NWBLot strictly separates **authored source assets** from **runtime binary data**:
 
 ```text
-Authored files (.nwb, .tex, .slang, .bind, .surface, .bxdf)
+Authored files (.nwb, .tex, .bind, .surface, .bxdf) + code-owned .adhd shaders
     -> Offline Asset Pipeline (dependency_computer -> asset_builder -> asset_gatherer)
     -> Cooked Volume (res/graphics)
     -> Runtime AssetManager -> Typed C++ / .adhd Asset Objects
@@ -105,7 +105,7 @@ See [Asset Flow](Asset-Flow), [Asset Pipeline](Asset-Pipeline), and [Cooked Volu
 
 Once assets are cooked into a volume, runtime code refers to them using clean virtual paths instead of OS disk paths:
 
-- `engine/...` — shared engine assets cooked from `impl/assets` (for example, `engine/graphics/mesh/shared_ms`).
+- **`impl/` & `engine/...`**: shared engine CSG shapes, samplers, subsystems, UI defaults (`impl/assets/` -> `engine/...`), and code-owned GPU shaders (for example, `impl/ecs_render/mesh/gpu/shared_ms/mesh`).
 - `project/...` — project assets cooked from a project folder like `CoolStuff/Testbed/assets` (for example, `project/materials/mat_white_opaque`).
 
 ---

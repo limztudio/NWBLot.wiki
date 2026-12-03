@@ -65,7 +65,7 @@ Architecture support is evaluated package by package.
 
 ## Vulkan Packages
 
-`vulkan_headers` provides the canonical vendored Vulkan headers and is exposed as `nwb::vulkan_headers`. `volk` supplies loader sources and links those headers publicly. A Vulkan SDK is not required for compilation, though it remains useful for `slangc`, validation layers, and diagnostic tools.
+`vulkan_headers` provides the canonical vendored Vulkan headers and is exposed as `nwb::vulkan_headers`. `volk` supplies loader sources and links those headers publicly. A Vulkan SDK is not required for compilation, though it remains useful for validation layers and diagnostic tools.
 
 `VulkanMemoryAllocator` is a separate top-level package. Renderer capability policy is implemented by engine code rather than by package-specific CPU architecture assumptions.
 
@@ -77,7 +77,7 @@ Hashing packages are likewise flattened to top-level static libraries: `blake3` 
 
 ## Compiler And Header Ingestion
 
-Static `libclang` (paired with `llvm`, `siphash`, and `llvm_libc`) powers the `.adhd` C++ header importer (`core/metascript/adhd/clang/`) inside `adhd_compiler` so `.adhd` modules can ingest C++ domain headers and typed `extern` bindings cleanly (retired `native{}` blocks are removed and prohibited). Consult `3rd_parties/libclang/nwb_update.txt`, `3rd_parties/llvm/nwb_update.txt`, `3rd_parties/siphash/nwb_update.txt`, and `3rd_parties/llvm_libc/nwb_update.txt` for current packaging and integration notes.
+Static `libclang` (paired with `llvm`, `siphash`, and `llvm_libc`) powers the `.adhd` C++ header importer (`core/metascript/adhd/clang/`) inside `adhd_compiler` so `.adhd` modules can ingest C++ domain headers and typed `extern` bindings cleanly (retired `native{}` blocks are removed and prohibited). Full Slang (`3rd_parties/slang/`, with flattened top-level dependencies `unordered_dense`, `miniz`, `lz4`, `cmark`, `spirv_headers`, `spirv_tools`, and `glslang`) provides static `nwb::slang` (`core/metascript/adhd/slang/`) for Slang header ingestion and standalone `nwb::slangc` for offline SPIR-V shader cooking in `impl/assets_shader`. Consult `3rd_parties/libclang/nwb_update.txt`, `3rd_parties/llvm/nwb_update.txt`, `3rd_parties/siphash/nwb_update.txt`, `3rd_parties/llvm_libc/nwb_update.txt`, and `3rd_parties/slang/nwb_update.txt` for current packaging and integration notes.
 
 ## Update Workflow
 

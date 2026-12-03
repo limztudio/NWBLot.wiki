@@ -39,9 +39,10 @@ When you want to see how `.adhd` files are parsed, type-checked, and compiled in
 - `docs/adhd_language_design.md` — full language specification
 - `core/metascript/adhd/compiler.h`, `compiler.cpp`, `export_global_prelude.adhd`, and `export_core_prelude.adhd` — compiler driver and split prelude tables
 - `core/metascript/adhd/clang/` — `libclang`-based C++ header importer (used for `--cpp-header` and `--emit-cpp-externs`)
+- `core/metascript/adhd/slang/` — `nwb::slang`-based Slang header importer (used for `extern "*.slang"` / `*.slangi` and `--emit-slang-externs`)
 - `core/metascript/adhd/parser/` — declaration, class, callable, and statement parsers
-- `core/metascript/adhd/sema/` — type checking, layout reordering, arena binding, and mutability checks
-- `core/metascript/adhd/codegen/` — `.adhd.h` header emitter and `.adhd.cpp` source emitter (including automatic inlining `ShouldAutoInlineCallable`, reflection, and `[serialize]` / `[asset]` codegen)
+- `core/metascript/adhd/sema/` — type checking, layout reordering, GPU/CPU partition analysis (`gpu_partition_analyzer.*`), arena binding, and mutability checks
+- `core/metascript/adhd/codegen/` — shared codegen plus `.adhd.h`/`.adhd.cpp` (`cpp/`) and `.adhd.slangi` (`slang/`) emitters (including automatic inlining `ShouldAutoInlineCallable`, reflection, `[serialize]` / `[asset]` codegen, and `[gpu_kernel]` / `gpu_for` / `[gpu_pipeline]` dispatchers)
 - `pipeline/adhd_compiler/module.cpp` and `compile.h` — standalone CLI compiler invoked by CMake (`nwb_target_adhd_sources`)
 
 ### 2. Startup, Window, and Project Wiring
@@ -69,7 +70,7 @@ When you want to trace rigid-body, GPU-accelerated, and subsystem physics:
 
 - `impl/physics/types.adhd` and `impl/physics/world.adhd` — `PhysicsWorld`, `WorldDef`, bodies, shapes, joints, spatial queries, and explosions
 - `impl/physics/character_controller.adhd`, `vehicle.adhd`, `ragdoll.adhd`, `buoyancy.adhd`, `articulation.adhd`, `soft_body.adhd`, `fracture.adhd`, `vhacd.adhd`, `snapshot.adhd` — simulation subsystems, fracturing, convex decomposition, and deterministic state snapshots
-- `impl/physics/gpu/gpu_dispatcher.adhd` and `impl/assets/physics/` — Vulkan compute island/resident solver, LBVH broadphase, GPU spatial queries, and direct render-transform export
+- `impl/physics/gpu/gpu_dispatcher.adhd` and `impl/physics/gpu/*_cs.adhd` — Vulkan compute island/resident solver, LBVH broadphase, GPU spatial queries, and direct render-transform export
 - `impl/ecs_physics/components.adhd`, `subsystem_components.adhd`, `system.adhd`, and `debug_draw.adhd` — `PhysicsSystem`, ECS physics components, CSG collider rebuilds, and debug visualization
 
 ### 5. Custom UI Toolkit (`impl/ecs_ui`)
@@ -103,4 +104,4 @@ When you want to understand frame rendering, shaders, or Vulkan execution:
 - `core/task/gpu/task_graph.h`, `scheduler.h`, `compiler.cpp`, `packet_runtime_recorded_graph.cpp` — `GpuTaskGraph` planning, queue assignment, barrier generation, and packet submission
 - `core/graphics/rhi/` and `core/graphics/backend_selection/` — neutral RHI contracts and compile-time backend selection
 - `core/graphics/vulkan/` — Vulkan 1.3 device, queues, command buffers, and `VK_EXT_descriptor_buffer` global heap
-- `impl/assets/graphics/` — shared C++/Slang ABI headers and engine Slang shaders
+- `impl/assets_graphics/` (`bindless/`, `common/`) and `impl/ecs_render/**/gpu/` — shared C++/Slang ABI constants, bindless heap bindings, and code-owned engine `.adhd` shaders
