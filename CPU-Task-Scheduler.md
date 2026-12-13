@@ -76,7 +76,7 @@ Use bounded batches or `parallelFor` for fine-grained collections. Individual ti
 
 ## ECS And Graphics
 
-ECS preparation remains a serial caller phase because preparation can create entities and change component storage. Updates are dependency tasks: every conflicting component access preserves system registration order. Read/read accesses can overlap. UI updates explicitly target the main thread. `View::parallelEach` takes the owning `CpuTaskScope`.
+ECS preparation remains a serial caller phase because preparation can create entities and change component storage. Updates are dependency tasks: every conflicting component access preserves system registration order. Read/read accesses can overlap. UI updates explicitly target the main thread. In `.adhd`, parallel entity iteration uses `parallel_for` over `View::eachRange`.
 
 `GraphicsRuntime` borrows the frame-owned CPU and GPU schedulers. It binds the GPU scheduler after device creation and before resource-validation callbacks, joins GPU work before invalidation, and detaches before device destruction. A failed detach leaves the device binding intact. Swap-chain resizing keeps the same binding.
 

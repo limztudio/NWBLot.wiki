@@ -10,8 +10,8 @@ All asset payloads and metadata structures are defined in `.adhd` files across `
 
 | Asset Type | `.nwb` Declaration | Schema / Implementation | What It Contains |
 | --- | --- | --- | --- |
-| **Shader** | Code-owned `.adhd` (`[gpu_kernel]`, `gpu_for`, `[gpu_pipeline]`, `[shader("...")]`) | `impl/assets_shader/types.adhd` | Compiled SPIR-V bytecode and entry-point name (lowered via `adhd_shader_bridge` and compiled offline by `nwb::slangc`). |
-| **Material** | `material asset;` | `impl/assets_material/types.adhd`, `cook_types.adhd` | Typed `.bind` parameter bytes, `.surface` & `.bxdf` dispatch IDs, texture/sampler refs, and shader refs. |
+| **Shader** | Code-owned `.adhd` (`[gpu_kernel]`, `gpu_for`, `[gpu_pipeline]`) | `impl/assets_shader/types.adhd` | Compiled SPIR-V bytecode and entry-point name (compiled offline in-process via `nwb::slang`). |
+| **Material** | `material asset;` | `impl/assets_material/types.adhd`, `cook_types.adhd` | Typed `[material_interface]` parameter bytes, `INwbMaterialSurfaceProvider` & `INwbDeferredBxdf` dispatch IDs, texture/sampler refs, and shader refs. |
 | **Texture** | `texture asset;` | `impl/assets_texture/types.adhd`, `global/texture_payload.h` | Linear UASTC 2D, cubemap, or 3D volume mip chain paired with a `.tex` sidecar. |
 | **Sampler** | `sampler asset;` | `impl/assets_sampler/types.adhd` | GPU texture filtering, addressing, and anisotropy settings. |
 | **Mesh** | `mesh asset;` | `impl/assets_mesh/payload_types.adhd`, `cook_types.adhd` | Positions, normals, tangents, UVs, colors, and prebuilt GPU meshlets. |
@@ -28,7 +28,7 @@ All asset payloads and metadata structures are defined in `.adhd` files across `
 
 ## 1. Shader Assets (`impl/assets_shader`)
 
-Standalone shader `.nwb` metadata files are retired. Code-owned `.adhd` shader files sit alongside their owning modules (`impl/ecs_render/**/gpu/`, `impl/physics/gpu/`, `impl/ecs_mesh/skinning/gpu/`, `impl/ecs_ui/toolkit/gpu/`, `tests/smoke/gpu/`) and declare concrete physical stages using `[gpu_kernel]`, `gpu_for`, `[gpu_pipeline]`, or `[shader("stage")]`:
+Code-owned `.adhd` shader files sit alongside their owning modules (`impl/ecs_render/*/`, `impl/physics/gpu/`, `impl/ecs_mesh/{runtime,skinning}/`, `impl/ecs_ui/toolkit/gpu/`, `tests/smoke/`) and declare concrete physical stages using `[gpu_kernel]`, `gpu_for`, or `[gpu_pipeline]` (mapping to the 14 physical shader stages below):
 
 - `"vertex"` (`VertexShader`)
 - `"hull"` (`HullShader`)
@@ -46,15 +46,16 @@ Standalone shader `.nwb` metadata files are retired. Code-owned `.adhd` shader f
 - `"callable"` (`CallableShader`)
 
 ```cpp
-[shader("compute"), numthreads(8, 8, 1), shader_opt("maximal"), shader_define("MODE", "0", "1")]
-void main([semantic("SV_DispatchThreadID")] in u32x3u tid){
+[shader_opt("maximal"), shader_define("MODE", "0", "1")]
+[gpu_kernel(8, 8, 1)]
+void RunKernel([semantic("SV_DispatchThreadID")] in u32x3u tid){
     // ...
 }
 ```
 
 - Generic `shader asset;` `.nwb` files and authored `asset.stage` are rejected.
 - The entrypoint name is preserved in the compiled SPIR-V.
-- `shader_opt("none"|"default"|"high"|"maximal")`, `shader_define("NAME", "v0", ...)`, and `shader_name("...")` author cook options directly in `.adhd`.
+- `shader_opt("none"|"default"|"high"|"maximal")` and `shader_define("NAME", "v0", ...)` author cook options directly in `.adhd`, while shader asset names are deduced automatically from source path and entrypoint.
 - SPIR-V capabilities (`spvRayQueryKHR`, `spvGroupNonUniform*`), mesh `payload` parameters, and mesh compute-emulation variants (`NWB_MESH_SHADER_EMULATION_COMPUTE`) are deduced automatically.
 
 See [Shader and Material System](Shader-and-Material-System).
@@ -63,14 +64,14 @@ See [Shader and Material System](Shader-and-Material-System).
 
 ## 2. Material Assets (`impl/assets_material`)
 
-Materials connect a `.bind` parameter interface, a `.surface` shader hook, and a `.bxdf` lighting model:
+Materials connect a `[material_interface]` `.adhd` layout, an `INwbMaterialSurfaceProvider` `.adhd` surface evaluator, and an `INwbDeferredBxdf` `.adhd` lighting model:
 
 ```nwb
 material asset;
 
-asset.interface = "project/materials/standard_bind";
-asset.surface = "project/materials/standard_surface";
-asset.bxdf = "project/materials/standard_bxdf";
+asset.interface = "project/shaders/surface.adhd";
+asset.surface = "project/shaders/surface_provider.adhd";
+asset.bxdf = "project/shaders/lambert_bxdf.adhd";
 asset.shader_variant = "default";
 asset.transparent = 0;
 asset.two_sided = 0;
@@ -84,8 +85,8 @@ asset.parameters = {
 ```
 
 - `transparent`, `two_sided`, and `refractive` must always be written explicitly (`0` or `1`).
-- A material declares either `surface` (which generates the G-buffer pixel shader, assigns `impl/ecs_render/mesh/gpu/shared_ms/mesh`, and generates AVBOIT occupancy/extinction/accumulate pixel shaders when `transparent = 1`) or explicit `shaders` (allowed only when `transparent = 0` and `refractive = 0`).
-- `texture2d` and `sampler` fields live in `material_constant` blocks inside the `.bind` file and are resolved into global bindless heap slots at runtime.
+- A material declares either `surface` (which instantiates the G-buffer pixel shader, assigns `SharedMeshPipeline` in `impl/ecs_render/mesh/shared_ms.adhd`, and instantiates AVBOIT occupancy/extinction/accumulate pixel shaders when `transparent = 1`) or explicit `shaders` (allowed only when `transparent = 0` and `refractive = 0`).
+- `GpuTexture2D<f32x4>` and `GpuSampler` fields live in `[material_constant]` classes inside the interface `.adhd` file and are resolved into global bindless heap slots at runtime.
 
 See [Shader and Material System](Shader-and-Material-System).
 

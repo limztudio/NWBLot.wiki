@@ -7,7 +7,7 @@ This page shows the full journey of an asset in NWBLot—from a source file on d
 Every asset follows a strict one-way path:
 
 ```text
-1. Authored Source Files (.nwb, .tex, .bind, .surface, .bxdf) + code-owned .adhd shaders
+1. Authored Source Files (.nwb, .tex) + code-owned .adhd shaders & material modules
     -> 2. Offline Asset Pipeline (dependency_computer -> asset_builder -> asset_gatherer)
     -> 3. Cooked Volume (res/graphics)
     -> 4. Runtime Typed Asset (AssetManager -> ECS / Renderer)
@@ -19,7 +19,7 @@ Runtime code never reads authored `.nwb` files or compiles shader source. All he
 flowchart TD
     subgraph Authoring["1. Authored Files"]
         ADHD[".adhd schemas<br/>[asset], [serialize], [subsystem]"]
-        NWB[".nwb metadata + .tex / .bind / .surface / .bxdf"]
+        NWB[".nwb metadata + .tex + material/shader .adhd"]
     end
 
     subgraph Cook["2. Offline Pipeline"]
@@ -48,7 +48,7 @@ flowchart TD
 
 You create or import source assets under an asset root:
 
-- `impl/assets` — shared engine CSG shapes, samplers, built-in meshes, subsystem descriptors, and default UI skins/fonts (`engine/...` virtual paths), while code-owned engine GPU shaders live alongside their owning `.adhd` modules (`impl/ecs_render/**/gpu/`, `impl/physics/gpu/`, etc.) and are passed to `asset_builder` via `adhd_shaders.list`.
+- `impl/assets` — shared engine CSG shapes, samplers, built-in meshes, subsystem descriptors, and default UI skins/fonts (`engine/...` virtual paths), while code-owned engine GPU shaders live alongside their owning `.adhd` modules (`impl/ecs_render/*/`, `impl/physics/gpu/`, `impl/ecs_mesh/{runtime,skinning}/`, `impl/ecs_ui/toolkit/gpu/`), and are passed to `asset_builder` via `adhd_shaders.list`.
 - `CoolStuff/Testbed/assets` (or `tests/smoke/assets`) — project models, materials, textures, shaders, and UI assets (`project/...` virtual paths).
 
 Each asset type's data layout is defined in `.adhd` (such as `impl/assets_material/types.adhd`, `impl/assets_mesh/payload_types.adhd`, `impl/assets_model/types.adhd`, `impl/assets_scene/component_binary.adhd`, `impl/assets_graphics/components.adhd`, `impl/assets_physics/`, and `impl/assets_subsystem/types.adhd`). A `[serialize]` class can generate binary serialization, `.nwb` parsing, and `AssetRef<T>` dependency collection. Asset and subsystem classes use their own `[asset("...")]` and `[subsystem("...")]` contracts. See [ADHD Language](ADHD-Language).
@@ -60,7 +60,7 @@ Each asset type's data layout is defined in `.adhd` (such as `impl/assets_materi
 When you run `python -m launcher pipeline` (or build `testbed`), the pipeline runs three tools in order:
 
 1. **`dependency_computer`**: Collects the `.nwb` files to build and their transitive dependencies, including referenced UI skin textures.
-2. **`asset_builder`**: Parses and validates each `.nwb` file plus code-owned `.adhd` shaders from `--shader-list`, lowers and compiles Slang shaders into SPIR-V via `nwb::slangc`, builds meshlets, packs material `.bind` parameters, writes standalone `.nwb` cooked assets directly under `__asset_cache/<sha1(lower(absolute path))>.nwba` (notifying via `info(...)` on cache hits) plus project-scoped `.nwba` files in the output directory, and records all entries in `assets.list`.
+2. **`asset_builder`**: Parses and validates each `.nwb` file plus code-owned `.adhd` shaders from `--shader-list`, lowers and compiles Slang shaders into SPIR-V in-process via `nwb::slang`, builds meshlets, packs `[material_interface]` parameters, writes standalone `.nwb` cooked assets directly under `__asset_cache/<sha1(lower(absolute path))>.nwba` (notifying via `info(...)` on cache hits) plus project-scoped `.nwba` files in the output directory, and records all entries in `assets.list`.
 3. **`asset_gatherer`**: Reads the `.nwba` files, writes them into a temporary staged volume, and publishes the finished `graphics` volume into `res/`, with rollback attempted if promotion fails.
 
 ---
@@ -73,7 +73,7 @@ From this point on, the engine accesses assets by **virtual path**, such as:
 
 - `project/characters/female/model`
 - `project/materials/mat_skinned_uv`
-- `impl/ecs_render/mesh/gpu/shared_ms/mesh`
+- `impl/ecs_render/mesh/shared_ms.adhd` (`SharedMeshPipeline`)
 
 ---
 

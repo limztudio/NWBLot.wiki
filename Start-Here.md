@@ -16,7 +16,7 @@ During the build, `adhd_compiler` (`pipeline/adhd_compiler/` and `core/metascrip
 
 ### 2. Offline Asset Pipeline
 
-Artists and developers author human-readable `.nwb` files, code-owned `.adhd` shaders (`[gpu_kernel]`, `gpu_for`, `[gpu_pipeline]`, `[shader(...)]`), material interfaces (`.bind`, `.surface`, `.bxdf`), and UASTC textures (`.tex`).
+Artists and developers author human-readable `.nwb` files, code-owned `.adhd` shaders (`[gpu_kernel]`, `gpu_for`, `[gpu_pipeline]`), `.adhd` material interfaces and providers (`[material_interface]`, `INwbMaterialSurfaceProvider`, `INwbDeferredBxdf`), and UASTC textures (`.tex`).
 
 The asset pipeline (`dependency_computer`, `asset_builder`, and `asset_gatherer`) validates and compiles those files into a single cooked `graphics` volume inside `res/`. Because all heavy parsing and shader compilation happen during the cook step, the running application starts quickly and never compiles shaders at runtime. See [Asset Flow](Asset-Flow) and [Asset Pipeline](Asset-Pipeline).
 
@@ -46,7 +46,7 @@ You can think of `GpuTaskGraph` as an automatic planner for GPU work: renderer s
 ```mermaid
 flowchart TD
     ADHD["1. .adhd files<br/>Compile into C++ classes, reflection, and serializers"]
-    Cook["2. Asset pipeline<br/>Cook .nwb, .adhd shaders, .bind, and .tex into res/graphics"]
+    Cook["2. Asset pipeline<br/>Cook .nwb, .adhd shaders/materials, and .tex into res/graphics"]
     Boot["3. Loader + Core::Frame<br/>Create window, Vulkan device, task schedulers, and AssetManager"]
     ECS["4. Project + ECS World<br/>Spawn entities and tick systems each frame"]
     Render["5. Renderer + GpuTaskGraph<br/>Schedule passes, record Vulkan commands, and present"]
@@ -60,7 +60,7 @@ flowchart TD
 | --- | --- |
 | `global/` | Basic building blocks used everywhere: fixed-size numbers (`u32`, `f32`), math/SIMD, strings, containers, `Expected<T, E>`, and OS helpers. |
 | `core/` | Engine services that do not depend on a specific game: memory arenas (`alloc`), `.nwb`/`.adhd` compiler (`metascript`), virtual filesystem (`filesystem`), asset manager (`assets`), ECS (`ecs`), CPU/GPU task schedulers (`task`), window/frame (`frame`), and graphics/Vulkan (`graphics`). |
-| `impl/` | Concrete asset types (`impl/assets_*`), concrete ECS systems and components (`impl/ecs_*`), 3D CPU/GPU physics (`impl/physics`), shared module GPU shaders (`*/gpu/`), and shared engine assets (`impl/assets/`). |
+| `impl/` | Concrete asset types (`impl/assets_*`), concrete ECS systems and components (`impl/ecs_*`), 3D CPU/GPU physics (`impl/physics`), shared module GPU shaders (`impl/ecs_render/*/`, `impl/physics/gpu/`, `impl/ecs_mesh/{runtime,skinning}/`, `impl/ecs_ui/toolkit/gpu/`), and shared engine assets (`impl/assets/`). |
 | `loader/` | Common startup executable shell that boots `Core::Frame` and calls into a project. |
 | `pipeline/` | Build-time tools: `adhd_compiler`, `dependency_computer`, `asset_builder`, and `asset_gatherer`. |
 | `utilities/` | Authoring tools: `fbx_to_nwb`, `tex_conv`, `font_builder`, and `ui_skin`. |

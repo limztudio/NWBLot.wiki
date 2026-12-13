@@ -32,7 +32,7 @@ Update the metadata in the same change as any refreshed source, patch, pruned su
 
 The `source` field names the package’s own official upstream release, repository, or SDK. It must not point at the parent project’s nested `third_party`, `external`, or `imported` snapshot from which the package was first discovered. When lifting a bundled dependency, re-vendor it from its official source and record any retained NWBLot integration patch in `notes`.
 
-If duplicate vendored copies exist, keep one top-level package. When their versions differ, retain the newer version and update consumers to use it rather than preserving an older nested copy for compatibility. This keeps the visible package inventory, security/update path, and CMake target graph unambiguous.
+If duplicate vendored copies exist, keep one top-level package. When their versions differ, retain the single latest version without keeping duplicate nested copies. This keeps the visible package inventory, security/update path, and CMake target graph unambiguous.
 
 ## CMake Integration
 
@@ -42,7 +42,8 @@ Vendored CMake is adapted to the repository:
 - link shared top-level dependency targets
 - expose package includes through explicit targets
 - use `nwb_disable_vendor_warnings(<target>)`
-- use `nwb_match_engine_runtime(<target>)` for static C/C++ libraries linked into engine binaries
+- use `nwb_optimize_vendor_toolchain(<target>)` and `nwb_match_engine_runtime(<target>)` for static C/C++ libraries linked into engine binaries
+- use `_NWB_CLANG_IMPORTER_SYSTEM_INCLUDES` where vendored headers must be visible to the `.adhd` `libclang` importer
 - use `nwb_skip_unity_build_sources` and `nwb_declare_vendor_headers` (from `configuration/UnityBuild.cmake`) when sources or vendor headers require exclusion from unity batching
 - keep platform- or architecture-specific flags behind explicit CMake conditions
 - copy optional runtime libraries only when a supported binary exists
@@ -77,7 +78,7 @@ Hashing packages are likewise flattened to top-level static libraries: `blake3` 
 
 ## Compiler And Header Ingestion
 
-Static `libclang` (paired with `llvm`, `siphash`, and `llvm_libc`) powers the `.adhd` C++ header importer (`core/metascript/adhd/clang/`) inside `adhd_compiler` so `.adhd` modules can ingest C++ domain headers and typed `extern` bindings cleanly (retired `native{}` blocks are removed and prohibited). Full Slang (`3rd_parties/slang/`, with flattened top-level dependencies `unordered_dense`, `miniz`, `lz4`, `cmark`, `spirv_headers`, `spirv_tools`, and `glslang`) provides static `nwb::slang` (`core/metascript/adhd/slang/`) for Slang header ingestion and standalone `nwb::slangc` for offline SPIR-V shader cooking in `impl/assets_shader`. Consult `3rd_parties/libclang/nwb_update.txt`, `3rd_parties/llvm/nwb_update.txt`, `3rd_parties/siphash/nwb_update.txt`, `3rd_parties/llvm_libc/nwb_update.txt`, and `3rd_parties/slang/nwb_update.txt` for current packaging and integration notes.
+Static `libclang` (paired with `llvm`, `siphash`, and `llvm_libc`) powers the `.adhd` C++ header importer (`core/metascript/adhd/clang/`) inside `adhd_compiler` so `.adhd` modules can ingest C++ domain headers and typed `extern` bindings cleanly (`native{}` blocks are prohibited). Full Slang (`3rd_parties/slang/`, with flattened top-level dependencies `unordered_dense`, `miniz`, `lz4`, `cmark`, `spirv_headers`, `spirv_tools`, and `glslang`) provides static `nwb::slang` for both Slang header ingestion (`core/metascript/adhd/slang/`) and in-process SPIR-V shader cooking in `impl/assets_shader`, alongside the standalone `nwb::slangc` executable target. `nlohmann_json` is consumed through its top-level package alongside the other vendored metadata/SDK dependencies. Consult `3rd_parties/libclang/nwb_update.txt`, `3rd_parties/llvm/nwb_update.txt`, `3rd_parties/siphash/nwb_update.txt`, `3rd_parties/llvm_libc/nwb_update.txt`, `3rd_parties/slang/nwb_update.txt`, and `3rd_parties/nlohmann_json/nwb_update.txt` for current versions and packaging notes.
 
 ## Update Workflow
 

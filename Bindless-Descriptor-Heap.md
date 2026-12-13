@@ -61,7 +61,7 @@ Every pipeline layout is descriptor-buffer compatible. Pipeline-local layouts ca
 
 ## Material Resources
 
-A material `.bind` file declares plain `texture2d` and `sampler` fields in a `material_constant` block. The matching block/field entries in `asset.parameters` supply `engine/` or `project/` paths.
+A material `[material_interface]` `.adhd` file declares `GpuTexture2D<f32x4>` and `GpuSampler` fields in its `[material_constant]` class. The matching block/field entries in `asset.parameters` supply `engine/` or `project/` paths.
 
 The cooker stores:
 
@@ -76,9 +76,9 @@ It does not store a heap handle. Runtime loading reconstructs `AssetRef<Texture>
 
 Shader accessors live in `.adhd` GPU modules:
 
-- `impl/assets_graphics/bindless/bindless_heap.adhd`: image, sampler, buffer, uniform, and TLAS accessors
-- `impl/ecs_render/bvh/gpu/bindless_heap_bvh.adhd`: structured BVH-node access
-- `impl/ecs_render/mesh/gpu/bindless_heap_mesh.adhd`: typed raster mesh and frame views
+- `impl/assets_graphics/bindless/binding_slots.adhd` and `global/gpu_span.h`: bindless descriptor sets, bindings, and typed handle views (`GpuTexture2D<T>`, `GpuBuffer<T>`, `GpuSpan<T>`, `GpuConstant<T>`, `GpuSampler`, `GpuAccelStruct`, etc.)
+- `impl/ecs_render/bvh/bindless_heap_rt.adhd` (`constants.adhd`, `triangle_geometry.adhd`): structured BVH-node and scene-raytracing heap access
+- `impl/ecs_render/mesh/bindless_heap_mesh.adhd`: typed raster mesh and frame views
 
 Dynamic indexes use non-uniform access helpers and must match the declared descriptor class.
 

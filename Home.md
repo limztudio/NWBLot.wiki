@@ -7,14 +7,14 @@ Welcome to the **NWBLot** wiki. This guide explains how the engine works in simp
 NWBLot is a 64-bit C++23 and Vulkan engine built around four core ideas:
 
 1. **`.adhd` Engine Language (`adhd_compiler`)**: Most first-party code outside `global/`, `core/`, and `pipeline/adhd_compiler/`—spanning `impl/` (including CPU/GPU 3D physics and custom UI), `pipeline/` tools, `utilities/`, `CoolStuff/Testbed/`, and `tests/`, alongside `.adhd` modules paired with C++ boundary files in `loader/` and `logger/`—is authored in `.adhd` and compiled into C++ (`.adhd.h` and `.adhd.cpp`) with automatic memory-arena propagation, field layout packing, reflection, and compiler-chosen inlining.
-2. **Offline Asset Cooking**: Source files (`.nwb`, `.tex`, `.bind`, `.surface`, `.bxdf`, plus code-owned `.adhd` shaders) are compiled offline by the asset pipeline into a cooked `graphics` volume. The runtime loads ready-to-use binary data instead of parsing text or compiling shaders while running.
+2. **Offline Asset Cooking**: Source files (`.nwb`, `.tex`, plus `.adhd` shaders, `[material_interface]`, `INwbMaterialSurfaceProvider`, and `INwbDeferredBxdf` modules) are compiled offline by the asset pipeline into a cooked `graphics` volume. The runtime loads ready-to-use binary data instead of parsing text or compiling shaders while running.
 3. **Entity-Component-System (ECS) Runtime**: Projects own an ECS `World` where entities hold data components and systems update transforms, models, animations, UI, and rendering state each frame.
 4. **Task-Driven CPU & GPU Execution**: `Core::Frame` owns one shared `CpuTaskScheduler` and one `GpuTaskScheduler`. The renderer builds a `GpuTaskGraph` every frame to schedule passes, barriers, and Vulkan descriptor-buffer draws automatically.
 
 ```mermaid
 flowchart LR
     ADHD[".adhd schemas & classes<br/>adhd_compiler"]
-    Assets["Authored assets<br/>.nwb / .tex / .bind / .surface / .bxdf"]
+    Assets["Authored assets<br/>.nwb / .tex / material & shader .adhd"]
     Pipeline["Asset pipeline<br/>dependency_computer -> asset_builder -> asset_gatherer"]
     Volume["Cooked graphics volume<br/>runtime/res"]
     Loader["Runtime loader<br/>Core::Frame + AssetManager"]
@@ -86,7 +86,7 @@ If you are new to the project, read these pages in order:
 * [Cooked Volumes](Cooked-Volumes) — How cooked binary assets are packed, cached, and mounted at runtime.
 * [FBX to NWB Conversion](FBX-to-NWB-Conversion) — Importing `.fbx` models and refreshing `.nwb` mesh files.
 * [Texture Conversion](Texture-Conversion) — Converting images into linear UASTC `.nwb` + `.tex` pairs with `tex_conv`.
-* [Shader and Material System](Shader-and-Material-System) — Slang shaders, `.bind` interfaces, `.surface` hooks, and `.bxdf` lighting models.
+* [Shader and Material System](Shader-and-Material-System) — Slang shaders, `[material_interface]` layouts, `INwbMaterialSurfaceProvider`, and `INwbDeferredBxdf` lighting models.
 * [Mesh, Model, and Skinning](Mesh-Model-and-Skinning) — Meshlets, skeletons, skin weights, model expansion, and GPU skinning.
 
 ### Rendering & GPU

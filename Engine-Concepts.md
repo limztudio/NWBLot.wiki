@@ -8,7 +8,7 @@ This page explains the main building blocks of NWBLot in plain, everyday languag
 
 Instead of writing repetitive C++ boilerplate, reflection macros, and serialization code by hand, most first-party code outside `global/`, `core/`, and `pipeline/adhd_compiler/`—spanning `impl/`, `pipeline/` cook tools, `utilities/`, `CoolStuff/Testbed/`, and `tests/`, plus `.adhd` helper/entry/format modules paired with C++ files in `loader/` and `logger/`—is authored in `.adhd` files.
 
-- **What you write**: Classes, `MoveOnly` resources (`MoveInto<T>`), interfaces, ECS components and systems, asset schemas (`[asset("...")]` and `[subsystem("...")]`), binary layouts (`[serialize]`, `[align(N)]`), enums, flags, free functions, and separate `.h`/`.cpp` C++ boundaries bound via domain `.h` + `extern` `.adhd` declarations (using the `libclang` importer; `native{}` blocks are retired and prohibited).
+- **What you write**: Classes, `MoveOnly` resources (`MoveInto<T>`), interfaces, ECS components and systems, asset schemas (`[asset("...")]` and `[subsystem("...")]`), binary layouts (`[serialize]`, `[align(N)]`), enums, flags, free functions, and separate `.h`/`.cpp` C++ boundaries bound via domain `.h` + `extern` `.adhd` declarations (using the `libclang` importer; `native{}` blocks are prohibited).
 - **What `adhd_compiler` generates**: A `<name>.adhd.h` header and `<name>.adhd.cpp` source file.
 - **What happens automatically**:
   - Arena-backed fields propagate automatically from their root or mother arena and local containers use `ScratchArena`; explicit `*Arena` type names and parameters are prohibited in `.adhd`.
@@ -87,7 +87,7 @@ See [Runtime and ECS](Runtime-and-ECS) and [Physics and Simulation](Physics-and-
 NWBLot strictly separates **authored source assets** from **runtime binary data**:
 
 ```text
-Authored files (.nwb, .tex, .bind, .surface, .bxdf) + code-owned .adhd shaders
+Authored files (.nwb, .tex) + code-owned .adhd shaders & material modules
     -> Offline Asset Pipeline (dependency_computer -> asset_builder -> asset_gatherer)
     -> Cooked Volume (res/graphics)
     -> Runtime AssetManager -> Typed C++ / .adhd Asset Objects
@@ -105,7 +105,7 @@ See [Asset Flow](Asset-Flow), [Asset Pipeline](Asset-Pipeline), and [Cooked Volu
 
 Once assets are cooked into a volume, runtime code refers to them using clean virtual paths instead of OS disk paths:
 
-- **`impl/` & `engine/...`**: shared engine CSG shapes, samplers, subsystems, UI defaults (`impl/assets/` -> `engine/...`), and code-owned GPU shaders (for example, `impl/ecs_render/mesh/gpu/shared_ms/mesh`).
+- **`impl/` & `engine/...`**: shared engine CSG shapes, samplers, subsystems, UI defaults (`impl/assets/` -> `engine/...`), and code-owned GPU shaders (for example, `SharedMeshPipeline` in `impl/ecs_render/mesh/shared_ms.adhd`).
 - `project/...` — project assets cooked from a project folder like `CoolStuff/Testbed/assets` (for example, `project/materials/mat_white_opaque`).
 
 ---
@@ -136,7 +136,7 @@ See [Bindless Descriptor Heap](Bindless-Descriptor-Heap).
 `RendererSystem` (`impl/ecs_render/`) draws the scene using materials, meshlets, and deferred lighting:
 
 - **Mesh rendering**: Uses hardware mesh shaders (`VK_EXT_mesh_shader`) when supported, or falls back automatically to cached indexed vertex drawing (`VertexIndexed`) or compute-shader mesh expansion (`CS + PS`).
-- **Materials**: Defined by `.bind` parameter layouts, `.surface` hooks (color, roughness, normals, IOR), and `.bxdf` lighting functions.
+- **Materials**: Defined in `.adhd` by `[material_interface]` parameter layouts, `INwbMaterialSurfaceProvider` evaluators (color, roughness, normals, IOR), and `INwbDeferredBxdf` lighting functions.
 - **Shadows, Caustics, GI, Reflections, and Refraction**: Use hardware ray tracing (`VK_KHR_acceleration_structure` + `VK_KHR_ray_query`) when available, and fall back to GPU-built software BVHs or screen/light-space paths when hardware ray tracing is absent.
 - **CSG and Transparency**: Real-time boolean cutters (`CSG`) and order-independent transparency (`AVBOIT`) work directly with the same material system.
 

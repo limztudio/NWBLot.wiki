@@ -16,7 +16,7 @@ In a large C++ engine, application and subsystem modules often repeat the same m
 - writing `.nwb` metadata parsers, gather/merge hooks, and `AssetRef<T>` dependency collectors
 - maintaining reflection tables for enums, fields, and methods
 - wrapping domain C++ and Slang APIs manually instead of importing checked headers with `extern` `.adhd` bindings
-- authoring separate host push-constant/descriptor mirrors and Slang compute/raster shader boilerplate instead of unified `[gpu_kernel]`, `gpu_for`, `[gpu_pipeline]`, and `[shader(...)]` declarations
+- authoring separate host push-constant/descriptor mirrors and Slang compute/raster shader boilerplate instead of unified `[gpu_kernel]`, `gpu_for`, and `[gpu_pipeline]` declarations
 
 `.adhd` automates all of those tasks while enforcing strict safety rules at compile time.
 
@@ -45,12 +45,12 @@ The `.adhd` compiler owns several low-level decisions so authors do not have to 
 2. **Automatic Memory Arenas (No Explicit `*Arena` Parameters)**:
    - **Explicit `*Arena` type names and parameters are prohibited in `.adhd`.** Arena-backed fields propagate automatically from their root or mother arena (hidden `::ArenaBase&` parameters in generated C++). Standalone `[arena]` roots and `[component("...")]` classes own a `GlobalArena`; `[asset("...")]` and `[subsystem("...")]` classes derive from `TypedAsset<Decl>` / `TypedAsset<Decl, Impl::ISubsystem>` and use their asset arena; `[system("...")]` classes borrow their mother arena; `[owner_result]` methods return an independently owned copy allocated from the receiver's mother arena. Because role attributes (`asset`, `subsystem`, `component`, `system`) imply arena ownership automatically, writing explicit `[arena]` alongside them is prohibited.
    - Owning containers declared as local variables inside a function are automatically bound to a function-local `ScratchArena`.
-3. **Automatic Field Layout & Declaration Order (`cpp_layout` and `[ordered]` Retired)**:
-   - For independent fields in CPU-only classes, the compiler automatically reorders fields from largest alignment to smallest (`32B -> 16B -> 8B -> 4B -> 2B -> 1B`) to reduce padding, while GPU-reachable classes (`ClassDecl::isGpuReachable`) and order-dependent classes (those with destructors, out-of-line constructors, `[extensible]`/polymorphic/role bases, side-effecting initializers, user-constructed/non-trivial/`NoCopy` members, or `this`/sibling references) preserve declaration order automatically (`[ordered]` and `cpp_layout` are retired and prohibited). `ValidateGpuStructAbiLayout` enforces exact C++/Slang struct ABI layout matching.
-   - Use `[serialize]` or `[align(alignment)]` (replacing retired `[layout(...)]`) when a CPU class needs a stable authored field order, such as for a binary payload or aligned ABI struct. `[serialize]` uses 1-byte packing when not combined with `[align(...)]` and when its fields do not contain over-aligned built-in types.
-4. **Automatic Last-Use Move & Out-of-Line Methods (`[modular]` Retired)**:
+3. **Automatic Field Layout & Declaration Order**:
+   - For independent fields in CPU-only classes, the compiler automatically reorders fields from largest alignment to smallest (`32B -> 16B -> 8B -> 4B -> 2B -> 1B`) to reduce padding, while GPU-reachable classes (`ClassDecl::isGpuReachable`) and order-dependent classes (those with destructors, out-of-line constructors, `[extensible]`/polymorphic/role bases, side-effecting initializers, user-constructed/non-trivial/`NoCopy` members, or `this`/sibling references) preserve declaration order automatically (`[ordered]`, `cpp_layout`, and `[layout(...)]` are prohibited). `ValidateGpuStructAbiLayout` enforces exact C++/Slang struct ABI layout matching.
+   - Use `[serialize]` or `[align(alignment)]` when a CPU class needs a stable authored field order, such as for a binary payload or aligned ABI struct. `[serialize]` uses 1-byte packing when not combined with `[align(...)]` and when its fields do not contain over-aligned built-in types.
+4. **Automatic Last-Use Move & Out-of-Line Methods**:
    - You never write `Move(...)` in `.adhd`. The compiler may emit `Move(...)` at a value's last use when its analysis permits it. Calls without a known signature are handled conservatively.
-   - `[modular]` is retired and prohibited; out-of-line methods on non-template classes are decided automatically from bodyless method declarations.
+   - Out-of-line methods on non-template classes are decided automatically from bodyless method declarations (`[modular]` is prohibited).
 
 ---
 
@@ -156,7 +156,7 @@ Every authored function, method, and lambda parameter must declare its mode (ran
 - `mut T`: mutable reference (`T&`).
 - `out T`: output parameter (`T&` in C++, `out T` in Slang; used by shared CPU/GPU and shader helpers).
 - `in borrow T`: retains a read-only reference to the caller's lvalue (forces `const T&` even for small types in generated C++, preventing dangling temporaries).
-- `mut forward T` / `mut copy T`: generic forwarding/owning modes (`in cpp_ref` and `noexcept_like(...)` are retired and prohibited; exception specifications and `extern` C++ traits are deduced automatically by `CppExternTraitResolver` via `libclang`).
+- `mut forward T` / `mut copy T`: generic forwarding/owning modes (`in cpp_ref` and `noexcept_like(...)` are prohibited; exception specifications and `extern` C++ traits are deduced automatically by `CppExternTraitResolver` via `libclang`).
 
 Authored callables prohibit default parameter values—write explicit function overloads instead. Typed `extern` declarations can represent C++ defaults with placeholders such as `= {}`, where parameters after the first default must also have defaults.
 
@@ -166,13 +166,13 @@ Inside any class method or constructor, always write `this.field` and `this.meth
 
 ### 5. No Raw Pointers, `null`, `NotNull`, Explicit `*Arena`, or `native` Blocks
 
-`.adhd` prohibits raw pointers (`*`), `NotNull`, address-of (`&`), arrow (`->`), `new`/`delete`, `null`/`nullptr`, explicit `*Arena` types or parameters, and retired `native{}` blocks. Every value and reference is valid by construction and uses `.` syntax.
+`.adhd` prohibits raw pointers (`*`), `NotNull`, address-of (`&`), arrow (`->`), `new`/`delete`, `null`/`nullptr`, explicit `*Arena` types or parameters, and `native{}` blocks. Every value and reference is valid by construction and uses `.` syntax.
 
 When a value can be missing, borrowed, transferred, or pooled, use:
 
 - `Optional<T>` (or `Optional<in T>` for borrowed read-only observation) for optional values
 - `Expected<T, E>` (or `Expected<mut T>` where a mutable borrow is returned) for operations that can fail
-- Classes inheriting from `MoveOnly` (`class Handle : MoveOnly`) with `MoveInto<T>(destination, source)` for unique transferable ownership (`[move_only]` is retired and prohibited)
+- Classes inheriting from `MoveOnly` (`class Handle : MoveOnly`) with `MoveInto<T>(destination, source)` for unique transferable ownership (`[move_only]` is prohibited)
 - `Shared<T>`, `SharedPool`, and `PlanReservation<Control, Plan>` for pooled/shared or reserved resources
 - `AssetRef<T>` for typed asset references
 
@@ -180,8 +180,8 @@ When a value can be missing, borrowed, transferred, or pooled, use:
 
 Use NWBLot's fixed-size types instead of native C types (`bool`, `int`, `float`, `double`, `char`, `short`, `long`, `unsigned` are rejected):
 
-- **Scalars**: `b8`, `i8`, `u8`, `i16`, `u16`, `i32`, `u32`, `i64`, `u64`, `isize`, `usize`, `f32`, `f64`, `void`
-- **SIMD Vectors & Matrices**: Calculation registers (`VectorSingle`, `VectorDouble`, `MatrixSingle`, `MatrixDouble`), and memory-layout storage types (`f32x4`, `i32x4`, `u32x4`, `f32x3_i32`, `f32x3_u32`, `f32x3x4`, `f32x4x4`, `f64x2`, `f64x3`, `f64x4`, `i64x4`, `u64x4`, `f64x3_i64`, `f64x3_u64`, `f64x3x3`, `f64x3x4`, `f64x4x4`, plus `*u` unaligned types), with lane swizzles like `.xyz` and built-in math functions like `Dot`, `Cross`, `Normalize`, `Mul`, `Transpose`, `Inverse`, `Min`, `Max`, `Clamp`, `Lerp`, `Sqrt`, and `IsFinite`. SIMD `IsFinite` uses integer exponent-mask comparisons so its signaling-NaN test does not raise `FE_INVALID`. The compiler emits `#pragma STDC FENV_ACCESS ON` for SIMD floating-point blocks and lambdas. Other SIMD operations still need safe inputs in every evaluated lane.
+- **Scalars**: `b8`, `i8`, `u8`, `i16`, `u16`, `i32`, `u32`, `i64`, `u64`, `isize`, `usize`, `f16`, `f32`, `f64`, `void` (`1.0h` suffix for `f16`)
+- **SIMD Vectors & Matrices**: Calculation registers (`VectorSingle`, `VectorHalf`, `VectorDouble`, `MatrixSingle`, `MatrixDouble`), and memory-layout storage types (`f16x2`–`f16x4`, `b8x2`–`b8x4`, `i8x2`–`u16x4`, `f32x2`–`f32x4`, `i32x2`–`i32x4`, `u32x2`–`u32x4`, `f32x3_i32`, `f32x3_u32`, `f32x3x4`, `f32x4x4`, `f64x2`, `f64x3`, `f64x4`, `i64x4`, `u64x4`, `f64x3_i64`, `f64x3_u64`, `f64x3x3`, `f64x3x4`, `f64x4x4`, plus `*u` unaligned types), with lane swizzles like `.xyz` and built-in math functions like `Dot`, `Cross`, `Normalize`, `Mul`, `Transpose`, `Inverse`, `Min`, `Max`, `Clamp`, `Lerp`, `Sqrt`, and `IsFinite`. SIMD `IsFinite` uses integer exponent-mask comparisons so its signaling-NaN test does not raise `FE_INVALID`. The compiler emits `#pragma STDC FENV_ACCESS ON` for SIMD floating-point blocks and lambdas. Other SIMD operations still need safe inputs in every evaluated lane.
 - **Strings & Platform Text**: UTF-8 `String`, `StringView`, `CompactString`, `Name`, `Path`, `PlatformStringView`, and `PlatformTextLiteral("...")` with plain `"..."` string literals
 - **Containers**: `Array<T, N>`, `FixedVector<T, N>`, `Vector<T>`, `HashMap<K, V>`, `HashSet<T>`, `Map<K, V>`, `Set<T>`, `List<T>`, `Deque<T>`, `Queue<T>`, `Span<T>` (read-only view), and parallel containers (`ParallelVector<T>`, `ParallelHashMap<K, V>`, `ParallelHashSet<T>`, `ParallelQueue<T>`)
 
@@ -199,7 +199,7 @@ Use NWBLot's fixed-size types instead of native C types (`bool`, `int`, `float`,
 
 ## Attributes (`[...]`)
 
-Multiple attributes on the same declaration must be combined inside a single bracket pair (`[align(16), serialize]`, `[arena, friend(Peer)]`), never stacked (`[align(16)][serialize]`). Retired attributes (`[modular]`, `[ordered]`, `[layout(...)]`, `[move_only]`, `[cpp_unwind]`, `[cpp_flags(...)]`, `[cpp_base(...)]`, `[cook_setup]`, `[cook_registrar]`, `[cook_sidecar(...)]`, `[cook_entry(...)]`, `[asset_writer]`, `[gather_merge]`, `[volume_prepare]`, `cpp_layout`) and redundant forms (`[arena]` on role classes, `[reflect]` on `enum`/`flag`/`interface`/`interface` methods/`public` members/`[serialize]`/`[asset]`/`[component]`) are prohibited.
+Multiple attributes on the same declaration must be combined inside a single bracket pair (`[align(16), serialize]`, `[arena, friend(Peer)]`), never stacked (`[align(16)][serialize]`). Disallowed compiler-managed/removed attributes (`[inline]`, `[noinline]`, `[modular]`, `[ordered]`, `[layout(...)]`, `[move_only]`, `[readonly]`, `[shader("...")]`, `[shader_name(...)]`, `[row_major]`, `[vk_location(...)]`, `[vk_binding(...)]`, `[push_constant]`, `[slang_struct]`, `[cpp_unwind]`, `[cpp_flags(...)]`, `[cpp_base(...)]`, `[cook_setup]`, `[cook_registrar]`, `[cook_sidecar(...)]`, `[cook_entry(...)]`, `[asset_writer]`, `[gather_merge]`, `[volume_prepare]`, `cpp_layout`) and redundant forms (`[arena]` on role classes, `[reflect]` on `enum`/`flag`/`interface`/`interface` methods/`public` members/`[serialize]`/`[asset]`/`[component]`) are rejected.
 
 | Attribute | Target | What It Does |
 | --- | --- | --- |
@@ -213,12 +213,12 @@ Multiple attributes on the same declaration must be combined inside a single bra
 | `[subsystem("type_name")]` | `class` | Declares a modular scene subsystem asset derived from `TypedAsset<Decl, Impl::ISubsystem>` (implies arena ownership; class-only, do not combine with `[arena]`). |
 | `[component("type_name")]` | `class` | Declares an ECS runtime component (implies arena ownership and automatic reflection; do not combine with `[arena]`). |
 | `[system("type_name")]` | `class` | Declares an ECS system (implies arena ownership; do not combine with `[arena]`). |
-| `[gpu_pipeline]` | `class` | Groups GPU pipeline stages (`vertex`, `fragment`, `amplification`, `mesh`, `compute`, raytracing stages) with adjacent stage I/O checks, >128B param spilling, and generated C++ `<Pipeline>` wrappers (`GpuDraw*`, `GpuDispatchMesh*`, `GpuDispatchRays*`). |
-| `[gpu_kernel]` / `[gpu_kernel(x[, y[, z]])]` | free function | Declares a compute kernel (default `64x1x1`, up to `1024` threads) emitting both Slang `[shader("compute")]` and C++ `<Kernel>GpuKernel` (`GpuDispatch*`, `GpuRunCpu`, `GpuRunCpuParallel`). |
-| `[shader("stage")]` | free function | Declares a low-level shader entry point (`"compute"`, `"vertex"`, `"fragment"`, `"mesh"`, raytracing stages, etc.), paired with `[numthreads]`, `[outputtopology]`, `[earlydepthstencil]`, `[return_semantic]`. |
-| `[shader_opt(...)]`, `[shader_define(...)]`, `[shader_name(...)]` | `[gpu_kernel]`, `[gpu_pipeline]`, `gpu_for`, `[shader(...)]` | Authors shader optimization level, define variant axes (generating typed variant enums and `VariantName`), and virtual shader asset name directly in `.adhd`. |
-| `[groupshared]`, `[vk_binding(b, s)]`, `[push_constant]`, `[globallycoherent]` | shader global / local | Declares GPU groupshared variables, Vulkan bindless descriptor bindings, push constants, and coherent storage globals. |
-| `[semantic("...")]`, `[vk_location(n)]`, `[row_major]`, `[nointerpolation]`, `[noperspective]`, `[centroid]`, `[sample]`, `[mutating]` | shader field / param / method | Declares stage I/O semantics, interpolation modes, matrix layout, and mutable shader struct methods. |
+| `[gpu_pipeline]` | `class` | Groups GPU pipeline stages (`vertex`, `hull`, `domain`, `geometry`, `fragment`, `amplification`, `mesh`, `compute`, raytracing stages with `[ray_stage]`) alongside declarative state (`[topology]`, `[raster]`, `[depth_stencil]`, `[blend]`, `[rt_formats]`, `[depth_format]`, `[sample_count]`, `[ray_tracing]`, `[ray_hit_group]`), adjacent stage I/O checks, >128B param spilling (`[no_param_spill]` to forbid spilling), and generated C++ `<Pipeline>` wrappers (`GpuDraw*`, `GpuDispatchMesh*`, `GpuDispatchRays*`). |
+| `[gpu_kernel]` / `[gpu_kernel(x[, y[, z]])]` | free function | Declares a compute kernel (default `64x1x1`, up to `1024` threads) emitting both Slang `[shader("compute")]` and C++ `<Kernel>GpuKernel` (`GpuDispatch*`, `GpuGraph*`, `GpuRunCpu`, `GpuRunCpuParallel`). |
+| `[shader_opt(...)]`, `[shader_define(...)]`, `[no_param_spill]`, `[wavesize(N)]` | `[gpu_kernel]`, `[gpu_pipeline]`, `gpu_for` | Authors shader optimization level, define variant axes (generating typed variant enums and `VariantName`), strict push-constant <=128B enforcement (`[no_param_spill]` applies to kernels, `[gpu_pipeline]` classes, and `gpu_for`), and wave size (`[wavesize]` on compute kernels, `[gpu_pipeline]` compute, and `gpu_for`). Shader asset names are deduced automatically from source path and entrypoint. |
+| `[groupshared]`, `[globallycoherent]`, `[vk_constant_id]` | shader variable / constant | Declares GPU groupshared variables, coherent storage, and auto-assigned specialization constants. |
+| `[material_constant]`, `[material_mutable]`, `[material_interface]` | `class` | Declares typed `.adhd` material constant blocks, mutable override blocks, and combined material interfaces. |
+| `[semantic("...")]`, `[return_semantic("...")]`, `[nointerpolation]`, `[noperspective]`, `[centroid]`, `[sample]`, `[mutating]` | shader field / param / method | Declares explicit IO/return semantics where not auto-deduced, interpolation modes, and mutable shader struct methods. |
 | `[transient]` | `field` | Excludes a runtime-only field from `[serialize]` binary reading/writing and `.nwb` metadata parsing. |
 | `[owner_result]` | `method` | Allocates the returned copy from the receiver's mother arena instead of the caller's temporary arena. |
 | `[cpp_name("...")]`, `[cpp_header("<...>")]`, `[slang_name("...")]`, `[slang_header("...")]` | `extern` | Maps `.adhd` `extern` declarations onto existing C++ or Slang headers and symbols (C++ traits and `noexcept` are deduced automatically via `libclang`). |
@@ -233,15 +233,15 @@ Asset runtime codecs and cook entries register explicitly via file-scope `regist
 
 `.adhd` compiles CPU and GPU code in a single translation unit (`GpuPartitionAnalyzer` + `SlangBackend` + `GpuKernelPipelineCache` / `GpuGraphicsPipelineCache` / `GpuRayTracingPipelineCache` in `impl/assets_shader/gpu_kernel_dispatcher.adhd`):
 
-- **Typed Bindless Handles (`<global/gpu_span.h>`)**: `GpuSpan<T>`, `GpuDualSpan<T>`, `GpuBuffer<T>`, `GpuRawBuffer`, `GpuRWRawBuffer`, `GpuDualRawBuffer`, `GpuConstant<T>`, `GpuTexture2D<T>`, `GpuRWTexture2D<T>`, `GpuTexture2DArray<T>`, `GpuRWTexture2DArray<T>`, `GpuTextureCube<T>`, `GpuTexture3D<T>`, `GpuRWTexture3D<T>`, `GpuSampler`, `GpuSamplerComparison`, `GpuAccelStruct`, and CPU software-runner texture views `GpuCpuTexture*<T>` map directly to the global descriptor heap (`set 0`/`1`/`2`).
-- **`gpu_for` Compute Loops**: `gpu_for(cmd, u32 i = 0u; i < count; ++i){ ... }` (1D/2D/3D) captures `in`/`mut` GPU handles and `in` values, synthesizes a `[gpu_kernel]`, and dispatches on the GPU (or runs on CPU when `[cpu_threshold]` triggers).
-- **Auto-Collected Shader Cooking**: Non-`tests/(unit|integration)/` `.adhd` files registered via `nwb_target_adhd_sources` are collected by `nwb_finalize_adhd_shaders()` (`adhd_compiler --emit-shader-list`) into `${CMAKE_BINARY_DIR}/adhd_shaders.list` for `asset_builder` and `pipeline/launch.py`. Host code references compile-time `::Name s_ShaderAssetId` / `s_<Stage>ShaderAssetId` (or `GpuShaderId(...)`) and `ShaderAssetLoader::Load<...>(...)`.
+- **Typed Bindless Handles (`<global/gpu_span.h>`)**: `GpuSpan<T>`, `GpuDualSpan<T>`, `GpuBuffer<T>`, `GpuRawBuffer`, `GpuRWRawBuffer`, `GpuDualRawBuffer`, `GpuConstant<T>`, `GpuTexture2D<T>`, `GpuRWTexture2D<T>`, `GpuTexture2DArray<T>`, `GpuRWTexture2DArray<T>`, `GpuTextureCube<T>`, `GpuTexture3D<T>`, `GpuRWTexture3D<T>`, `GpuSampler`, `GpuSamplerComparison`, `GpuAccelStruct`, `Ptr<T>`, `Atomic<T>`, and CPU software-runner texture views `GpuCpuTexture*<T>` map directly to the global descriptor heap (`set 0`/`1`/`2`), alongside Slang `gpu` row-major matrix standardization, `Func<Bytes, Ret(Args...)>` bounded closures, and zero-capture `Func<Ret(Args...)>`.
+- **`gpu_for` Compute Loops**: `gpu_for(cmd, u32 i = 0u; i < count; ++i){ ... }` (1D/2D/3D) captures `in`/`mut`/`out` GPU handles and `in` values, synthesizes a `[gpu_kernel]`, and dispatches on the GPU (or runs on CPU when `[cpu_threshold]` triggers).
+- **Auto-Collected Shader Cooking**: `.adhd` files registered via `nwb_target_adhd_sources` (unless excluded with `NO_SHADERS`, `NWB_ADHD_EXCLUDE_FROM_SHADER_DISCOVERY`, or `tests/(unit|integration)/`) are collected after CMake subdirectory registration by `nwb_finalize_adhd_namespaces()` / `nwb_finalize_adhd_shaders()` (`adhd_compiler --emit-shader-list`) into `${CMAKE_BINARY_DIR}/adhd_shaders.list` for `asset_builder` and `pipeline/launch.py`. Host code references compile-time `::Name s_ShaderAssetId` / `s_<Stage>ShaderAssetId` (or `GpuShaderId(...)`) and `ShaderAssetLoader::Load<...>(...)`.
 
 ---
 
 ## Header Ingestion, `extern` Bindings, and C++ / Slang Boundaries
 
-- **`native` blocks are retired and prohibited everywhere**: `[header] native{ ... }`, `[source] native{ ... }`, and statement-level `native(...){ ... }` are rejected by `adhd_compiler` (`"native"` is a prohibited top-level and statement keyword).
+- **`native` blocks are prohibited everywhere**: `[header] native{ ... }`, `[source] native{ ... }`, and statement-level `native(...){ ... }` are rejected by `adhd_compiler` (`"native"` is a prohibited top-level and statement keyword).
 - **Separate C++ / Slang boundary files + typed `extern` bindings**: Place genuine C++, OS, or third-party SDK entry/interop code in dedicated `.h`/`.cpp` files (such as `loader/main.cpp` + `loader/project_entry.h` or `logger/` C++ implementations) and bind them through checked domain `.h` headers + `extern` `.adhd` declarations imported by `core/metascript/adhd/clang/` (`adhd_compiler --cpp-header` / `--emit-cpp-externs`) alongside the split compiler preludes (`export_global_prelude.adhd` / `export_core_prelude.adhd`, X-macro tables, and per-header `global/**/*.adhd` / `core/**/*.adhd` preludes). Native `.slang` / `.slangi` declarations bind directly via `extern "*.slang";` / `[slang_header("...")]` powered by `core/metascript/adhd/slang/` (`nwb::slang`).
 
 ---

@@ -14,7 +14,7 @@ An ECS `World` (`core/ecs/world.h`) manages:
 - **Component Pools**: Dense storage for each component type.
 - **Systems (`ISystem`)**: Logic passes that declare which components they read (`readAccess`) and write (`writeAccess`).
 - **Messages**: Frame-local message queues for communication between systems.
-- **CPU Task Scope (`CpuTaskScope`)**: Owned by the world and backed by the frame's shared `CpuTaskScheduler`, so non-conflicting systems and `View::parallelEach` loops can run in parallel.
+- **CPU Task Scope (`CpuTaskScope`)**: Owned by the world and backed by the frame's shared `CpuTaskScheduler`, so non-conflicting systems and `.adhd` `parallel_for` / `View::eachRange` loops can run in parallel.
 
 ### Two-Phase Tick (`prepare` then `update`)
 
@@ -66,7 +66,7 @@ Defined in `impl/ecs_csg/components.adhd`, `deform_types.adhd`, `frame_types.adh
 Defined in `impl/ecs_render/components.adhd` and domain `.adhd` files (`impl/ecs_render/shared/frame_types.adhd`, `impl/ecs_render/deferred/presentation_settings.adhd`, `impl/ecs_render/reflection/settings.adhd`, `impl/ecs_render/shadow/quality_settings.adhd`, `impl/ecs_render/caustic/settings.adhd`, `impl/ecs_render/gi/quality_settings.adhd`, etc.):
 
 - **`RendererComponent`**: Marks an entity visible to the renderer and assigns its `Material` asset.
-- **`MaterialInstanceComponent`**: Supplies per-entity overrides for `material_mutable` parameter blocks.
+- **`MaterialInstanceComponent`**: Supplies per-entity overrides for `[material_mutable]` parameter blocks.
 - **`RendererSystem`**: Gathers scene cameras, lights, meshes, materials, and CSG objects, builds the per-frame `GpuTaskGraph`, and records Vulkan rendering passes. See [Renderer](Renderer).
 
 ### 6. 3D Physics and Subsystems (`impl/ecs_physics`, `impl/physics`, `impl/assets_physics`)

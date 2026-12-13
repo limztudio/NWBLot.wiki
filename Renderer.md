@@ -42,7 +42,7 @@ Each frame builds a bounded `GpuTaskGraph`. Renderer code declares semantic work
 
 ## Mesh and Material Pass
 
-The material pass consumes ECS draw state from mesh/model/skinning components and material assets. Materials expose only the mesh and pixel stages for the ECS renderer. In the normal generated path, the material pixel stage comes from the authored `.surface` hook, and the mesh stage is the shared engine mesh shader.
+The material pass consumes ECS draw state from mesh/model/skinning components and material assets. Materials expose only the mesh and pixel stages for the ECS renderer. In the normal generated path, the material pixel stage is instantiated from `INwbMaterialSurfaceProvider`, and the mesh stage is `SharedMeshPipeline` (`impl/ecs_render/mesh/shared_ms.adhd`).
 
 The render path choice is material/device dependent:
 
@@ -71,9 +71,9 @@ The material system also prunes mutable material instance cache data during ECS 
 
 The deferred subsystem creates frame targets for scene rendering, lighting, and final composition. It owns deferred lighting, compute composition, and Graphics presentation pipelines.
 
-Deferred lighting is material-driven through BXDF dispatch. The geometry pass packs a material shading-model id into the G-buffer. The deferred lighting shader uses the cook-generated BXDF dispatch module to call the `.bxdf` selected by the owning material.
+Deferred lighting is material-driven through BXDF interface dispatch. The geometry pass packs a material shading-model id into the G-buffer. The deferred lighting shader uses `GpuDispatchInterface<INwbDeferredBxdf>` to call the `INwbDeferredBxdf` implementation selected by the owning material.
 
-The BXDF surface contract is shared with AVBOIT accumulate shaders. Opaque lighting reconstructs the surface from the G-buffer. Transparent accumulate draws build it directly from the material surface hook, then dispatch the same material BXDF.
+The BXDF surface contract is shared with AVBOIT accumulate shaders. Opaque lighting reconstructs the surface from the G-buffer. Transparent accumulate draws build it directly from `INwbMaterialSurfaceProvider`, then dispatch the same `INwbDeferredBxdf`.
 
 Scene camera and light data are uploaded through renderer-owned buffers. Camera state comes from scene ECS components, not from input/controller state.
 
@@ -116,11 +116,11 @@ Transparent rendering uses AVBOIT-style passes. The renderer owns AVBOIT targets
 
 Transparent rendering stays material-driven and shares scene lighting data with the deferred path.
 
-Surface-authored transparent materials carry cook-generated AVBOIT occupancy, extinction, and accumulate pixel shaders. Those shaders evaluate the same material `.surface` hook. The accumulate shader dispatches the material BXDF for the transparent fragment before applying AVBOIT accumulation. Transparent or refractive materials require a project `surface` hook; explicit `shaders` are allowed only for opaque, non-refractive materials.
+Surface-authored transparent materials carry cook-generated AVBOIT occupancy, extinction, and accumulate pixel shaders. Those shaders evaluate the same `INwbMaterialSurfaceProvider`. The accumulate shader dispatches the `INwbDeferredBxdf` for the transparent fragment before applying AVBOIT accumulation. Transparent or refractive materials require a project `surface` provider; explicit `shaders` are allowed only for opaque, non-refractive materials.
 
 The renderer clears AVBOIT targets when transparent renderers exist or when stale transparent target data needs clearing after a previous transparent frame.
 
-Transparent materials with a finite surface IOR above 1.0 also participate in camera-visible refraction (`NwbRefractionIorEligible` in `impl/ecs_render/refraction/gpu/ior.adhd`). A capture pass retains one primary refractive instance per pixel and removes it from AVBOIT accumulation. A separate resolve owns its transmission through a bounded hardware TLAS trace or a screen-space depth march. See [CSG and Transparency](CSG-and-Transparency#camera-refraction).
+Transparent materials with a finite surface IOR above 1.0 also participate in camera-visible refraction (`NwbRefractionIorEligible` in `impl/ecs_render/refraction/ior.adhd`). A capture pass retains one primary refractive instance per pixel and removes it from AVBOIT accumulation. A separate resolve owns its transmission through a bounded hardware TLAS trace or a screen-space depth march. See [CSG and Transparency](CSG-and-Transparency#camera-refraction).
 
 ## Reflections
 
@@ -146,7 +146,7 @@ When the hardware RayQuery shadow path is unavailable, the renderer can use soft
 
 When soft-shadow resources are ready, both the hardware soft path and the no-RT software path can feed a half-resolution cone-jittered soft opaque trace into a shared resolve sequence: half-resolution geometry downsample, optional temporal reproject-merge, one scalar a-trous wavelet pass, and a bilateral upsample into the full-resolution visibility target. If the temporal merge is unavailable, the path still runs the spatial resolve. If the soft path is unavailable, the hardware direct trace or software hard pre-pass remains the fallback.
 
-The shared soft-opaque trace takes two source samples per half-resolution pixel per frame. Temporal reprojection supplies broader source-area coverage over time. The current-frame samples stabilize freshly disoccluded or history-clamped regions. The colored transparent trace uses `TransparentShadowSampling` (`ReferenceThree` by default, `TemporalOne` after accepted filtered history via `TransparentShadowSamplingHistory`): bootstrap and reset frames use three samples, steady-state temporal frames use one sample, resolved through `ResolveTransparentShadowSampleCount`. Shadow sampling keeps finite float precision for R2 indices, hash offsets, and jitter-cone blends (`impl/ecs_render/shadow/gpu/shadow_sampling.adhd`): unnormalized indices and hash values up to 65536 exceed finite half range, and `1-cos(theta)` needs float precision for small finite source angles.
+The shared soft-opaque trace takes two source samples per half-resolution pixel per frame. Temporal reprojection supplies broader source-area coverage over time. The current-frame samples stabilize freshly disoccluded or history-clamped regions. The colored transparent trace uses `TransparentShadowSampling` (`ReferenceThree` by default, `TemporalOne` after accepted filtered history via `TransparentShadowSamplingHistory`): bootstrap and reset frames use three samples, steady-state temporal frames use one sample, resolved through `ResolveTransparentShadowSampleCount`. Shadow sampling keeps finite float precision for R2 indices, hash offsets, and jitter-cone blends (`impl/ecs_render/shadow/shadow_sampling.adhd`): unnormalized indices and hash values up to 65536 exceed finite half range, and `1-cos(theta)` needs float precision for small finite source angles.
 
 On the software path, the soft transparent signal is parallel: transparent occluders are traced into a separate half-resolution colored transmittance buffer, denoised with the RGB variant of the shadow resolve, and multiplied onto the soft opaque visibility only during the final upsample. If that soft transparent fold does not run, the renderer uses the adaptive transparent fallback fold (coarse transmittance feeding the adaptive resolve modes, or the full-resolution adaptive fallback).
 
@@ -166,7 +166,7 @@ On a machine without a dedicated Compute queue, compatible tasks route to Graphi
 
 ## Refractive Caustics
 
-The ray tracing subsystem also owns refractive caustic work. Materials opt in with the `refractive` metadata flag, while shader-side `.surface` output carries the actual refraction and transmission values.
+The ray tracing subsystem also owns refractive caustic work. Materials opt in with the `refractive` metadata flag, while `INwbMaterialSurfaceProvider` supplies the actual refraction and transmission values.
 
 Caustic work uses two backend-specific photon producers:
 
@@ -195,7 +195,7 @@ Surfel GI can trace through either the software scene BVH or a hardware inline R
 - resolve the surfel field into a configured half- or quarter-resolution irradiance target
 - upsample that target into the full-resolution `surfelIrradiance` texture through a surface-gated joint-bilinear filter
 
-The trace stores directional irradiance as a 2-band spherical-harmonic field in each surfel record, plus a live-only 16-cell piecewise-constant directional guide (4 azimuth x 4 height bins, equal solid angle, four float4 lanes per surfel in a separate guide buffer that is never snapshotted). Fresh surfels train all 16 cells with 64 rays. Mature surfels (8+ samples) keep 4 uniform explorer rays (odd-stride cell coverage with a frame/surfel phase) and up to 8 guided rays sampled from the guide CDF with MIS against the uniform PDF. The guide trains on the first mature update and then once per four surfel visits (frame/decimator staggered), blending observed-cell luminance (clamped) at 0.35 and decaying unobserved cells at 0.125 from a 0.1 floor. Guide hashing and random-number generation live in `impl/ecs_render/gi/gpu/surfel/surfel_guide.adhd`. It also snapshots the previous frame's surfel pool and cell-head table before mutation so surfel-to-surfel bounce gathering reads a stable frame-start field. The trace dispatch is indirect so dead pool slots do not launch workgroups. The deferred lighting pixel shader samples the resolved full-resolution texture rather than the writable surfel pool. If surfel GI is disabled or no surfel covers a pixel, the alpha-zero resolve result falls back to the existing hemi-ambient path.
+The trace stores directional irradiance as a 2-band spherical-harmonic field in each surfel record, plus a live-only 16-cell piecewise-constant directional guide (4 azimuth x 4 height bins, equal solid angle, four float4 lanes per surfel in a separate guide buffer that is never snapshotted). Fresh surfels train all 16 cells with 64 rays. Mature surfels (8+ samples) keep 4 uniform explorer rays (odd-stride cell coverage with a frame/surfel phase) and up to 8 guided rays sampled from the guide CDF with MIS against the uniform PDF. The guide trains on the first mature update and then once per four surfel visits (frame/decimator staggered), blending observed-cell luminance (clamped) at 0.35 and decaying unobserved cells at 0.125 from a 0.1 floor. Guide hashing and random-number generation live in `impl/ecs_render/gi/surfel/surfel_guide.adhd`. It also snapshots the previous frame's surfel pool and cell-head table before mutation so surfel-to-surfel bounce gathering reads a stable frame-start field. The trace dispatch is indirect so dead pool slots do not launch workgroups. The deferred lighting pixel shader samples the resolved full-resolution texture rather than the writable surfel pool. If surfel GI is disabled or no surfel covers a pixel, the alpha-zero resolve result falls back to the existing hemi-ambient path.
 
 The field is progressive rather than a single-frame result. A stable scene improves as surfels seed and their bounded running means accumulate, but no fixed capture frame guarantees convergence. If GI resources are unavailable, waiting does not replace the hemi-ambient fallback. See [Platform and GPU Support](Platform-and-GPU-Support#temporal-surfel-gi).
 
@@ -207,9 +207,9 @@ Windowed Vulkan initialization prefers hardware devices but admits a compatible 
 
 ## Material Binding
 
-Material and shader parameter binding is typed-only through generated typed `.bind` helpers over the global descriptor heap (resource set 0, storage-buffer table). Shaders that include a generated material bind require `NWB_MATERIAL_TYPED_BINDING == 1`.
+Material and shader parameter binding is typed-only over the global descriptor heap (`GpuLoadMaterial<T>`). Shaders that include a generated material interface require `NWB_MATERIAL_TYPED_BINDING == 1`.
 
-In generated materials, the pixel shader is the stage that reads typed material data through the `.surface` hook. The shared mesh shader stays generic and interface-free.
+In generated materials, the pixel shader is the stage that reads typed material data inside `INwbMaterialSurfaceProvider`. The shared mesh shader stays generic and interface-free.
 
 The renderer enforces material or shader interface-name matches with stable authored instance identifiers. Typed material words are addressed by the per-frame material-typed heap slot. String fallback material lookup is unsupported.
 

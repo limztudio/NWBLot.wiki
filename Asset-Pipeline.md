@@ -1,6 +1,6 @@
 # Asset Pipeline
 
-NWBLot separates authored source assets from runtime binary payloads. Authors edit text files (`.nwb`, `.bind`, `.surface`, `.bxdf`, plus code-owned `.adhd` shaders) and tools prepare binary `.tex` sidecars. The offline asset pipeline cooks and packs them into a `graphics` volume. The runtime loads it through `IFilesystem` and `AssetManager`.
+NWBLot separates authored source assets from runtime binary payloads. Authors edit `.nwb` metadata, `.adhd` shader/material modules, and tools prepare binary `.tex` sidecars. The offline asset pipeline cooks and packs them into a `graphics` volume. The runtime loads it through `IFilesystem` and `AssetManager`.
 
 Detailed contracts for specific asset domains live in:
 
@@ -17,11 +17,8 @@ Source files live under asset roots (`impl/assets` for shared `engine/` assets, 
 
 - **`.nwb`**: Asset metadata and data declarations parsed by `core/metascript`.
 - **`.tex`**: Raw linear UASTC texture block sidecars paired with texture `.nwb` files.
-- **`.adhd` code-owned shaders**: Engine and smoke shaders (`[gpu_kernel]`, `gpu_for`, `[gpu_pipeline]`, `[shader(...)]`) compiled alongside their owning modules and collected in `adhd_shaders.list`.
+- **`.adhd` code-owned shaders & materials**: Engine and smoke shaders (`[gpu_kernel]`, `gpu_for`, `[gpu_pipeline]`), `[material_interface]`/`[material_constant]`/`[material_mutable]` layouts, `INwbMaterialSurfaceProvider` surface evaluators, and `INwbDeferredBxdf` lighting models compiled alongside their owning modules and collected in `adhd_shaders.list`.
 - **`.slang` / `.slangi`**: Generated Slang shader/include intermediates and Slang `extern` headers compiled to SPIR-V offline.
-- **`.bind`**: Typed material parameter block declarations (`material_constant` and `material_mutable`).
-- **`.surface`**: Material surface shader hooks.
-- **`.bxdf`**: Material lighting BXDF shader hooks.
 
 Meanwhile, the C++ schemas and binary payload layouts for these assets are authored in **`.adhd`** files across `impl/assets_*/` (`impl/assets_shader/types.adhd`, `impl/assets_material/types.adhd`, `impl/assets_mesh/payload_types.adhd`, `impl/assets_model/types.adhd`, `impl/assets_scene/component_assets.adhd`, `impl/assets_subsystem/types.adhd`, etc.) and compiled into C++ during the build by `adhd_compiler`. See [ADHD Language](ADHD-Language).
 
@@ -55,12 +52,12 @@ flowchart TD
 
 ## Shader Assets
 
-Shader `.nwb` metadata files are retired. Code-owned `.adhd` shaders declare concrete physical stage entrypoints directly (`[gpu_kernel]`, `gpu_for`, `[gpu_pipeline]`, or `[shader("compute"|"fragment"|"vertex"|"mesh"|...)]`) alongside `[shader_opt("none"|"default"|"high"|"maximal")]`, `[shader_define("KEY", "v0", ...)]`, and `[shader_name("...")]`. SPIR-V capabilities (`spvRayQueryKHR`, `spvGroupNonUniform*`), mesh `payload` parameters, and mesh compute-emulation variants (`NWB_MESH_SHADER_EMULATION_COMPUTE`) are deduced automatically. During CMake build finalization, `nwb_finalize_adhd_shaders()` invokes `adhd_compiler --emit-shader-list` to write `${CMAKE_BINARY_DIR}/adhd_shaders.list`, which `pipeline/launch.py` passes to `asset_builder --shader-list`.
+Code-owned `.adhd` shaders declare concrete physical stage entrypoints directly (`[gpu_kernel]`, `gpu_for`, or `[gpu_pipeline]`) alongside `[shader_opt("none"|"default"|"high"|"maximal")]` and `[shader_define("KEY", "v0", ...)]`; virtual shader names are deduced automatically from source path and entrypoint. SPIR-V capabilities (`spvRayQueryKHR`, `spvGroupNonUniform*`), mesh `payload` parameters, and mesh compute-emulation variants (`NWB_MESH_SHADER_EMULATION_COMPUTE`) are deduced automatically. During CMake build finalization, `nwb_finalize_adhd_namespaces()` / `nwb_finalize_adhd_shaders()` invokes `adhd_compiler --emit-shader-list` to write `${CMAKE_BINARY_DIR}/adhd_shaders.list`, which `pipeline/launch.py` passes to `asset_builder --shader-list`.
 
 During cooking:
 
-- `ExtractAdhdShaderCookEntries` (`impl/assets_shader/cook_shader_metadata.adhd` -> `adhd_shader_bridge.*`) extracts shader entries and define sets; `ComputeSlangCompilerFingerprint` and `CompileSlangShaderVariant` (`impl/assets_shader/cook_slang_compiler.adhd`) lower `.adhd` shaders via `CompileAdhdShaderToSlang`, invoke vendored `nwb::slangc` with warnings treated as errors, and preserve the exact authored entry-point name.
-- `global/source_text.{h,adhd}` owns source-line splicing and comment masking, `impl/assets_shader/cook_types.adhd` parses `#include` directives (`TryExtractIncludeDirective`), and `impl/assets_shader/source_dependencies.adhd` resolves included files (`ResolveShaderIncludeFile`, rejecting unplanned macro includes, `#include_next`, and `#import`) so source checksums and BOM-stripped temporary overlays stay exact.
+- `ExtractAdhdShaderCookEntries` (`impl/assets_shader/cook_shader_metadata.adhd` -> `adhd_shader_bridge.*`) extracts shader entries and define sets; `ComputeSlangCompilerFingerprint` and `CompileSlangShaderVariant` (`impl/assets_shader/cook_slang_compiler.adhd`) lower `.adhd` shaders and compile SPIR-V in-process via static `nwb::slang` (`CompileSlangSourceToSpirv`), treating warnings as errors and preserving exact authored entry-point names.
+- `global/source_text.{h,adhd}` owns source-line splicing (`SpliceSourceLines`) and comment masking (`MaskCStyleSourceComments`), `adhd_shader_bridge.{h,cpp}` owns `ScanAdhdShaderSourceDirectives` and `ScanAdhdInterfaceDispatchUsages`, and `impl/assets_shader/source_dependencies.adhd` resolves included files (`ResolveShaderIncludeFileCached`, rejecting unplanned macro includes, `#include_next`, and `#import`) while `StripUtf8Bom` strips BOMs in memory so source checksums and GPU-dependency sidecars (`__asset_cache/shader_gpu_deps/<hash>.deps`) stay exact.
 - Before a `.spv` cache record (`<16-hex-source-checksum>.spv`) or runtime payload is accepted, `nwb_shader_bytecode` (`core/graphics/spirv_entry_point.*`) validates the complete bounded SPIR-V stream, exact entry point, and physical stage.
 - At runtime, `interface IShader` defines the pure entry-point/bytecode/stage contract (`entryPoint()`, `bytecode()`, `valid()`, `stage()`), while final `[asset("...")]` concrete physical-stage classes own `ShaderPayload` storage and concrete codecs and derive their stage via `s_ShaderAssetTypes` and `RequireAssetTypeIndex`.
 
@@ -68,15 +65,15 @@ During cooking:
 
 Material schemas and metadata structures live in `impl/assets_material/types.adhd` and `impl/assets_material/cook_types.adhd`. A material `.nwb` file declares:
 
-- `interface` (`project/...` `.bind` file)
-- `surface` (`project/...` `.surface` hook) or explicit `shaders` (never both)
-- `bxdf` (`project/...` `.bxdf` lighting model, required)
+- `interface` (`project/...` `.adhd` file declaring `[material_interface]`, `[material_constant]`, and `[material_mutable]`)
+- `surface` (`project/...` `.adhd` file implementing `INwbMaterialSurfaceProvider`) or explicit `shaders` (never both)
+- `bxdf` (`project/...` `.adhd` file implementing `INwbDeferredBxdf`, required)
 - `shader_variant` and `parameters`
 - explicit `0`/`1` flags for `transparent`, `two_sided`, and `refractive`
 
-When a material uses `surface`, the cooker wraps the `.surface` hook with the engine pixel-shader header and the generated `.bind` header into a generated `.adhd` pixel shader. It assigns the shared engine mesh shader (`impl/ecs_render/mesh/gpu/shared_ms/mesh`). If `transparent = 1`, the cooker also generates the three AVBOIT pixel shaders (occupancy, extinction, accumulate). A transparent material must carry all three AVBOIT shader references, and an opaque material must carry none.
+When a material uses `surface`, `BuildMaterialPassPixelShaderEntries` (`impl/assets_material/material_avboit_shader_generator.adhd`) inspects the `INwbMaterialSurfaceProvider` class and programmatically instantiates the material pixel shader (`impl/ecs_render/mesh/material_ps_authoring.adhd`), paired with the shared engine mesh shader (`impl/ecs_render/mesh/shared_ms.adhd`, `SharedMeshPipeline`). If `transparent = 1`, it also instantiates the three AVBOIT pixel shaders (occupancy, extinction, accumulate). A transparent material must carry all three AVBOIT shader references, and an opaque material must carry none.
 
-The cooker also assigns deterministic IDs for each unique `.bxdf` and `.surface` file and generates `deferred/generated/bxdf_dispatch.adhd` and `shadow/generated/surface_dispatch.adhd`. Static `texture2d` and `sampler` fields in `material_constant` blocks are stored as asset references with byte offsets. At runtime, the renderer resolves their global descriptor heap slots and patches a working copy of the material constant bytes.
+`BuildDeferredBxdfDispatchTable` and `BuildShadowSurfaceDispatchTable` (`impl/assets_material/cook_shader_generation.adhd`) assign deterministic IDs for each unique `bxdf` and `surface` source and feed `ShaderProgrammaticInstantiation` (`--interface-dispatch`, `GpuDispatchInterface<I>`). Static `GpuTexture2D` and `GpuSampler` fields in `[material_constant]` classes are stored as asset references with byte offsets. At runtime, the renderer resolves their global descriptor heap slots and patches a working copy of the material constant bytes.
 
 ## Texture Assets
 

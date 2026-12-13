@@ -103,7 +103,7 @@ Native command-list recording remains the normal runtime path. Compatible indepe
 
 ### Frame-lagged async lighting
 
-`RendererSystem::setFrameLaggedAsyncLightingEnabled(true)` remains opt-in. When the graph has accepted lagged-history targets, lighting can consume the **prior** shadow/caustic/surfel snapshot while the current frame declares work that produces the next snapshot. The history copy is a graph tail whose completion becomes the next frame's external dependency. This route also works on a graphics-only topology: the small history-slot upload and deferred lighting stay in the selected Graphics packet when no Compute transport exists. A dedicated Compute route can still expose overlap when the topology permits it.
+`RendererSystem::setFrameLaggedAsyncLightingEnabled(true)` is opt-in. When the graph has accepted lagged-history targets, lighting can consume the **prior** shadow/caustic/surfel snapshot while the current frame declares work that produces the next snapshot. The history copy is a graph tail whose completion becomes the next frame's external dependency. This route also works on a graphics-only topology: the small history-slot upload and deferred lighting stay in the selected Graphics packet when no Compute transport exists. A dedicated Compute route can still expose overlap when the topology permits it.
 
 After enable, target recreation, an invalid history, or a rejected history packet, the renderer stays on the current-frame path until a new history snapshot is accepted. The graph never substitutes a missing completion token, so lagged lighting cannot consume an unaccepted or stale snapshot.
 

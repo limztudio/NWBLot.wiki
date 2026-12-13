@@ -104,4 +104,4 @@ When you want to understand frame rendering, shaders, or Vulkan execution:
 - `core/task/gpu/task_graph.h`, `scheduler.h`, `compiler.cpp`, `packet_runtime_recorded_graph.cpp` — `GpuTaskGraph` planning, queue assignment, barrier generation, and packet submission
 - `core/graphics/rhi/` and `core/graphics/backend_selection/` — neutral RHI contracts and compile-time backend selection
 - `core/graphics/vulkan/` — Vulkan 1.3 device, queues, command buffers, and `VK_EXT_descriptor_buffer` global heap
-- `impl/assets_graphics/` (`bindless/`, `common/`) and `impl/ecs_render/**/gpu/` — shared C++/Slang ABI constants, bindless heap bindings, and code-owned engine `.adhd` shaders
+- `impl/assets_graphics/` (`bindless/`, `common/`) and `impl/ecs_render/*/` (`impl/ecs_mesh/{runtime,skinning}/`, `impl/ecs_ui/toolkit/gpu/`, `impl/physics/gpu/`) — shared C++/Slang ABI constants, bindless heap bindings, and code-owned engine `.adhd` shaders
