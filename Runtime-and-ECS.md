@@ -1,6 +1,6 @@
 # Runtime and ECS
 
-NWBLot's scene and application state run on an Entity-Component-System (`Core::ECS::World`). The generic ECS container lives in `core/ecs/`, while concrete scene, model, mesh, skeleton, CSG, 3D physics, UI, and renderer components and systems live under `impl/ecs_*` (with the 3D rigid-body physics solver under `impl/physics/`).
+NWBLot's scene and application state run on an Entity-Component-System (`Core::ECS::World`). The generic ECS container lives in `core/ecs/`, while concrete scene, model, mesh, skeleton, CSG, 3D physics, UI, and renderer components and systems live under `impl/ecs_*` (with the 3D rigid-body physics solver under `impl/ecs_physics/simulation/`).
 
 Almost all ECS component structs, systems, and toolkit data types are authored in **`.adhd`** files under `impl/ecs_*/`, which propagate arena-backed fields from their root or mother arena without explicit `*Arena` parameters, arrange ordinary fields to reduce padding, and generate reflection where declared or required. See [ADHD Language](ADHD-Language).
 
@@ -69,9 +69,9 @@ Defined in `impl/ecs_render/components.adhd` and domain `.adhd` files (`impl/ecs
 - **`MaterialInstanceComponent`**: Supplies per-entity overrides for `[material_mutable]` parameter blocks.
 - **`RendererSystem`**: Gathers scene cameras, lights, meshes, materials, and CSG objects, builds the per-frame `GpuTaskGraph`, and records Vulkan rendering passes. See [Renderer](Renderer).
 
-### 6. 3D Physics and Subsystems (`impl/ecs_physics`, `impl/physics`, `impl/assets_physics`)
+### 6. 3D Physics and Subsystems (`impl/ecs_physics`, `impl/ecs_physics/simulation`, `impl/assets_physics`)
 
-Defined in `impl/ecs_physics/components.adhd`, `subsystem_components.adhd`, `system.adhd`, `system_sync.adhd`, `subsystem_bridges.adhd`, `debug_draw.adhd`, `impl/assets_physics/physics_subsystem.adhd`, and `impl/physics/*.adhd`:
+Defined in `impl/ecs_physics/components.adhd`, `subsystem_components.adhd`, `system.adhd`, `system_sync.adhd`, `subsystem_bridges.adhd`, `debug_draw.adhd`, `impl/assets_physics/physics_subsystem.adhd`, and `impl/ecs_physics/simulation/*.adhd`:
 
 - **Core Components**: `RigidBodyComponent` (`"rigid_body"`), `ColliderComponent` (`"collider"`), `JointComponent` (`"joint"`), `PhysicsParentComponent` (`"physics_parent"`), and `PhysicsWorldConfigComponent` (`"physics_world_config"`).
 - **Subsystem & GPU Export Components**: `CharacterControllerComponent`, `VehicleComponent`, `RagdollComponent`, `FluidVolumeComponent`, `ForceFieldComponent`, `ArticulationComponent`, `SoftBodyComponent`, and `GpuRenderTransformExportComponent`.

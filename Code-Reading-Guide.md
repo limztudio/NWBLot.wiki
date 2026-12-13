@@ -64,13 +64,13 @@ When you want to see how scene objects and animated characters work:
 - `impl/ecs_skeleton/components.adhd` — skeleton pose and joint palette components
 - `impl/ecs_mesh/components.adhd`, `impl/ecs_mesh/skinning/`, and `impl/ecs_mesh/soft_body/` — runtime mesh registration, GPU compute skinning, and dynamic soft-body mesh updates
 
-### 4. Physics and Simulation (`impl/physics`, `impl/ecs_physics`, `impl/assets_physics`)
+### 4. Physics and Simulation (`impl/ecs_physics`, `impl/ecs_physics/simulation`, `impl/assets_physics`)
 
 When you want to trace rigid-body, GPU-accelerated, and subsystem physics:
 
-- `impl/physics/types.adhd` and `impl/physics/world.adhd` — `PhysicsWorld`, `WorldDef`, bodies, shapes, joints, spatial queries, and explosions
-- `impl/physics/character_controller.adhd`, `vehicle.adhd`, `ragdoll.adhd`, `buoyancy.adhd`, `articulation.adhd`, `soft_body.adhd`, `fracture.adhd`, `vhacd.adhd`, `snapshot.adhd` — simulation subsystems, fracturing, convex decomposition, and deterministic state snapshots
-- `impl/physics/gpu/gpu_dispatcher.adhd` and `impl/physics/gpu/*_cs.adhd` — Vulkan compute island/resident solver, LBVH broadphase, GPU spatial queries, and direct render-transform export
+- `impl/ecs_physics/simulation/types.adhd` and `impl/ecs_physics/simulation/world.adhd` — `PhysicsWorld`, `WorldDef`, bodies, shapes, joints, spatial queries, and explosions
+- `impl/ecs_physics/simulation/character_controller.adhd`, `vehicle.adhd`, `ragdoll.adhd`, `buoyancy.adhd`, `articulation.adhd`, `soft_body.adhd`, `fracture.adhd`, `vhacd.adhd`, `snapshot.adhd` — simulation subsystems, fracturing, convex decomposition, and deterministic state snapshots
+- `impl/ecs_physics/simulation/gpu/gpu_dispatcher.adhd` and `impl/ecs_physics/simulation/gpu/*_cs.adhd` — Vulkan compute island/resident solver, LBVH broadphase, GPU spatial queries, and direct render-transform export
 - `impl/ecs_physics/components.adhd`, `subsystem_components.adhd`, `system.adhd`, and `debug_draw.adhd` — `PhysicsSystem`, ECS physics components, CSG collider rebuilds, and debug visualization
 
 ### 5. Custom UI Toolkit (`impl/ecs_ui`)
@@ -104,4 +104,4 @@ When you want to understand frame rendering, shaders, or Vulkan execution:
 - `core/task/gpu/task_graph.h`, `scheduler.h`, `compiler.cpp`, `packet_runtime_recorded_graph.cpp` — `GpuTaskGraph` planning, queue assignment, barrier generation, and packet submission
 - `core/graphics/rhi/` and `core/graphics/backend_selection/` — neutral RHI contracts and compile-time backend selection
 - `core/graphics/vulkan/` — Vulkan 1.3 device, queues, command buffers, and `VK_EXT_descriptor_buffer` global heap
-- `impl/assets_graphics/` (`bindless/`, `common/`) and `impl/ecs_render/*/` (`impl/ecs_mesh/{runtime,skinning}/`, `impl/ecs_ui/toolkit/gpu/`, `impl/physics/gpu/`) — shared C++/Slang ABI constants, bindless heap bindings, and code-owned engine `.adhd` shaders
+- `impl/assets_graphics/` (`bindless/`, `common/`) and `impl/ecs_render/*/` (`impl/ecs_mesh/{runtime,skinning}/`, `impl/ecs_ui/toolkit/gpu/`, `impl/ecs_physics/simulation/gpu/`) — shared C++/Slang ABI constants, bindless heap bindings, and code-owned engine `.adhd` shaders

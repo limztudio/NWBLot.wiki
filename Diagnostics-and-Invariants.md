@@ -53,7 +53,7 @@ Several current engine rules matter when changing code:
 - Runtime graphics consumes cooked shader bytecode; shader source compilation belongs only to cook targets.
 - Shader-language compilation stays in cook targets, including `impl/assets_shader`, `NWB_COOK`, and the `NWB_BUILD_PIPELINE` tools.
 - Runtime asset bytes go through `IFilesystem`. Do not restore `VolumeSession` or mount cooked volumes by scanning source directories.
-- Shared CPU/GPU shader ABI constants live alongside their owning engine modules in `.adhd` headers usable by both C++ and Slang (`impl/assets_graphics/{bindless,common}/`, `impl/ecs_render/*/`, `impl/ecs_ui/toolkit/gpu/`, `impl/ecs_mesh/{runtime,skinning}/`, `impl/physics/gpu/`).
+- Shared CPU/GPU shader ABI constants live alongside their owning engine modules in `.adhd` headers usable by both C++ and Slang (`impl/assets_graphics/{bindless,common}/`, `impl/ecs_render/*/`, `impl/ecs_ui/toolkit/gpu/`, `impl/ecs_mesh/{runtime,skinning}/`, `impl/ecs_physics/simulation/gpu/`).
 - Material parameters are schema-driven by `.adhd` `[material_interface]` classes and `GpuLoadMaterial<T>`.
 - Material and shader parameter binding is typed-only over the global descriptor heap (resource set 0, storage-buffer table).
 - Shaders that include a generated material interface require `NWB_MATERIAL_TYPED_BINDING == 1`.
@@ -69,7 +69,7 @@ Several current engine rules matter when changing code:
 - Configure and build through `python -m launcher`, then run the matching CTest preset with the platform prerequisites listed in [Build and Verification](Build-and-Verification).
 - Project code should request shutdown through `ProjectRuntimeContext::requestQuit`.
 - Runtime graphics does not parse authored `.nwb` files or `.adhd` shader/material sources, nor compile Slang at runtime.
-- Engine-owned renderer shader sources and shared CPU/GPU ABI modules live alongside their owning engine modules (`impl/ecs_render/*/`, `impl/ecs_mesh/{runtime,skinning}/`, `impl/ecs_ui/toolkit/gpu/`, `impl/physics/gpu/`, and `impl/assets_graphics/{bindless,common}/`), while shared engine metadata, CSG shapes, samplers, and default UI assets live under `impl/assets/`.
+- Engine-owned renderer shader sources and shared CPU/GPU ABI modules live alongside their owning engine modules (`impl/ecs_render/*/`, `impl/ecs_mesh/{runtime,skinning}/`, `impl/ecs_ui/toolkit/gpu/`, `impl/ecs_physics/simulation/gpu/`, and `impl/assets_graphics/{bindless,common}/`), while shared engine metadata, CSG shapes, samplers, and default UI assets live under `impl/assets/`.
 - Material interfaces, surfaces, and BXDF policy belong to the project asset root that authors them.
 - Project-specific authored assets belong under project trees such as `CoolStuff/Testbed/assets` or `tests/smoke/assets`.
 - The logger server is the sole normal name-symbol resolver. Do not move sidecar loading or symbol-table upload ownership back into the logger client.

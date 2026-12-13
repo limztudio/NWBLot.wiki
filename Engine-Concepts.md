@@ -76,7 +76,7 @@ NWBLot uses an **Entity-Component-System (ECS)** architecture to manage scene st
 - **System**: Logic that queries entities with specific components and updates them each frame (for example, `SceneHierarchySystem`, `PhysicsSystem`, `ModelSystem`, `MeshSkinningSystem`, `SoftBodyMeshSystem`, `RendererSystem`, or `UiLayerSystem`).
 - **World**: The container that holds all entities, component pools, and systems, and runs system updates in parallel using `CpuTaskScheduler`.
 
-The core ECS framework in `core/ecs/` knows nothing about rendering, 3D physics, or 3D models. All concrete scene, mesh, model, CSG, 3D physics, UI, and renderer components live under `impl/ecs_*` (with CPU/GPU physics solvers under `impl/physics/`).
+The core ECS framework in `core/ecs/` knows nothing about rendering, 3D physics, or 3D models. All concrete scene, mesh, model, CSG, 3D physics, UI, and renderer components live under `impl/ecs_*` (with CPU/GPU physics solvers under `impl/ecs_physics/simulation/`).
 
 See [Runtime and ECS](Runtime-and-ECS) and [Physics and Simulation](Physics-and-Simulation).
 

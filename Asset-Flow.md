@@ -48,7 +48,7 @@ flowchart TD
 
 You create or import source assets under an asset root:
 
-- `impl/assets` — shared engine CSG shapes, samplers, built-in meshes, subsystem descriptors, and default UI skins/fonts (`engine/...` virtual paths), while code-owned engine GPU shaders live alongside their owning `.adhd` modules (`impl/ecs_render/*/`, `impl/physics/gpu/`, `impl/ecs_mesh/{runtime,skinning}/`, `impl/ecs_ui/toolkit/gpu/`), and are passed to `asset_builder` via `adhd_shaders.list`.
+- `impl/assets` — shared engine CSG shapes, samplers, built-in meshes, subsystem descriptors, and default UI skins/fonts (`engine/...` virtual paths), while code-owned engine GPU shaders live alongside their owning `.adhd` modules (`impl/ecs_render/*/`, `impl/ecs_physics/simulation/gpu/`, `impl/ecs_mesh/{runtime,skinning}/`, `impl/ecs_ui/toolkit/gpu/`), and are passed to `asset_builder` via `adhd_shaders.list`.
 - `CoolStuff/Testbed/assets` (or `tests/smoke/assets`) — project models, materials, textures, shaders, and UI assets (`project/...` virtual paths).
 
 Each asset type's data layout is defined in `.adhd` (such as `impl/assets_material/types.adhd`, `impl/assets_mesh/payload_types.adhd`, `impl/assets_model/types.adhd`, `impl/assets_scene/component_binary.adhd`, `impl/assets_graphics/components.adhd`, `impl/assets_physics/`, and `impl/assets_subsystem/types.adhd`). A `[serialize]` class can generate binary serialization, `.nwb` parsing, and `AssetRef<T>` dependency collection. Asset and subsystem classes use their own `[asset("...")]` and `[subsystem("...")]` contracts. See [ADHD Language](ADHD-Language).

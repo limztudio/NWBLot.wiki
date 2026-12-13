@@ -60,7 +60,7 @@ flowchart TD
 | --- | --- |
 | `global/` | Basic building blocks used everywhere: fixed-size numbers (`u32`, `f32`), math/SIMD, strings, containers, `Expected<T, E>`, and OS helpers. |
 | `core/` | Engine services that do not depend on a specific game: memory arenas (`alloc`), `.nwb`/`.adhd` compiler (`metascript`), virtual filesystem (`filesystem`), asset manager (`assets`), ECS (`ecs`), CPU/GPU task schedulers (`task`), window/frame (`frame`), and graphics/Vulkan (`graphics`). |
-| `impl/` | Concrete asset types (`impl/assets_*`), concrete ECS systems and components (`impl/ecs_*`), 3D CPU/GPU physics (`impl/physics`), shared module GPU shaders (`impl/ecs_render/*/`, `impl/physics/gpu/`, `impl/ecs_mesh/{runtime,skinning}/`, `impl/ecs_ui/toolkit/gpu/`), and shared engine assets (`impl/assets/`). |
+| `impl/` | Concrete asset types (`impl/assets_*`), concrete ECS systems and components (`impl/ecs_*`, including 3D CPU/GPU physics under `impl/ecs_physics/simulation/`), shared module GPU shaders (`impl/ecs_render/*/`, `impl/ecs_physics/simulation/gpu/`, `impl/ecs_mesh/{runtime,skinning}/`, `impl/ecs_ui/toolkit/gpu/`), and shared engine assets (`impl/assets/`). |
 | `loader/` | Common startup executable shell that boots `Core::Frame` and calls into a project. |
 | `pipeline/` | Build-time tools: `adhd_compiler`, `dependency_computer`, `asset_builder`, and `asset_gatherer`. |
 | `utilities/` | Authoring tools: `fbx_to_nwb`, `tex_conv`, `font_builder`, and `ui_skin`. |

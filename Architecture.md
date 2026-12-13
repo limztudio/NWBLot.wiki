@@ -10,7 +10,7 @@ NWBLot is organized from lowest-level building blocks at the bottom to projects 
 flowchart TD
     Apps["Projects & Tools<br/>CoolStuff/Testbed, pipeline/*, utilities/*"]
     Loader["Runtime Shell<br/>loader/"]
-    Impl["Engine Implementations<br/>impl/ecs_*, impl/physics, impl/assets_*, impl/assets/"]
+    Impl["Engine Implementations<br/>impl/ecs_*, impl/assets_*, impl/assets/"]
     Core["Core Engine Services<br/>core/frame, core/graphics, core/task, core/ecs, core/assets, core/filesystem, core/metascript, core/alloc"]
     Global["Global Primitives<br/>global/ (types, math, SIMD, strings, containers, Expected, OS helpers)"]
 
@@ -51,8 +51,8 @@ flowchart TD
 `impl/` builds concrete engine features on top of `core/` inside `namespace NWB::Impl`, authored in `.adhd` (with narrow domain-local C++/`.adhd` SDK adapters for third-party libraries such as FreeType and HarfBuzz in `impl/assets_font/` and `impl/ecs_ui/toolkit/text/`):
 
 - **Asset modules (`impl/assets_*`)**: Concrete `.adhd` schemas, offline cookers, and runtime codecs/loaders for shaders (`assets_shader`), materials (`assets_material`), textures (`assets_texture`), samplers (`assets_sampler`), meshes and skins (`assets_mesh`), skeletons (`assets_skeleton`), models (`assets_model`), CSG shapes (`assets_csg`), 3D physics (`assets_physics`), scenes (`assets_scene`), scene subsystems (`assets_subsystem`), fonts (`assets_font`, `assets_font_atlas`), UI skins (`assets_ui_skin`), and shared graphics volume metadata (`assets_graphics`).
-- **ECS modules (`impl/ecs_*`) and 3D physics (`impl/physics`)**: Concrete `.adhd` components and systems for scene hierarchy/transforms/cameras/lights (`ecs_scene`), meshes, GPU skinning, and soft-body render meshes (`ecs_mesh`), skeletons (`ecs_skeleton`), models and child renderer sync (`ecs_model`, `ecs_model_renderer`), CSG and deformable cuts (`ecs_csg`), 3D rigid-body/soft-body/vehicle/ragdoll/articulation/fluid physics (`ecs_physics`, backed by `impl/physics/` and `impl/physics/gpu/`), custom UI and widgets (`ecs_ui`), and the deferred/ray-tracing renderer (`ecs_render`).
-- **Shared engine assets & GPU shaders (`impl/assets/`, `impl/assets_graphics/`, `impl/ecs_render/*/`)**: Engine CSG shapes, samplers, built-in meshes, subsystem descriptors, and default UI skins/fonts live in `impl/assets/`; code-owned GPU shaders (`[gpu_kernel]`, `gpu_for`, `[gpu_pipeline]`) and shared CPU/GPU ABI definitions live alongside their owning modules in `impl/ecs_render/*/`, `impl/physics/gpu/`, `impl/ecs_mesh/{runtime,skinning}/`, `impl/ecs_ui/toolkit/gpu/`, and `impl/assets_graphics/{bindless,common}/`.
+- **ECS modules (`impl/ecs_*`)**: Concrete `.adhd` components and systems for scene hierarchy/transforms/cameras/lights (`ecs_scene`), meshes, GPU skinning, and soft-body render meshes (`ecs_mesh`), skeletons (`ecs_skeleton`), models and child renderer sync (`ecs_model`, `ecs_model_renderer`), CSG and deformable cuts (`ecs_csg`), 3D rigid-body/soft-body/vehicle/ragdoll/articulation/fluid physics (`ecs_physics`, backed by `impl/ecs_physics/simulation/` and `impl/ecs_physics/simulation/gpu/`), custom UI and widgets (`ecs_ui`, backed by `impl/ecs_ui/toolkit/`), and the deferred/ray-tracing renderer (`ecs_render`).
+- **Shared engine assets & GPU shaders (`impl/assets/`, `impl/assets_graphics/`, `impl/ecs_render/*/`)**: Engine CSG shapes, samplers, built-in meshes, subsystem descriptors, and default UI skins/fonts live in `impl/assets/`; code-owned GPU shaders (`[gpu_kernel]`, `gpu_for`, `[gpu_pipeline]`) and shared CPU/GPU ABI definitions live alongside their owning modules in `impl/ecs_render/*/`, `impl/ecs_physics/simulation/gpu/`, `impl/ecs_mesh/{runtime,skinning}/`, `impl/ecs_ui/toolkit/gpu/`, and `impl/assets_graphics/{bindless,common}/`.
 
 ### 4. `loader/` — Common Application Shell
 

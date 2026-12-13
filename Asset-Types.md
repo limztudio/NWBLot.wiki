@@ -28,7 +28,7 @@ All asset payloads and metadata structures are defined in `.adhd` files across `
 
 ## 1. Shader Assets (`impl/assets_shader`)
 
-Code-owned `.adhd` shader files sit alongside their owning modules (`impl/ecs_render/*/`, `impl/physics/gpu/`, `impl/ecs_mesh/{runtime,skinning}/`, `impl/ecs_ui/toolkit/gpu/`, `tests/smoke/`) and declare concrete physical stages using `[gpu_kernel]`, `gpu_for`, or `[gpu_pipeline]` (mapping to the 14 physical shader stages below):
+Code-owned `.adhd` shader files sit alongside their owning modules (`impl/ecs_render/*/`, `impl/ecs_physics/simulation/gpu/`, `impl/ecs_mesh/{runtime,skinning}/`, `impl/ecs_ui/toolkit/gpu/`, `tests/smoke/`) and declare concrete physical stages using `[gpu_kernel]`, `gpu_for`, or `[gpu_pipeline]` (mapping to the 14 physical shader stages below):
 
 - `"vertex"` (`VertexShader`)
 - `"hull"` (`HullShader`)
