@@ -1,45 +1,44 @@
 # Glossary
 
-Short, plain-language definitions of common terms and file types in NWBLot.
+## Code and projects
 
-## Languages and File Types
+| Term | Meaning |
+| --- | --- |
+| [ADHD](ADHD-Language) | The language NWBLot uses for project code, engine code, and shaders. Its files end in `.adhd`. |
+| CPU | The processor that runs the application and prepares work for the GPU. |
+| GPU | The processor that runs shaders and draws images. |
+| [Loader](Runtime-Boot) | The code that starts the engine and calls the project. |
+| [Testbed](Testbed) | A sample project with a scene, controls, physics, and a user interface. |
+| [World](Runtime-and-ECS) | The objects and systems in a running scene. |
+| ECS | Entity component system. An entity identifies an object. Components hold its data. Systems work on that data. |
 
-- **`.adhd`**: NWBLot's domain implementation and schema language used across `impl/`, `pipeline/` cook tools, `utilities/`, `CoolStuff/Testbed/`, and `tests/`, plus `.adhd` modules paired with C++ files in `loader/` and `logger/`. Compiled by `adhd_compiler` into `.adhd.h` and `.adhd.cpp` files with automatic memory arenas, field layout packing, reflection, serializers, and compiler-decided inlining (`native{}` blocks are prohibited). See [ADHD Language](ADHD-Language).
-- **`.nwb`**: Human-readable text file used to define assets (meshes, materials, textures, models, scenes, UI skins, fonts). Parsed by `core/metascript` during asset cooking.
-- **`.nwba`**: Version-2 cooked asset artifact (`BuiltAssetFileHeader`, 64 bytes) produced by `asset_builder` before `asset_gatherer` packs it into a volume. Standalone `.nwb` cooked assets live directly under `__asset_cache/<sha1(lower(absolute path))>.nwba` and are shared across projects.
-- **`.nwbobj`**: Cached content-addressed binary object stored in the cook cache to speed up repeated cooks.
-- **`.tex`**: Raw linear UASTC compressed texture block file paired with a `.nwb` texture file. Produced by `tex_conv`.
-- **`.slang` / `.slangi`**: Slang shader source and shared include files. Engine shaders and materials are authored directly in `.adhd` modules (`[gpu_kernel]`, `gpu_for`, `[gpu_pipeline]`, `[material_interface]`, `INwbMaterialSurfaceProvider`, `INwbDeferredBxdf`), which emit `.adhd.slangi` and compile in-process via `nwb::slang` to SPIR-V during cooking; `.slang` / `.slangi` remain supported for Slang `extern` header imports and generated intermediates.
-- **`.namesym`**: Symbol lookup sidecar file generated in build-mode runs so the log server can turn hashed `Name` IDs back into readable text in `opt` and `fin` builds.
+## Files and data
 
-## Asset and Pipeline Terms
+| Term | Meaning |
+| --- | --- |
+| [Asset](Asset-Types) | Data that a project can load, such as a model, a texture, or a scene. |
+| `.nwb` | A source file that describes an asset and can point to other assets. |
+| `.tex` | A file of texture data. Its matching `.nwb` file describes the image. |
+| [Cooking](Asset-Pipeline) | Converting source files into data the engine can load. |
+| [Volume](Cooked-Volumes) | A package of cooked data. |
+| [Virtual path](Filesystem) | A name like `project/scenes/main`. The engine finds the data through a mounted resource. |
+| Buffer | A block of data, such as a list of positions or indices. |
 
-- **Asset Pipeline**: The three-step offline cook workflow (`dependency_computer` -> `asset_builder` -> `asset_gatherer`) that turns authored source files into runtime volumes.
-- **Asset Bunch (`bunch`)**: A single `.nwb` file that defines multiple related assets together (for example, a mesh, skeleton, skin, and model imported from one FBX file).
-- **Cooked Volume**: The segmented binary archive (mounted from `res/graphics` via `IFilesystem`) that the runtime reads assets from.
-- **Virtual Path**: The logical runtime name of an asset inside a cooked volume, such as `project/characters/female/model` or `project/materials/mat_white_opaque`.
-- **`AssetRef<T>`**: A typed handle to an asset identified by its virtual path (`Name`) and asset type.
-- **Scene Subsystem Asset (`[subsystem("...")]`)**: A modular slice of scene data (such as environment or subsystem configuration) referenced by a `Scene` asset.
-- **Component Asset**: An `[asset("...")]` class implementing `IComponent` across `impl/assets_scene/component_binary.adhd`, `impl/assets_graphics/components.adhd`, and `impl/assets_physics/components.adhd`. It applies authored component data to an entity when the scene loads.
+## Drawing a frame
 
-## Runtime and ECS Terms
-
-- **Loader (`loader/`)**: The startup shell that initializes crash reporting, logging, `Core::Frame`, the Vulkan device, the mounted `graphics` volume, and the project callbacks.
-- **`Core::Frame`**: The central runtime object that owns the OS window, input, OS services (clipboard, cursor, text input, accessibility), `GraphicsRuntime`, `CpuTaskScheduler`, `GpuTaskScheduler`, telemetry, and the main frame loop.
-- **`ProjectRuntimeContext`**: The bundle of engine services passed to project code (`CoolStuff/Testbed`) at startup.
-- **ECS (`Core::ECS::World`)**: Entity-Component-System container where **entities** are IDs, **components** are pure data structs (mostly authored in `.adhd`), and **systems** are update passes that process matching entities.
-- **`Name`**: A hashed string identifier (`StringHash`) used for fast comparisons and lookups across assets, arenas, and shaders.
-- **Arena (`CoreArena`, `GlobalArena`, `ScratchArena`, `s_ClassArena`)**: NWBLot's memory allocators. In `.adhd`, explicit `*Arena` type names and parameters are prohibited: arena-backed fields propagate from their root or mother arena, and local containers use `ScratchArena`.
-- **`Expected<T, E>`**: The standard return type for operations that can either return a valid `T` value or fail with an `E` error, without throwing exceptions.
-
-## Rendering and GPU Terms
-
-- **`GpuTaskGraph`**: The per-frame GPU planner where renderer systems declare tasks and resource reads/writes, and the compiler automatically builds barriers, assigns queues, and forms submission packets.
-- **Bindless Descriptor Heap**: The single global Vulkan descriptor buffer (`VK_EXT_descriptor_buffer`) holding all sampled images, storage images, buffers, samplers, and TLAS descriptors, indexed by 32-bit `GpuDescriptorHandle` values.
-- **Meshlet**: A small cluster of vertices and triangles inside a `Mesh` asset designed for fast GPU culling and rendering.
-- **VertexIndexed**: The portable mesh rendering path on devices without hardware mesh shaders that decodes object-space vertices once and draws them with standard indexed vertex rendering (`VS + PS`).
-- **Compute Emulation (`CS + PS`)**: The fallback path for mesh shaders that expands meshlets into a vertex buffer using a compute shader before rasterizing.
-- **AVBOIT**: Adaptive Volumetric / Order-Independent Transparency for rendering layered transparent surfaces with absorption and lighting.
-- **CSG (Constructive Solid Geometry)**: Real-time boolean cutting of receiver meshes by analytic cutter shapes (`plane`, `box`, `sphere`, `capsule`), plus CPU-side deformable mesh cutting.
-- **Surfel GI**: Screen-spawned world-space surface elements ("surfels") that accumulate multi-frame indirect diffuse bounce lighting using hardware RayQuery or software BVHs.
-- **Software BVH**: A GPU-built bounding volume hierarchy of triangles and instances for tracing shadows, caustics, and GI on GPUs without hardware ray tracing.
+| Term | Meaning |
+| --- | --- |
+| [Frame](Frame-Life-Cycle) | One pass through the loop that updates the project and prepares an image. |
+| [Mesh](Mesh-Model-and-Skinning) | Points and triangles that describe a shape. |
+| [Material](Shader-and-Material-System) | Data and rules that describe how a surface looks. |
+| Shader | A program the GPU runs to draw or compute something. |
+| [Pass](Renderer-Frame-Flow) | One step in drawing a frame. A shadow pass is one example. |
+| [Task graph](GPU-Task-Graph) | Tasks and the links that tell the engine which work must finish first. |
+| [Descriptor](Bindless-Descriptor-Heap) | A record that tells a shader how to reach a resource. |
+| [CSG](CSG-and-Transparency) | Constructive solid geometry. A cutter can remove part of an object. |
+| GI | Global illumination. It includes light that bounces from one surface to another. |
+| RT | Ray tracing. The renderer checks what a ray hits. |
+| BVH | A tree of boxes around objects or triangles. A ray can skip a whole group if it misses the box. |
+| Caustic | A bright pattern that forms when light gathers after bending or bouncing. |
+| [HDR10](HDR10-Presentation) | A display format for a wide range of brightness and color. |
+| FPS | Frames per second. For a display test, count successful presentations and divide by elapsed seconds. |

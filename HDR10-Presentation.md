@@ -1,62 +1,48 @@
-# HDR10 Presentation
+# HDR10 presentation
 
-NWBLot supports HDR10/PQ presentation as an opt-in project preference. It preserves the normal SDR path when the active Vulkan surface cannot support HDR10.
+HDR10 lets a display show bright highlights while keeping detail in darker areas. A project can request it at startup. The actual output depends on the window's display surface.
 
-## Project Opt-in
+## Request HDR10
 
-Projects configure graphics before device creation through `NWB::ConfigureProjectRuntime`. Keep the preference in the application-owned startup implementation and let the loader adapter delegate to it, as described in [Project API](Project-API#namespace-ownership). Inside that implementation, where `context` is a `NWB::ProjectStartupContext&`, request HDR10 alongside the other startup settings:
+Set the option in `ConfigureProjectRuntime` before the engine creates the graphics device. Here is the [Testbed startup code](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/project_entry.adhd).
 
-```cpp
-if(!context.graphics.setHDR10OutputEnabled(true))
-    return false;
+```text
+b8 ConfigureProjectRuntime(mut ProjectStartupContext context){
+    const b8 configured = context.graphics.setBindlessHeapAbi(s_DefaultBindlessHeapAbi)
+        && context.graphics.setHDR10OutputEnabled(true);
+    return configured;
+}
 ```
 
-`setHDR10OutputEnabled` is a pre-device setting. It returns false after device creation, so a project must not try to switch presentation mode during a live renderer session.
-
-The Testbed requests HDR10 alongside its required bindless heap ABI in `CoolStuff/Testbed/project_world_interop.adhd`. Requesting HDR does not make it mandatory: the effective output remains a property of the selected display surface.
-
-## User Override
-
-The loader accepts `--sdr` to force SDR presentation even when a project requests HDR10:
+The setter returns `false` after device creation. To compare the same project in standard dynamic range (SDR), start Testbed from the repository root with this option.
 
 ```sh
-python -m launcher run testbed -- --sdr
+python -m launcher testbed --config opt -- --sdr
 ```
 
-This is a startup option. It changes the graphics request before the device and swapchain are created.
+## Check the active output
 
-## Vulkan Negotiation and Fallback
+Look for `output mode` in the Vulkan startup log.
 
-HDR10 is selected only when all of the following are true:
+| Message | Meaning |
+| --- | --- |
+| `HDR10/PQ` | The window uses 10-bit output. PQ is the curve that maps brightness to the values sent to the display. |
+| `SDR/sRGB` | The window uses SDR. If you requested HDR10, look for the fallback reason in the same log. |
 
-- the project requested HDR10;
-- the instance enabled `VK_EXT_swapchain_colorspace`; and
-- the active surface advertises `VK_FORMAT_A2B10G10R10_UNORM_PACK32` with `VK_COLOR_SPACE_HDR10_ST2084_EXT`.
+For HDR10, Vulkan must enable `VK_EXT_swapchain_colorspace`. The surface must offer `VK_FORMAT_A2B10G10R10_UNORM_PACK32` with `VK_COLOR_SPACE_HDR10_ST2084_EXT`. If either condition fails, the engine looks for a compatible SDR format. The optional `VK_EXT_hdr_metadata` extension lets the engine send brightness and color details to the display.
 
-When those conditions hold, the swapchain uses a 10-bit Rec.2020/PQ surface and reports `HDR10` as its output mode. If the extension or surface format is unavailable, swapchain creation continues with a compatible SDR sRGB format and records an essential fallback message instead of rejecting the device. The swapchain log includes the effective format, color space, and `HDR10/PQ` or `SDR/sRGB` output mode.
+## Adjust brightness
 
-`VK_EXT_hdr_metadata` is optional. When it is enabled for an HDR10 swapchain, the backend supplies Rec.2020/D65 metadata for a 1,000-nit mastering target.
+Pass [PresentationSettings](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/deferred/presentation_settings.adhd) to `RendererSystem::setPresentationSettings`.
 
-## Rendering Contract
+- `exposure` scales scene brightness in both modes. It defaults to `1` and must be finite and at least zero.
+- `toneMap` selects `Reinhard` or `LinearClamp` for SDR. The default is `Reinhard`.
+- `shoulder` controls the SDR curve for highlights. It defaults to `0.65` and must be finite and positive.
 
-Scene rendering, deferred composition, and AVBOIT retain linear radiance until the final Graphics presentation pass. For HDR10 that pass converts scene Rec.709 values to Rec.2020, maps reference white to 203 nits with a shoulder toward the 1,000-nit mastering peak, and applies ST.2084/PQ before writing the 10-bit swapchain image.
+## Keep the color conversion in one place
 
-The SDR path uses the presentation attachment's sRGB conversion. Opaque and AVBOIT shading preserve linear RGB highlights above one until final presentation. Alpha remains bounded coverage. Scene UI contributes a premultiplied display-linear Rec.709 layer. SDR blends that layer after scene exposure and tone mapping, before the attachment encodes sRGB. HDR10 converts mapped scene color and UI paper white to linear Rec.2020 nits, blends there, and encodes PQ once. UI paper white is 203 nits (`s_Hdr10UiPaperWhiteNits` in `impl/assets_graphics/common/hdr10.adhd`).
+The renderer keeps light values linear while combining surfaces, glass and reflections. Values above one carry bright detail. Avoid clamping those values in a material shader.
 
-`impl/ecs_render/deferred/composite_pipeline.adhd` (`DeferredCompositePipeline`) performs the scene/UI join. Standalone UI uses `impl/ecs_ui/toolkit/gpu/output_pipeline.adhd` (`UiOutputPipeline`) to present the already-linear premultiplied layer over black, applying the same UI paper-white contract for HDR10.
+The final pass maps the scene to the display and blends the UI. In HDR10 it uses Rec.2020 colors, 203 nits for reference white and a 1,000-nit target peak. It applies PQ once, after blending. In SDR the output image performs sRGB conversion.
 
-## Presentation Settings
-
-`PresentationSettings` in `impl/ecs_render/deferred/presentation_settings.adhd` controls the display transform at the presentation boundary and is applied through `RendererSystem::setPresentationSettings`:
-
-- `toneMap`: `LinearClamp` or `Reinhard` (default).
-- `exposure`: linear multiplier applied at presentation for both output formats (default 1).
-- `shoulder`: SDR curve shoulder (default 0.65).
-
-Scene lighting, transparency, refraction, and reflections always exchange linear radiance. Exposure applies at presentation for both output formats. Tone map and shoulder select the SDR display transform only. HDR10 retains its calibrated reference-white/mastering-peak shoulder and PQ encoding instead of applying a second SDR curve. `ValidatePresentationSettings` rejects non-finite or out-of-range values before they reach the presentation pass.
-
-## Verification
-
-Current unit coverage includes selected public presentation-receipt failure and lifetime edges in `nwb_graphics_presentation_tests`, plus HDR scene/UI blending and invalid presentation settings in `nwb_ecs_graphics_tests` (`tests/unit/ecs_graphics/ecs_graphics_mesh_and_optics_cases.adhd`). Run the normal full Linux debug verification described in [Build and Verification](Build-and-Verification).
-
-Related pages: [Project API](Project-API), [Runtime Boot](Runtime-Boot), [Renderer](Renderer), [Renderer Frame Flow](Renderer-Frame-Flow), and [Testbed](Testbed).
+See [HDR10 color math](https://github.com/limztudio/NWBLot/blob/main/impl/assets_graphics/common/hdr10.adhd) and [Vulkan surface selection](https://github.com/limztudio/NWBLot/blob/main/core/graphics/vulkan/swap_chain_surface_policy.cpp).

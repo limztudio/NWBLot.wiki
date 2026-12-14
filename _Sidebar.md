@@ -1,46 +1,51 @@
-### Getting Started
-* [Home](Home)
-* [Start Here](Start-Here)
-* [Engine Concepts](Engine-Concepts)
-* [ADHD Language](ADHD-Language)
-* [Glossary](Glossary)
-* [Code Reading Guide](Code-Reading-Guide)
+### Get started
 
-### Architecture & Runtime
-* [Architecture](Architecture)
-* [Frame Life Cycle](Frame-Life-Cycle)
-* [Runtime Boot](Runtime-Boot)
-* [Project API](Project-API)
-* [Runtime and ECS](Runtime-and-ECS)
-* [Physics and Simulation](Physics-and-Simulation)
-* [CPU Task Scheduler](CPU-Task-Scheduler)
-* [Filesystem](Filesystem)
+- [Home](Home)
+- [Start here](Start-Here)
+- [Build and run tests](Build-and-Verification)
+- [Try Testbed](Testbed)
+- [Engine concepts](Engine-Concepts)
+- [Glossary](Glossary)
 
-### Assets & Pipeline
-* [Asset Flow](Asset-Flow)
-* [Asset Pipeline](Asset-Pipeline)
-* [Asset Types](Asset-Types)
-* [Cooked Volumes](Cooked-Volumes)
-* [FBX to NWB Conversion](FBX-to-NWB-Conversion)
-* [Texture Conversion](Texture-Conversion)
-* [Shader and Material System](Shader-and-Material-System)
-* [Mesh, Model, and Skinning](Mesh-Model-and-Skinning)
+### Write code
 
-### Rendering & GPU
-* [Renderer](Renderer)
-* [Renderer Frame Flow](Renderer-Frame-Flow)
-* [Renderer Feature Paths](Renderer-Feature-Paths)
-* [GPU Task Graph](GPU-Task-Graph)
-* [Bindless Descriptor Heap](Bindless-Descriptor-Heap)
-* [CSG and Transparency](CSG-and-Transparency)
-* [Reflections](Reflections)
-* [HDR10 Presentation](HDR10-Presentation)
-* [Platform and GPU Support](Platform-and-GPU-Support)
-* [Graphics Device Selection](Graphics-Device-Selection)
+- [ADHD language](ADHD-Language)
+- [Find the source](Code-Reading-Guide)
+- [Architecture](Architecture)
+- [Project API](Project-API)
+- [Startup](Runtime-Boot)
+- [Frame life cycle](Frame-Life-Cycle)
+- [Worlds and entities](Runtime-and-ECS)
+- [Physics](Physics-and-Simulation)
+- [CPU tasks](CPU-Task-Scheduler)
+- [Files and paths](Filesystem)
 
-### Build, Tests & Diagnostics
-* [Build and Verification](Build-and-Verification)
-* [Testbed](Testbed)
-* [Third-Party Packages](Third-Party-Packages)
-* [Diagnostics and Telemetry](Diagnostics-and-Telemetry)
-* [Diagnostics and Invariants](Diagnostics-and-Invariants)
+### Add assets
+
+- [Asset flow](Asset-Flow)
+- [Asset types](Asset-Types)
+- [Build assets](Asset-Pipeline)
+- [Cooked volumes](Cooked-Volumes)
+- [Convert FBX files](FBX-to-NWB-Conversion)
+- [Convert textures](Texture-Conversion)
+- [Meshes, models, and skinning](Mesh-Model-and-Skinning)
+- [Shaders and materials](Shader-and-Material-System)
+
+### Draw a frame
+
+- [Renderer](Renderer)
+- [Drawing steps](Renderer-Frame-Flow)
+- [Effects and fallbacks](Renderer-Feature-Paths)
+- [GPU task graph](GPU-Task-Graph)
+- [Bindless descriptors](Bindless-Descriptor-Heap)
+- [CSG and transparency](CSG-and-Transparency)
+- [Reflections](Reflections)
+- [HDR10 output](HDR10-Presentation)
+
+### Check your setup
+
+- [Platform and GPU support](Platform-and-GPU-Support)
+- [Device selection](Graphics-Device-Selection)
+- [Logs and measurements](Diagnostics-and-Telemetry)
+- [Rules and error checks](Diagnostics-and-Invariants)
+- [Third-party packages](Third-Party-Packages)

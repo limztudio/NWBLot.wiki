@@ -1,37 +1,35 @@
-# Graphics Device Selection
+# How NWBLot picks a graphics device
 
-The selected Vulkan backend uses installed Vulkan drivers for both hardware and CPU rendering. Software fallback does not install or bundle an ICD, emulate missing Vulkan features, or change graphics providers. See [Platform and GPU Support](Platform-and-GPU-Support) for the full Vulkan baseline and required adapter features.
+A computer can have more than one Vulkan device. For example, it may have a built-in GPU, a separate graphics card, and a driver that runs Vulkan on the CPU.
 
-## Automatic And Explicit Selection
+## Automatic selection
 
-With `DeviceCreationParameters::adapterIndex == -1`, initialization takes the first compatible discrete GPU immediately. Otherwise it records the first compatible non-CPU device and the first compatible CPU device, then prefers hardware over software regardless of enumeration order — a software device never hides a compatible integrated or virtual GPU. The policy applies to both headless and windowed devices.
+The default value of `DeviceCreationParameters::adapterIndex` is `-1`. The engine checks each device against the [renderer requirements](Platform-and-GPU-Support). For a window, the device must also be able to show images on that display.
 
-Every candidate must satisfy the same required extensions, mandatory features, and graphics/compute queue requirements. Windowed candidates must also provide presentation support and the requested swapchain capabilities. An incompatible hardware candidate does not prevent a compatible software candidate from being selected. An explicitly requested adapter index restricts selection to that adapter. It is never silently replaced with another device. When no device is enumerated at all, initialization fails and reports that software fallback requires an installed driver.
+With hardware ray tracing set to automatic, the engine prefers a compatible GPU that supports inline ray queries and acceleration structures. It prefers a separate graphics card within each group of GPUs. If hardware ray tracing is off, ray support does not affect the choice.
 
-Selecting a CPU device emits an informational startup message identifying it and explaining that rendering runs on the CPU. Missing or incompatible drivers fail initialization with per-candidate diagnostics. Software rendering can be substantially slower, and optional capabilities remain governed by the selected device's support.
+A compatible CPU device is the last choice. It needs an installed Vulkan driver and must pass the same required feature checks. The startup log says when rendering runs on the CPU.
 
-## Descriptor Storage
+## Choose one device
 
-Resource and sampler descriptor buffers start with bounded working-size reservations. Before the first heap allocation, the backend reserves the exact driver-reported descriptor-set layout footprints (aligned up, including every immutable in-flight TLAS generation) before any descriptor address is published. A larger driver representation can increase the initial reservation without reducing the configured descriptor capacity. Hardware working-size defaults are preserved.
+Set `adapterIndex` to a specific device index before creating the device. The engine checks just that device. If it fails a required check, startup stops and the log explains why.
 
-Reservations obey checked 32-bit offsets, per-type descriptor ranges and address spaces, and the combined descriptor address-space limit. Overflow fails startup. Growth is allowed only before either segment has published an allocation in the current manager generation — capacity cannot change after allocations are published. Subsequent allocations retain stable buffer addresses. Freeing blocks does not permit relocation. A failed startup replacement invalidates the manager rather than exposing partially initialized storage.
+## Test software ray tracing
 
-## Verification
-
-Build and run the ordinary selected-backend UI smoke tests:
+Run from the repository root. On Linux, use `python3`.
 
 ```sh
-python -m launcher build nwb_ui_layer_smoke --arch x64 --config dbg
-ctest --test-dir __cmake/build/linux-clang-x64 -C dbg \
-  -R '^nwb_ui_layer_(framebuffer|window)_smoke$' --output-on-failure
+python -m launcher testbed --config dbg -- --disable-hardware-ray-tracing
 ```
 
-On Linux, use an X11 display or Xvfb and set `VK_DRIVER_FILES` to an installed compatible software ICD manifest to exercise CPU-only initialization. These tests retain the normal loader, global descriptor heap, shaders, rendering, pixel assertions, native input and validation checks. Verify the startup log identifies the software fallback and that the tests pass rather than skip.
+The `--` passes the next option to the application. Check the startup log for `hardware ray tracing disabled before device creation`. Then check which graphics device the engine selected.
 
-Hardware-preference qualification requires a machine with compatible hardware and software ICDs visible together. Confirm hardware remains selected with either ICD enumeration order. To exercise fallback from incompatible hardware, leave the software ICD visible while using hardware that fails the required capability checks. No required capability should be disabled to make a candidate pass.
+**Software ray tracing can still run on a GPU.** It uses shader code to search a tree of boxes and triangles. Selecting a CPU Vulkan device runs the graphics workload on the CPU. These settings answer different questions.
 
-## Related Pages
+## Check hardware ray queries
 
-- [Platform and GPU Support](Platform-and-GPU-Support)
-- [Bindless Descriptor Heap](Bindless-Descriptor-Heap)
-- [Renderer Feature Paths](Renderer-Feature-Paths)
+Start Testbed without the disable option. Check the selected device and ray query support in the log. Then look for the effect you want to test. A device can support a feature even when a scene has no work for it.
+
+Hardware queries use an address table to find the structure that holds the scene. Each slot stores one address in two 32-bit words. Build the graphics volume with the matching asset tools so the loader and shaders agree on this layout.
+
+See [device selection and verification](https://github.com/limztudio/NWBLot/blob/main/docs/graphics_device_selection.md), [software ray tracing tests](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/software_raytracing.md), and [bindless descriptors](Bindless-Descriptor-Heap).
