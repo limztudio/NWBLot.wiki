@@ -36,6 +36,7 @@ Consider a dark patch behind a glass object. First decide whether the patch belo
 | Why is a model missing? | [Project assets](https://github.com/limztudio/NWBLot/tree/main/CoolStuff/Testbed/assets) and [tools](https://github.com/limztudio/NWBLot/tree/main/pipeline) | [Asset flow](Asset-Flow) |
 | Which code sets a surface color? | [Testbed shaders](https://github.com/limztudio/NWBLot/tree/main/CoolStuff/Testbed/assets/shaders) | [Shaders and materials](Shader-and-Material-System) |
 | What controls a falling object? | [Physics](https://github.com/limztudio/NWBLot/tree/main/impl/ecs_physics) | [Physics and simulation](Physics-and-Simulation) |
+| How do UI controls and text input work? | [UI toolkit](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_ui/toolkit/README.md) and [OS services](https://github.com/limztudio/NWBLot/blob/main/core/os/README.md) | [Testbed](Testbed) |
 | How can I test a small change? | [Unit tests](https://github.com/limztudio/NWBLot/tree/main/tests/unit) and [scene tests](https://github.com/limztudio/NWBLot/tree/main/tests/smoke) | [Build and verification](Build-and-Verification) |
 
 For a project-wide view, see [Architecture](Architecture).

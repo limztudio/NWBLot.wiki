@@ -16,7 +16,7 @@ The two roots give the cooker the files behind `engine/` and `project/`. With no
 
 ## Run a smaller cook
 
-For a single input, use Python 3.10 or later. Keep both roots so the cooker can find references.
+Keep both roots so the cooker can find references.
 
 ```sh
 python -m launcher pipeline --config dbg --asset-root impl/assets CoolStuff/Testbed/assets --input CoolStuff/Testbed/assets/meshes/ground_plane.nwb --output runtime/ground-check/res
@@ -34,10 +34,10 @@ python -m launcher run nwb_dependency_computer --config dbg --working-directory 
 
 Open `dependencies.list` as UTF-8 text. Each line names an input file. Find `project.nwb`, `scenes/main.nwb`, `entities/ground_plane.nwb` and `meshes/ground_plane.nwb`. Follow [the ground example](Asset-Flow) if one is missing.
 
-- A project cook looks for `project.nwb` under each non-engine root. It includes the scene's systems and the feature systems that activate automatically.
+- A project cook looks for `project.nwb` under each non-engine root. It follows `start_scene` through the scene's declared `subsystems`, their parent `subsystems`, `entities`, and reachable assets.
 - Explicit inputs replace the starting set. The dependency step still follows their links. It keeps the requested order and appends discovered dependencies in sorted order.
 - A texture's `.tex` file stays with its `.nwb` file. The texture cooker reads it directly. It does not need its own line.
-- A root under `impl` supplies `engine/` paths. Other roots supply `project/` paths. If two files claim one name, check the root order and the names exported by each document. An ambiguous or wrong-type link fails before a new list is written.
+- A root under `impl` supplies `engine/` paths. Other roots supply `project/` paths. Multiple matching providers for the same virtual path and expected type fail instead of selecting one root by order. An unresolved, ambiguous, or wrong-type link fails before a new list is written.
 
 ## Keep the build files and pack them again
 
@@ -60,7 +60,7 @@ The builder writes a new manifest only after it finishes all the artifacts. A fa
 | `asset_builder` | Reads that list, builds meshes and materials, and compiles shaders. It writes `.nwba` files and a list called `assets.list`. | Check the first error. A texture needs a matching `.tex` file. A shader needs all its includes. |
 | `asset_gatherer` | Checks the built files and writes the `graphics` volume. | Look for conflicting payloads at one virtual path. Check that the output folder is writable. |
 
-The launcher builds the tools as needed. CMake also generates `adhd_shaders.list` for shaders that live with engine code. The builder reads that list alongside the asset inputs.
+The launcher builds the `nwb_pipeline` tools (including `slangc` when enabled) as needed. CMake also generates `adhd_shaders.list` for shaders that live with engine code. The builder reads that list alongside the asset inputs and passes any emitted `shader_composition.manifest` on to `asset_gatherer`.
 
 ## Choose a build option
 
@@ -68,7 +68,7 @@ The launcher builds the tools as needed. CMake also generates `adhd_shaders.list
 | --- | --- |
 | `--dry-run` | Print the planned commands without running the tools or writing a volume. This checks the plan. The source still needs a real cook. |
 | `--skip-build` | Reuse tools that are already built. Use `--tool-directory` to supply their folder directly. |
-| `--config dbg` | Select the game build configuration. The launcher normally runs the `fin` tools for `dbg`, `opt` and `fin` cooks. |
+| `--config dbg` | Select the game build configuration. With the `Ninja Multi-Config` presets and launcher, pipeline tools build and run as `fin` for `dbg`, `opt` and `fin` cooks. |
 | `--configuration` | Override the asset configuration label. It follows `--config` when omitted. |
 | `--asset-type graphics` | Select the supported output domain. The default is `graphics`. |
 

@@ -4,7 +4,7 @@ Use the launcher from the repository root. It picks a CMake preset, sets up the 
 
 ## Install the tools
 
-You need Git with Git LFS, CMake 3.25 or later, Ninja, and Python. Use Python 3.10 or later for all examples. The launcher itself supports Python 3.8.
+You need Git with Git LFS, CMake 3.25 or later, Ninja, and Python 3.8 or later.
 
 Use Clang with the LLVM linker and archive tools. The C++ standard library must support C++23 `std::expected`. The default build also needs LLVM development files that match your Clang version.
 
@@ -12,7 +12,7 @@ Use Clang with the LLVM linker and archive tools. The C++ standard library must 
 | --- | --- |
 | Windows x64 | Windows 10 version 1709 or later, Visual Studio 2022 Build Tools with the C++ workload, and a Windows SDK |
 | Windows ARM64 | The Windows tools above, including the ARM64 C++ tools |
-| Linux x64 | Development packages for X11, zlib, libcurl, and oneTBB. For Wayland, also install the Wayland client, scanner, protocols, and xkbcommon development files. |
+| Linux x64 | Development packages for X11, zlib, libcurl, and oneTBB. `NWB_ENABLE_WAYLAND` defaults to on; install the Wayland client, scanner, protocols, and xkbcommon development files for Wayland, or pass `-D NWB_ENABLE_WAYLAND=OFF` for an X11-only build. |
 
 For graphics, install a [compatible Vulkan driver](Platform-and-GPU-Support). The [third-party packages](Third-Party-Packages) include the shader compiler and Vulkan headers. The Vulkan SDK is useful for validation.
 
@@ -43,7 +43,7 @@ When the window opens, try the [camera controls](Testbed). Add `--build-only` to
 | `fin` | Measuring performance with the final build |
 | `tooldbg` | Debugging the pipeline and utility tools |
 
-Use the lowercase names shown here. Pipeline tools and utilities run as `fin` in the first three configurations.
+Use the lowercase names shown here. With the checked-in `Ninja Multi-Config` presets and repository launcher, pipeline tools and utilities build and run as `fin` in the first three configurations.
 
 ## Run the full test suite
 

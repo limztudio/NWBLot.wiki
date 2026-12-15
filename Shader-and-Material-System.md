@@ -66,6 +66,6 @@ If a shader fails to load, check that its stage, entry point, and variant match 
 ### Find a missing shader
 
 1. Check whether the owning target lists the source. The compiler writes shader lists in the build directory. Look in `adhd_shaders.list` for engine stages and `adhd_smoke_shaders.list` for smoke stages. Shared includes appear in `adhd_shader_includes.list`.
-2. Follow the requested stage and variant into the cooked archive. A pipeline can have several stages. Finding one stage does not prove the others were built.
+2. Follow the requested stage and variant into the cooked archive. A pipeline can have several stages. Finding one stage does not prove the others were built, and polymorphic material hooks also depend on `shader_composition.manifest` emitted by `asset_builder`.
 3. Check the runtime folder and the volumes it opens. If you changed the interface, cook the material values and the shader together.
 4. For a draw with the right shader and wrong data, inspect the [descriptor class and slot](Bindless-Descriptor-Heap#tell-a-handle-from-a-slot), field offset and material instance.

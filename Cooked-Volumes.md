@@ -25,7 +25,7 @@ A `.nwba` file can hold more than one asset. A mesh and a model declared in one 
 | Source path | The builder records which input produced the file. |
 | Asset entries | Each entry identifies a type and virtual path. The gatherer checks the payload range and checksum. |
 
-A fingerprint answers whether the inputs match. A checksum helps catch a change to the stored bytes. The builder checks the source, the producer executable and paired files such as `.tex`. A change to the pixel data can trigger a new cook even if the text in `.nwb` stays the same.
+A fingerprint answers whether the inputs match. A checksum helps catch a change to the stored bytes. The builder checks the source, the producer executable, paired files such as `.tex`, and external source files such as shader includes collected by registered hooks. A change to the pixel data or an included shader file can trigger a new cook even if the text in `.nwb` stays the same.
 
 The cache filename for a standalone document uses the SHA-1 of its lowercase absolute path. The file can keep the same name after the contents change. When debugging a cache hit, check the build log and the manifest for the cook you just ran.
 
@@ -57,7 +57,7 @@ If the volume opens but an asset fails to load, check the path and type. A mesh 
 ## Locate a missing asset
 
 1. **Check the build result.** Confirm the most recent cook succeeded. The old volume can still open after a failed build.
-2. **Check the runtime folder.** Run `Get-ChildItem -LiteralPath runtime/res -Filter *.vol` in PowerShell for the [pipeline example](Asset-Pipeline). Use the actual app's resource folder when checking a game build.
+2. **Check the runtime folder.** Run `Get-ChildItem -LiteralPath runtime/res -Filter *.vol` in PowerShell (or `ls runtime/res/*.vol` on Linux) for the [pipeline example](Asset-Pipeline). Use the actual app's resource folder when checking a game build.
 3. **Check the set of segments.** Compare the names and sizes with the same build's published output. Replace incomplete sets together. Renaming one file breaks the lookup.
 4. **Check the virtual path.** If the volume opens, trace the source document through the dependency list. For a bunch, include the exported child name and request its [asset type](Asset-Types).
 5. **Separate cooking from packing.** If the current `assets.list` and all its inputs are present, gather them into a fresh folder. If that fails on a checksum, rebuild the source that produced the damaged file.
