@@ -15,6 +15,19 @@ Start with [the frame loop](https://github.com/limztudio/NWBLot/blob/main/core/f
 
 When a task reads an image, look for the task that writes it. This is a useful way to trace a wrong color or a missing shadow. The [frame guide](Renderer-Frame-Flow) explains the main steps.
 
+## Follow one lighting problem
+
+Consider a dark patch behind a glass object. First decide whether the patch belongs to the floor or moves with the view through the glass. Then start with the path that could have made it.
+
+| Question | Start in the source | What to follow |
+| --- | --- | --- |
+| Does the lamp reach the floor? | [Shadow ray setup](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/shadow/shadow_ray_setup.adhd) | Pick the receiver position and the sampled direction to the [light](Shadows). |
+| Does the ray find the right object? | [Closest hit](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/raytrace/surface_hit.adhd) and [software iterator](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/bvh/ray_iterator.adhd) | Compare the [hardware query](Ray-Tracing) or [BVH walk](BVH) with the instance and triangle you expected. |
+| Is the floor missing light from the walls? | [Surfel tracing](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/gi/surfel/surfel_trace_common.adhd) | Follow a surface sample through [GI](Global-Illumination) to the pixel that reads it. |
+| Does light leave the glass? | [Photon trace](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/caustic/caustic_trace.adhd) | Find the changes of direction, then check the [landing point](Caustics). |
+| Is the object in the mirror missing? | [Screen trace](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/reflection/screen_trace.adhd) | Check the screen hit before following the [reflection](Reflections) into a hardware query. |
+| Is the view behind the glass wrong? | [Screen resolve](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/refraction/resolve_screen_cs.adhd) and [hardware resolve](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/refraction/resolve_hw_cs.adhd) | Compare the [refraction](Refraction) entry, exit and background. |
+
 ## Where should I look for a specific problem?
 
 | Question | Source | Guide |

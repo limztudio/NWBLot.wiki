@@ -33,6 +33,35 @@ Shared graphics code uses the types in [core/graphics/rhi](https://github.com/li
 
 For an ADHD module, register its sources with `nwb_target_adhd_sources` in CMake. Edit the `.adhd` files. The compiler writes the generated files during the build. See [ADHD language](ADHD-Language) and [Build and verification](Build-and-Verification).
 
+### Pick a source language
+
+Most feature code and Testbed logic live in ADHD. A shared math helper can run on the CPU and in a shader if its inputs and operations are supported on both targets. Keep host services such as file reads outside shader code. Follow the [shader and material guide](Shader-and-Material-System) to connect an entry point to a material.
+
+The C++ layer owns low-level work such as platform calls, allocation, task scheduling and the native graphics API. When you expose a service to ADHD, compare the matching declaration and implementation. For example, [project_entry.adhd](https://github.com/limztudio/NWBLot/blob/main/loader/project_entry.adhd) exposes the [loader interface](https://github.com/limztudio/NWBLot/blob/main/loader/project_entry.h) to project code.
+
+### Graphics backend and ray tracing
+
+The [build configuration](https://github.com/limztudio/NWBLot/blob/main/core/graphics/backend_selection/configuration.h) selects exactly one graphics backend. Vulkan is the supported backend. The Metal option fails at compile time. Shared graphics and task code access the selected device through [backend selection headers](https://github.com/limztudio/NWBLot/tree/main/core/graphics/backend_selection). Keep Vulkan headers and native handles inside the Vulkan implementation.
+
+Hardware and software ray tracing can both run under Vulkan. Device capabilities and [renderer settings](Renderer-Feature-Paths) decide which paths can run. To check a device choice, start with [Graphics device selection](Graphics-Device-Selection). To check how one image is built, follow [Renderer frame flow](Renderer-Frame-Flow).
+
+## Who owns a running frame?
+
+| Owner | Data or service | When to release it |
+| --- | --- | --- |
+| Loader | Mounted files, asset manager and shader index | After project callbacks and their users finish. |
+| `Core::Frame` | Shared task schedulers, graphics runtime and platform services | After project shutdown. |
+| Project | World, scene state and connections to render passes | During [project shutdown](Project-API), after joining work that uses the data. |
+| World | Entities, components, systems and a CPU task scope | Clear after removing outside references to its systems. |
+
+These lifetimes explain why a project can borrow a service and why the service cannot keep a project callback after shutdown. Follow the [frame life cycle](Frame-Life-Cycle) for the order of calls.
+
+### Match memory to its owner
+
+An arena groups allocations under one owner. Named arenas make memory use visible in [diagnostics](Diagnostics-and-Telemetry). For example, the scheduler uses [`core/task/cpu/scheduler`](https://github.com/limztudio/NWBLot/blob/main/core/task/cpu/arena_names.h).
+
+In ADHD, the compiler passes storage from an owner to its fields. Local temporary containers use scratch storage. If future frames need a result, store it in an owning field. If a task outlives the function, copy the input into owned storage or join the task before the function returns. A view alone keeps no data alive.
+
 ## Namespace ownership
 
 A namespace tells you which part of the project owns a name. Basic helpers in `global/` use the global namespace. The engine uses `NWB`. Its [namespace header](https://github.com/limztudio/NWBLot/blob/main/engine_namespace.h) defines `NWB_BEGIN` and `NWB_END`.

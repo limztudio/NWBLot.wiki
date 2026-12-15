@@ -38,14 +38,24 @@
 - [Effects and fallbacks](Renderer-Feature-Paths)
 - [GPU task graph](GPU-Task-Graph)
 - [Bindless descriptors](Bindless-Descriptor-Heap)
-- [CSG and transparency](CSG-and-Transparency)
-- [Reflections](Reflections)
 - [HDR10 output](HDR10-Presentation)
+
+### Light and geometry
+
+- [Ray tracing (RT)](Ray-Tracing)
+- [Bounding volume hierarchy (BVH)](BVH)
+- [Shadows and soft edges](Shadows)
+- [Global illumination (GI)](Global-Illumination)
+- [Caustics](Caustics)
+- [Reflections](Reflections)
+- [Refraction](Refraction)
+- [CSG and transparency](CSG-and-Transparency)
 
 ### Check your setup
 
 - [Platform and GPU support](Platform-and-GPU-Support)
 - [Device selection](Graphics-Device-Selection)
+- [Rendering stress test](Rendering-Stress-Test)
 - [Logs and measurements](Diagnostics-and-Telemetry)
 - [Rules and error checks](Diagnostics-and-Invariants)
 - [Third-party packages](Third-Party-Packages)

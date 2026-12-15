@@ -15,6 +15,31 @@ The [loader](Runtime-Boot) creates `Core::Frame` and starts the project. It conn
 5. **Draw and present.** The [renderer](Renderer-Frame-Flow) builds a graph of GPU tasks. The graphics backend submits the work and presents the image when it can. If frame submission is suspended, the runtime can yield without presenting.
 6. **Record results.** When capture is on, the frame records the graph and timing data. To measure visible frame rate, count successful presentations over elapsed time.
 
+## Follow the time passed to the world
+
+Testbed checks the incoming delta before using it for the camera. It multiplies that time by the physics time scale for `TickProjectWorld`. During a paused single step, it requests one physics step and passes zero elapsed time. The [physics system](Physics-and-Simulation) keeps its own fixed step. Counting updates alone will give the wrong number of simulation steps.
+
+The world runs `prepare` in order before scheduling updates. When a system submits child tasks, a system that depends on its output waits for those children. A failed world tick reaches the project callback before drawing begins.
+
+## What happens to the image?
+
+1. The graphics runtime checks window visibility and focus. A visible window can draw its first image before it has focus. Later, the pass policy decides whether drawing continues without focus.
+2. The runtime animates the passes and asks the backend for a back buffer. A back buffer is the image used for this frame. If the window size changes, the runtime can resize and retry. It allows up to three `beginFrame` attempts.
+3. The runtime collects available GPU times and prepares timing queries for this frame. For each registered pass, it calls `prepareResources(framebuffer)`. On success it calls that pass's `render(framebuffer)` before moving to the next pass.
+4. A pass that fails preparation is skipped with a warning. Other passes can still draw. A device error can stop the whole frame. If the runtime cannot present an acquired image, it may need to give up that image and recreate the device.
+5. The backend reports whether presentation was accepted. The runtime stores that result in `lastPresentationReceipt()`. The frame can then publish timing and telemetry when enabled.
+
+## Find a missing or slow frame
+
+Use the [graphics runtime API](https://github.com/limztudio/NWBLot/blob/main/core/graphics/runtime/runtime.h) to sample `getSuccessfulPresentationCount()` at the start and end of the measurement. Divide the increase by the elapsed seconds. This counts accepted presentations. A suspended window can keep updating with no increase.
+
+| Symptom | Check first |
+| --- | --- |
+| Input works but the scene is still | Check for a paused simulation, suspended submission or a window without focus. |
+| The UI appears but a pass is missing | Look for the preparation warning and the `graphics.prepare_resources_failed` timing scope. Verify [pass registration](Project-API). |
+| A frame stalls during resize | Check `graphics.begin_frame` and the log for exhausted resize attempts. |
+| A frame takes too long | Compare `graphics.prepare_resources`, `graphics.render_passes` and `graphics.present` with the [GPU timing data](Diagnostics-and-Telemetry). The CPU time to submit commands and the GPU time to execute them measure different work. |
+
 ## Close the project
 
 On a normal exit, the loader waits for project CPU tasks, calls `onShutdown()` and waits again. Testbed removes its passes and waits for GPU work before clearing the world. The world waits for its own CPU tasks. The loader can then release the remaining services.

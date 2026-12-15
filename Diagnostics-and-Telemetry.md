@@ -30,15 +30,42 @@ If the device stops responding, check the crash package for `gpu_crash.txt`. Dri
 
 A project can use `ProjectRuntimeContext.setTelemetryCapture` to request a frame graph, timing data, or both. The graph shows which tasks depend on each other. Timings show where the work takes time.
 
-For the [rendering stress test](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/stress_timing_smoke.py), build `nwb_stress_test_smoke` in `fin`. Use the matching assets and leave validation off. Run one test at a time.
+For the [rendering stress test](Rendering-Stress-Test), build `nwb_stress_test_smoke` in `fin`. Use the matching assets and leave validation off. Run one test at a time.
 
 1. Choose the scene and quality settings. Use `--csg-profile waist_bands` for moving cuts.
 2. Use `--require-hardware-ray-tracing` to check hardware tracing. For a separate software run, pass `--application-arg=--disable-hardware-ray-tracing`.
 3. Check `result.json` for the scene, active settings, and successful presentations. A valid capture can still miss a speed target.
 4. Divide successful presentations by elapsed seconds to get FPS. Use `gpu_timing.txt` to locate expensive passes. Some passes overlap, so adding their times can overstate the frame time.
 
+## Trace a wrong pixel
+
+Start with the first image that looks wrong. A difference in the final picture can come from an earlier pass.
+
+| Symptom | First check | Then check |
+| --- | --- | --- |
+| A mesh disappears in the main view | Inspect the model, camera and [culling](Mesh-Model-and-Skinning). | Check the opaque depth and [G-buffer](Renderer-Frame-Flow). |
+| The mesh draws but its shadow is missing | Check whether the light received a [shadow slot](Shadows). | Check the light capture or the [ray scene](Ray-Tracing). |
+| A cut is visible but still blocks light | Compare the cut with the uncut mesh. | Inspect [CSG](CSG-and-Transparency) crossings and the transform used by the ray pass. |
+| Glass bends the view but puts no light on the floor | Check the light type and the closed volume. | Check [photon emission and landings](Caustics). |
+| A mirror loses an object near the edge | Read the [reflection mode](Reflections) and screen hits. | Check whether a hardware ray could run for that miss. |
+| Color drags behind a moving object | Compare the current sample with reused lighting. | Check the prior depth, normal and [GI sample](Global-Illumination). |
+
+Hold the camera fixed when comparing a material change. Move it slowly when checking a screen trace or reuse across frames. Save the first bad frame and the last good one with their settings.
+
 ## Memory use grows
 
 Look at `perf.memoryRecords` in the telemetry report. Compare the same owner across frames. `usedBytes` and `reservedBytes` answer different questions. The heap total includes storage used by arenas, so adding those figures counts some memory twice.
+
+1. Group records by `streamId`, `source` and `identity`. The full identity still works if `scope` shows a hash.
+2. Put samples in `frameIndex` order. A null `delta` marks the first sample for that owner.
+3. Compare `usedBytes` with `reservedBytes`. A growing reservation with stable use can mean the arena is keeping space for another burst of work.
+4. Check `peakBasis` before comparing peaks. For `largestArena` the peak belongs to one arena. Several arenas can share the same owner.
+5. Repeat a short action such as resizing a window. Check whether usage settles once the GPU finishes the old frames. For descriptor growth, inspect [pending slots](Bindless-Descriptor-Heap#read-the-heap-counters).
+
+## The report is missing
+
+A successful telemetry upload means the logger stored the raw stream. It still has to decode the stream and write the report. Look in the configured telemetry report folder for the raw file, JSON and any `.partial` file. Timing CSV files carry timing data. Read memory records from the JSON.
+
+A temporary storage failure can cause a retry. If the server saved a stream but the response was lost, a second copy can arrive. Check the stream and frame identities before adding samples together.
 
 See [memory counters](https://github.com/limztudio/NWBLot/blob/main/docs/allocation_perf_telemetry.md) and [rules and error checks](Diagnostics-and-Invariants).

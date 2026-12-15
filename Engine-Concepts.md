@@ -23,6 +23,26 @@ A **frame** is one pass through the main loop. The engine reads input, updates t
 - The [CPU scheduler](CPU-Task-Scheduler) runs tasks on processor threads. It can run independent tasks at the same time.
 - The [GPU task graph](GPU-Task-Graph) describes which images and buffers each task reads or writes. This tells the engine when one task must wait for another.
 
+## What changes when a character moves?
+
+Suppose two characters use the same model. One walks toward the camera. The other stays still.
+
+| Part | What the engine needs |
+| --- | --- |
+| [Model](Mesh-Model-and-Skinning) | Both can refer to the same source geometry. |
+| Transform | Each character has its own position and orientation. |
+| Pose | The walking character can bend its legs. Skinning updates vertex positions from the pose. |
+| [Physics](Physics-and-Simulation) | The collision shape lets the character meet the floor. Its shape can be simpler than the visible mesh. |
+| [Renderer](Renderer) | The current vertices and transform determine what the camera sees and where the character casts a shadow. |
+
+A character can move as a whole without bending a joint. In that case its local mesh stays the same. The renderer can update the character's place in the [ray tracing scene](Ray-Tracing) without rebuilding the triangles.
+
+## How does a pixel get its color?
+
+A camera sees one side of the character. The renderer records that surface's depth, base color and direction. It checks which lights can reach the surface and adds light that bounced from other objects. A shiny surface can also show the room around it.
+
+The project can draw text and controls over the scene. The last step converts the result to the [display format](HDR10-Presentation). If a color looks wrong only on the display, compare the scene color before this conversion with the final image.
+
 ## Where does the code live?
 
 The [project](Project-API) chooses the scene and controls. The [engine](Architecture) provides shared services. Both use [ADHD](ADHD-Language) for code that can run on the CPU or the GPU. The [renderer](Renderer) uses that code to turn a scene into pixels.

@@ -66,6 +66,26 @@ ctest --preset windows-clang-arm64-dbg -R "^nwb_metascript_tests$" --output-on-f
 
 Use `ctest --list-presets` to see the available names. Use `-N` with a preset to list tests without running them. Window tests need a display. Check whether CTest marks a test as passed, failed, or skipped.
 
+## Test software ray tracing
+
+Use this set when you change the [BVH](BVH), transparent shadows, [caustics](Caustics) or a cut surface. It exercises the software path even on a GPU with hardware RT. These are window tests. Use a machine with a working display.
+
+This example uses Windows x64. On Windows ARM64 use `--arch arm64` and `windows-clang-arm64-opt`. On Linux x64 use `python3` and `linux-clang-opt`.
+
+```powershell
+python -m launcher build nwb_transparent_multi_smoke nwb_transparent_csg_smoke nwb_caustic_sphere_smoke nwb_stress_test_smoke nwb_csg_shadow_smoke nwb_csg_caustic_smoke --arch x64 --config opt -D NWB_BUILD_TESTS=ON
+ctest --preset windows-clang-opt -N -L software_raytracing
+ctest --preset windows-clang-opt -L software_raytracing --output-on-failure
+```
+
+The first CTest command lists the matches. The second runs them. The label covers both [software scene tests](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/software_raytracing_smokes.cmake) and [CSG captures](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/csg_shadow_capture.cmake). Several tests share one program and change its scene or capture time.
+
+- For glass, check the overlap case and the early and late views of the cut.
+- For lighting, check the optical case and the shadows from both a point light and a directional light.
+- For a resize failure, compare the frames on each side of the size change. Look for the [software traversal message](Ray-Tracing#compare-both-paths) and a successful presentation.
+
+Use the [test matrix](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/software_raytracing.md) to match a failing test to its executable. Keep the capture, log and configuration together. A skipped test leaves that behavior unverified.
+
 ## If the build stops
 
 - **LLVM package missing** — Check that Clang and LLVM have matching versions. Pass `-D LLVM_DIR=<path>` to the launcher if it cannot find the package.

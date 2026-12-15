@@ -15,6 +15,17 @@ NWBLot keeps copies of the libraries it builds in [3rd_parties](https://github.c
 
 Open the package's `nwb_update.txt` to check its version, source, and local build notes. For example, see [the Volk package record](https://github.com/limztudio/NWBLot/blob/main/3rd_parties/volk/nwb_update.txt).
 
+## Follow a dependency from a build error
+
+| Where it fails | What to inspect |
+| --- | --- |
+| A Vulkan type or function is missing at compile time | [Volk](https://github.com/limztudio/NWBLot/blob/main/3rd_parties/volk/nwb_update.txt) and the shared [Vulkan headers](https://github.com/limztudio/NWBLot/tree/main/3rd_parties/vulkan_headers) must agree on the API declarations. |
+| Startup finds no compatible Vulkan device | Check the installed driver and [device requirements](Platform-and-GPU-Support). The headers only describe the API to the compiler. |
+| A shader fails during cooking | [Slang](https://github.com/limztudio/NWBLot/blob/main/3rd_parties/slang/nwb_update.txt) compiles the shader. The [SPIR-V tools](https://github.com/limztudio/NWBLot/blob/main/3rd_parties/spirv_tools/nwb_update.txt) provide validation and other processing. Save the stage, variant and first compiler error. |
+| A model fails during import | [ufbx](https://github.com/limztudio/NWBLot/blob/main/3rd_parties/ufbx/nwb_update.txt) reads the source file. Try [listing the meshes](FBX-to-NWB-Conversion) before checking the output volume. |
+
+The Slang package illustrates how to trace the build. `nwb::slang` is the static compiler library. `nwb::slangc` is the command-line program. SPIR-V Tools uses the shared `nwb::spirv_headers` target. If the compiler builds but validation fails to link, inspect that target and its generated tables.
+
 ## Add or refresh a library
 
 1. Check whether another package already provides the same library. Use a single shared copy for all consumers.

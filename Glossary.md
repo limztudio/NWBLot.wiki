@@ -36,9 +36,26 @@
 | [Task graph](GPU-Task-Graph) | Tasks and the links that tell the engine which work must finish first. |
 | [Descriptor](Bindless-Descriptor-Heap) | A record that tells a shader how to reach a resource. |
 | [CSG](CSG-and-Transparency) | Constructive solid geometry. A cutter can remove part of an object. |
-| GI | Global illumination. It includes light that bounces from one surface to another. |
-| RT | Ray tracing. The renderer checks what a ray hits. |
-| BVH | A tree of boxes around objects or triangles. A ray can skip a whole group if it misses the box. |
-| Caustic | A bright pattern that forms when light gathers after bending or bouncing. |
+| G-buffer | Images that store surface data, such as depth and color, for the lighting pass. |
+| Normal | A direction perpendicular to a surface. It helps determine which way light bounces. |
 | [HDR10](HDR10-Presentation) | A display format for a wide range of brightness and color. |
 | FPS | Frames per second. For a display test, count successful presentations and divide by elapsed seconds. |
+
+## Light and geometry
+
+| Term | Meaning |
+| --- | --- |
+| [Ray tracing (RT)](Ray-Tracing) | Starting at a point and looking along a direction to find what the ray hits. |
+| [BVH](BVH) | Bounding volume hierarchy. A tree of boxes around objects or triangles. A ray can skip a whole group if it misses the box. |
+| AABB | A box with sides parallel to the coordinate axes. Two opposite corners give its bounds. |
+| BLAS and TLAS | The bottom level organizes geometry in a mesh. The top level places mesh instances in the scene. |
+| [Shadow](Shadows) | A drop in direct light because something blocks all or part of the source. |
+| Penumbra | The soft edge of a shadow where only part of a wide light is visible. |
+| [Global illumination (GI)](Global-Illumination) | Light that can reach a point after bouncing from another surface. |
+| Surfel | A small surface sample. The GI pass stores light there for other pixels and later frames to use. |
+| [Caustic](Caustics) | A bright pattern where paths from a light gather, such as under a glass ball. |
+| [Reflection](Reflections) | Light that bounces away from a surface. A smooth surface can show a sharp image. |
+| [Refraction](Refraction) | A change in the direction of light when it crosses a boundary such as air and glass. |
+| Index of refraction (IOR) | A material value that helps determine how much a ray bends at a boundary. |
+| Screen space | The part of the scene represented by pixels in the current view. |
+| Temporal filtering | Combining samples across frames. The filter has to check whether the older sample still represents the same surface. |

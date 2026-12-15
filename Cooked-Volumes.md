@@ -15,6 +15,36 @@ A volume groups many files under one name. NWBLot opens a volume called `graphic
 
 Keep the build cache separate from the runtime folder. Copying a single `.nwba` file into `res` will not add it to the volume.
 
+## Read the build output
+
+A `.nwba` file can hold more than one asset. A mesh and a model declared in one file are a common example. The gatherer opens each file listed in `assets.list` and checks its contents before it packs the runtime bytes.
+
+| Part of a `.nwba` file | What to check |
+| --- | --- |
+| 64-byte header | The first four bytes spell `NWBA`. The version is 2. The header carries flags, the entry count, an input fingerprint, the payload size and a checksum. |
+| Source path | The builder records which input produced the file. |
+| Asset entries | Each entry identifies a type and virtual path. The gatherer checks the payload range and checksum. |
+
+A fingerprint answers whether the inputs match. A checksum helps catch a change to the stored bytes. The builder checks the source, the producer executable and paired files such as `.tex`. A change to the pixel data can trigger a new cook even if the text in `.nwb` stays the same.
+
+The cache filename for a standalone document uses the SHA-1 of its lowercase absolute path. The file can keep the same name after the contents change. When debugging a cache hit, check the build log and the manifest for the cook you just ran.
+
+Identical duplicates at one virtual path can share one entry. The graphics merger can also combine compatible shader index records from separate builds. Different payloads with no valid merge cause a conflict. The error preserves the live volume during this check.
+
+## Find the segments on disk
+
+The physical filenames end in `.vol`. For segment zero, the filesystem hashes the exact text `graphics_0.vol` with 64-bit FNV and writes the hash in hexadecimal followed by `.vol`. The next name comes from `graphics_1.vol`. Sorting the filenames alphabetically does not put the segments in order.
+
+The first segment holds the volume index.
+
+| Part | Layout |
+| --- | --- |
+| Header | 48 bytes. An eight-byte marker contains `NWBVOL1` and a zero byte. Five 64-bit fields give segment size, reserved metadata size, file count, index size and the next free byte offset. |
+| Index | Each entry uses 80 bytes. It holds a 64-byte path hash, an eight-byte offset and an eight-byte size. |
+| File data | File offsets start after the reserved metadata. Reads can cross a segment boundary. |
+
+For a volume with 100 files the index needs 8,000 bytes. The header adds another 48 bytes. The reserved metadata area can be larger than that sum. An index that extends beyond that area, a duplicate path hash or a file range beyond the volume can stop the mount.
+
 ## How the engine finds a model
 
 1. The loader opens the `graphics` volume through [the filesystem](Filesystem).
@@ -24,10 +54,18 @@ Keep the build cache separate from the runtime folder. Copying a single `.nwba` 
 
 If the volume opens but an asset fails to load, check the path and type. A mesh and a model can come from the same source file. See [Asset flow](Asset-Flow).
 
+## Locate a missing asset
+
+1. **Check the build result.** Confirm the most recent cook succeeded. The old volume can still open after a failed build.
+2. **Check the runtime folder.** Run `Get-ChildItem -LiteralPath runtime/res -Filter *.vol` in PowerShell for the [pipeline example](Asset-Pipeline). Use the actual app's resource folder when checking a game build.
+3. **Check the set of segments.** Compare the names and sizes with the same build's published output. Replace incomplete sets together. Renaming one file breaks the lookup.
+4. **Check the virtual path.** If the volume opens, trace the source document through the dependency list. For a bunch, include the exported child name and request its [asset type](Asset-Types).
+5. **Separate cooking from packing.** If the current `assets.list` and all its inputs are present, gather them into a fresh folder. If that fails on a checksum, rebuild the source that produced the damaged file.
+
 ## What happens when packing fails
 
 `asset_gatherer` checks each file, writes a temporary volume, and finishes its index before it replaces the live segments. A failure during these checks leaves the live volume in place.
 
 If replacement fails, the tool tries to restore the original segments. If it reports that recovery failed, keep the staging and backup folders. Treat the live folder as incomplete. Cook into an empty folder and verify that the app can load the scene there.
 
-See the [volume writer](https://github.com/limztudio/NWBLot/tree/main/core/assets/volume), [publication code](https://github.com/limztudio/NWBLot/blob/main/core/filesystem/volume_staging.cpp), and [asset pipeline](Asset-Pipeline).
+See the [built asset header](https://github.com/limztudio/NWBLot/blob/main/core/assets/built_asset_format.h), [segment names](https://github.com/limztudio/NWBLot/blob/main/core/filesystem/volume_naming.h), [index checks](https://github.com/limztudio/NWBLot/blob/main/core/filesystem/volume_metadata.cpp) and [publication code](https://github.com/limztudio/NWBLot/blob/main/core/filesystem/volume_staging.cpp). The [pipeline test](https://github.com/limztudio/NWBLot/blob/main/tests/integration/pipeline_cli_tests.py) shows how to inspect a small single-segment volume.

@@ -18,6 +18,26 @@ Look for `asset.entities` in the scene file. It lists the character and the grou
 
 The same scene lists the systems it needs under `asset.subsystems`. Some of these systems come from the engine, so their names start with `engine/`.
 
+### Read one entity
+
+The [ground entity](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/entities/ground_plane.nwb) groups five components. Follow the names in `asset.components`.
+
+| Component | What it tells the engine |
+| --- | --- |
+| `transform` | Where to place the plane |
+| `model` | Which shape to draw, here `project/meshes/ground_plane/model` |
+| `renderer` | Which material to apply, here `project/materials/mat_white_opaque` |
+| `rigid_body` | The ground stays fixed during simulation. |
+| `collider` | The solid region that other objects can touch |
+
+The last part of the model path, `model`, names an asset inside [ground_plane.nwb](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/meshes/ground_plane.nwb). The file contains a mesh called `plane` and a model that uses it. The `asset_bunch` at the end groups the two.
+
+### Compare the shape you see and the shape you touch
+
+The four mesh corners run from −3 to 3 along x and z. Two triangles form the floor at y = 0. The collider is a box. It has a center at y = −0.25 and a vertical half-size of 0.25. Its top is at y = 0, exactly where the floor appears.
+
+This explains a common problem. A wider visible floor can still let objects fall at the old edge if the collider keeps its old size. The [asset example](Asset-Flow#try-a-larger-floor) shows which values to edit together.
+
 ## 3. Build the project
 
 Run this from the repository root after you [install the tools](Build-and-Verification).
@@ -33,6 +53,12 @@ Use `python3` on Linux. The build finds the files the scene needs. It converts t
 The loader opens the cooked data. Testbed creates a world and loads the scene. Systems in the world update the objects. The renderer sends work to the GPU, and the window shows the result.
 
 If the plane is missing, first check its name in the scene file. Then check the cook log for missing files. If both look right, check the [startup log](Diagnostics-and-Telemetry) and follow the [renderer](Renderer-Frame-Flow).
+
+## 5. Make a visible change
+
+Try a [light blue ground material](Shader-and-Material-System#change-the-color-of-the-ground). Rebuild and look at the floor in a lit area. A material edit can change every object that uses that material. To tint just one object, use its own material instance.
+
+If the floor changes color but the shadow looks wrong, check the [light and caster](Shadows). If the color spreads onto a nearby object, check [indirect lighting](Global-Illumination).
 
 ## Choose a next step
 

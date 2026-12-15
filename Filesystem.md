@@ -18,7 +18,7 @@ The [loader](Runtime-Boot) uses `VolumeFileSystem` by default. This stores a vol
 
 ## Read bytes
 
-For a range, call `readFile(path, offset, buffer, capacity)`. Check the result first, then use the number of bytes it returns. For a 100-byte file, the starting offset determines how many of the 20 requested bytes you get.
+For a range, call `readFile(path, offset, capacity, buffer)`. Check the result first, then use the number of bytes it returns. For a 100-byte file, the starting offset determines how many of the 20 requested bytes you get.
 
 | Starting offset | Result |
 | --- | --- |
@@ -26,9 +26,25 @@ For a range, call `readFile(path, offset, buffer, capacity)`. Check the result f
 | 100 | Success with zero bytes |
 | 101 | Failure |
 
+The two read overloads take the destination and size in different orders. This C++ helper reads a complete header. A short read fails this check even if the storage call succeeded.
+
+```cpp
+bool readHeader(const Core::Filesystem::IFilesystem& files, const Name& path) {
+    u8 header[16]{};
+    const auto bytes = files.readFile(path, 0u, sizeof(header), header);
+    return bytes && *bytes == sizeof(header);
+}
+```
+
+For a whole file, `readFile(path, byteContainer)` sizes the container and checks the count. A failure clears it. `fileSize(path)` can succeed with a size of zero.
+
 Use `openFile` for repeated reads. Its cursor advances by the number of bytes read. A failed seek leaves the cursor in place. Stop using a cursor when its filesystem is unmounted, mounted again or destroyed.
 
+For cursor reads, use `readFile(cursor, buffer, capacity)`. A seek can start from `Begin`, `Current` or `End`. The result must fall between zero and the end of the file, inclusive. Give each reader its own cursor or lock a shared one. `closeFile` clears it.
+
 If `visitWholeFile` lends you a view of the data, use it only inside the callback. If a view is unavailable, read into a buffer you own.
+
+An empty result from `visitWholeFile` means the backend cannot lend a view. A result that contains `false` means the read or visitor failed. A read-only volume can lend a view of a file that fits in one mapped segment.
 
 ## Save changes
 
@@ -36,8 +52,18 @@ If `visitWholeFile` lends you a view of the data, use it only inside the callbac
 
 Check `flush()` or `unmount()` before you report success. A failed unmount leaves the volume open so you can retry. Destroying the object releases resources without saving pending changes.
 
+You can reuse the source bytes after a write returns. To store an empty file, pass a null pointer and a byte count of zero. `writeFilesDeferred(items, count)` can save several files under one lock. If the batch fails, check what was written before deciding whether to publish it.
+
+Give each writable volume a single owner. Two processes or two filesystem objects have separate locks. Use an empty staging directory for a [cook](Asset-Pipeline) and publish it only after finalization succeeds. `createIfMissing` preserves an existing volume.
+
 ## Provide your own storage
 
 Set `filesystemFactory` in [ConfigureProjectRuntime](Project-API). Return a fresh, unmounted filesystem for each request. `CreateFilesystem` mounts it and reports any error. Keep services used by the factory alive through graphics shutdown.
+
+The factory receives an arena and a `VolumeMountDesc`. Branch on `volumeName` and `usage`. For example, a custom backend can serve `graphics` from a patch store and use the local volume backend for a writable pipeline cache. A failed factory call or null result fails the mount. The loader will not silently select a second backend.
+
+Use the builder's `Name` keys to find assets. Optimized builds may omit the original text. A remote backend needs its own map from key to location. Reads must return complete results synchronously and support independent callers. If your backend reads size and data separately, prevent replacement between the two calls.
+
+Test empty files, short reads, an invalid seek, a rejected read-only write, and a failed flush followed by a retry. The [storage tests](https://github.com/limztudio/NWBLot/tree/main/tests/unit/filesystem) and [filesystem factory](https://github.com/limztudio/NWBLot/blob/main/core/filesystem/factory.cpp) show the boundaries to check.
 
 See the [filesystem interface](https://github.com/limztudio/NWBLot/blob/main/core/filesystem/filesystem.h) and [custom storage example](https://github.com/limztudio/NWBLot/blob/main/docs/filesystem.md).

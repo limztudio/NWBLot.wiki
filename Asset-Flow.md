@@ -14,11 +14,61 @@ Start in the [Testbed asset folder](https://github.com/limztudio/NWBLot/tree/mai
 
 The entity refers to its model as `project/meshes/ground_plane/model`. The last `model` picks the model inside the file. Use `project/meshes/ground_plane/plane` to refer to the mesh itself.
 
+## Read a reference
+
+The same object has several names along this path. Keep track of what owns each one.
+
+| Spelling | What it names |
+| --- | --- |
+| `CoolStuff/Testbed/assets/meshes/ground_plane.nwb` | A file you can edit. |
+| `plane` | A mesh declared inside that file. |
+| `project/meshes/ground_plane/plane` | The public name of the mesh. |
+| `project/meshes/ground_plane/model` | The public name used by the model component. |
+| `project/entities/ground_plane` | The entity listed in the scene. It joins drawing and physics. |
+
+The last lines of the mesh file connect two local declarations.
+
+```text
+model model;
+
+model.static_meshes = {
+    "plane": {
+        "mesh": plane,
+    },
+};
+
+asset_bunch bunch = [plane, model,];
+```
+
+The quoted key `"plane"` names an object inside the model. The value `plane` points to the mesh variable. The bunch makes both the mesh and model available to other files. The [asset types guide](Asset-Types) explains how this works for a skinned object.
+
+## Try a larger floor
+
+The four positions run from −3 to 3 on X and Z. This makes a floor six units wide. The visible surface sits at Y = 0. The separate physics box has half sizes `[3.0, 0.25, 3.0]` and a center at `[0.0, -0.25, 0.0]`. Its top also sits at Y = 0.
+
+To make the floor ten units wide, change each X coordinate from ±3 to ±5. Leave Y and Z alone. Then change the collider's first half size to 5 in the entity file.
+
+```text
+collider.half_extents = [5.0, 0.25, 3.0];
+```
+
+Rebuild [Testbed](Testbed). Place a small physics object near X = 4 and Z = 0. It should rest on the new part of the floor. If it falls through, check the collider. If it rests in empty space, check the mesh and the model reference. If it slides or bounces too much, look at `collider.friction` and `collider.restitution`.
+
 ## What happens when you build
 
 The [asset pipeline](Asset-Pipeline) follows these links, checks the data, and packs it into a volume called `graphics`. The build also gives the cooker a list of GPU programs from the engine.
 
 When Testbed starts, the loader opens that volume in its `res` folder. `AssetManager` looks up each asset by name and type. The model system creates the objects. The renderer uses their geometry, positions, and materials to draw the scene.
+
+## What the scene loads
+
+The scene has three lists with different jobs.
+
+- `asset.subsystems` names the engine systems the scene uses. Testbed includes the renderer, mesh, deferred lighting, BVH, shadows, GI, reflections, skinning, UI and physics.
+- `asset.entities` lists the objects to create on scene load. It includes the character and the ground.
+- `asset.assets` gives resources short names. For example, `physics_box` resolves to `project/meshes/physics_box/model`. This makes a model available without placing a box in the scene.
+
+If a file sits under the project root but never appears in the cooked volume, trace the references back to `project.nwb`. A game that picks a resource by name at runtime can list it under `asset.assets` so the dependency step can find it.
 
 ## Choose what to edit
 
