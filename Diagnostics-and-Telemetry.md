@@ -64,7 +64,7 @@ Look at `perf.memoryRecords` in the telemetry report. Compare the same owner acr
 
 ## The report is missing
 
-A successful telemetry upload means the logger stored the raw stream. It still has to decode the stream and write the report. Look in the configured telemetry report folder for the raw file, JSON and any `.partial` file. Timing CSV files carry timing data. Read memory records from the JSON.
+A successful telemetry upload means the logger stored the raw stream. It still has to decode the stream and write the report. Look for the `.nwbs` stream in `telemetry/raw/` and the JSON, `.perf.csv`, and optional `.graph.dot` in `telemetry/reports/` under the configured storage root. A publication failure can leave a `.partial` staging file. Use the JSON for memory records and the CSV for timing samples.
 
 A temporary storage failure can cause a retry. If the server saved a stream but the response was lost, a second copy can arrive. Check the stream and frame identities before adding samples together.
 

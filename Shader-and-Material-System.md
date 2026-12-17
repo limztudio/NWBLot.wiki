@@ -45,7 +45,7 @@ The [texture example](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/
 
 ## Choose how to draw the surface
 
-Set `transparent`, `two_sided`, and `refractive` to `0` or `1`. Use a surface provider for transparent or refractive objects. This lets the renderer use the same material when it draws layers and computes shadows. Only opaque materials without refraction can supply an explicit `shaders` map.
+Set `transparent`, `two_sided`, and `refractive` to `0` or `1`. Use a surface provider for transparent or refractive objects. This lets the renderer use the same material when it draws layers and computes shadows. The authored `shaders` map accepts `mesh` and `ps`. Transparent or refractive materials that supply explicit stages also need `surface` so the cooker can generate the optical passes.
 
 ### Choose which glass effects you need
 
@@ -59,13 +59,13 @@ Set `transparent`, `two_sided`, and `refractive` to `0` or `1`. Use a surface pr
 
 ## Build and check a GPU program
 
-Register the `.adhd` source with `nwb_target_adhd_sources` on the target that owns it. The compiler finds the GPU entry points. The [asset builder](Asset-Pipeline) uses Slang to compile them to SPIR-V, the code Vulkan reads.
+Register the `.adhd` source with `nwb_target_adhd_sources` on the target that owns it. The build discovers GPU entry points on participating targets unless they opt out with `NO_SHADERS`. The [asset builder](Asset-Pipeline) compiles the lowered code to SPIR-V through its in-process Slang library.
 
 If a shader fails to load, check that its stage, entry point, and variant match the request. See the [shader guide](https://github.com/limztudio/NWBLot/blob/main/impl/assets_shader/README.md) for the stage names and build options.
 
 ### Find a missing shader
 
-1. Check whether the owning target lists the source. The compiler writes shader lists in the build directory. Look in `adhd_shaders.list` for engine stages and `adhd_smoke_shaders.list` for smoke stages. Shared includes appear in `adhd_shader_includes.list`.
-2. Follow the requested stage and variant into the cooked archive. A pipeline can have several stages. Finding one stage does not prove the others were built, and polymorphic material hooks also depend on `shader_composition.manifest` emitted by `asset_builder`.
+1. Check whether the owning target lists the source. The compiler writes shader lists in the build directory. Look in `adhd_shaders.list` for engine stages and `adhd_smoke_shaders.list` for smoke stages. CMake writes the shared include directories to `adhd_shader_includes.list`.
+2. Follow the requested stage and variant into the cooked archive. Check all stages of a multi-stage pipeline. Cooked shaders contain the compiled material hook dispatch. Shader hot reload uses `shader_composition.manifest` to recompose those hooks.
 3. Check the runtime folder and the volumes it opens. If you changed the interface, cook the material values and the shader together.
 4. For a draw with the right shader and wrong data, inspect the [descriptor class and slot](Bindless-Descriptor-Heap#tell-a-handle-from-a-slot), field offset and material instance.

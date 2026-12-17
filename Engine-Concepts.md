@@ -4,7 +4,7 @@ Think of a moving character in a room. The engine needs a model to draw, a place
 
 ## What describes the character?
 
-An **asset** is data that the project can reuse. A model can refer to a mesh, a skeleton, and materials. The mesh gives the character its shape. Materials tell the renderer how its surfaces react to light.
+An **asset** is data that the project can reuse. A skinned model refers to a Skin asset, which selects the mesh and skeleton. The mesh gives the character its shape. A model object can select a material, and a renderer component can supply a material for the entity. Materials describe how surfaces react to light.
 
 The build tools **cook** the source files into a **volume**. A volume groups the data the running project needs. The [asset manager](Asset-Flow) looks up that data by name.
 

@@ -124,7 +124,7 @@ When a shared helper fails only in a shader, walk the calls from the stage down 
 
 ## Add a file and check it
 
-Register the file with `nwb_target_adhd_sources` in the target's CMake file. [Testbed's build file](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/CMakeLists.txt) shows how to set the namespace. Edit the `.adhd` source. The build creates `.adhd.h` and `.adhd.cpp` for C++ and a `.adhd.slangi` include when the file has GPU code.
+Register the file with `nwb_target_adhd_sources` in the target's CMake file. [Testbed's build file](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/CMakeLists.txt) shows how to set the namespace. Edit the `.adhd` source. The build generates C++ headers and translation units for the target. When the target requests `EMIT_SLANG`, it also emits `.adhd.slangi` includes. GPU entry point discovery and asset cooking also work without that option.
 
 Build the compiler and graphics tests from the repository root.
 

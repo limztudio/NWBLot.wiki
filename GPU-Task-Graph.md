@@ -23,7 +23,7 @@ Built-in copies, uploads and clears declare their command needs. A custom record
 | Copy between buffers | `addCopyBufferTask` | Declare the source and destination ranges. |
 | Read a texture on the CPU | `addReadbackTextureTask` | Wait for GPU completion before using the returned data. |
 | Build ray tracing structures | `addBuildBlasTask` and `addBuildTlasTask` | Order geometry writes before the build and the build before the trace. |
-| Use work from outside this graph | `importExternalCompletion` | Supply the completion that the consuming task must wait for. |
+| Use work from outside this graph | `importExternalCompletion` | Supply the producer’s authoritative native token for executed dependencies. |
 
 An import or task call can fail. Check the returned `Expected` before using its ID. Use the typed imports to keep the resource objects alive during recording. For a shader that chooses an image by index, include every image that index can select in its declared resource set.
 
@@ -62,7 +62,9 @@ Recording can run on several CPU workers. Once recording starts, keep the graph 
 
 Suppose a transfer queue uploads a mesh and a graphics queue draws it. On one physical queue, command order and the planned barriers can cover the dependency. On separate queues, the draw needs a wait. When an exclusive buffer crosses queue families, the transfer queue releases its range and the graphics queue acquires it. The acquire must match the released interval. If two consumers need separate parts, release separate ranges.
 
-The scheduler tracks accepted resource states and ownership across frames. Check the import, the range and the last accepted use when a problem appears only on the second frame. For a GPU physics example, see [Physics and simulation](Physics-and-Simulation).
+The scheduler tracks actual accepted resource states and ownership across frames. On a later submission to the same physical queue, an already accepted all-commands wait can cover an equal or lower value on the same device-owned producer timeline. The graph retains the dependency for validation and lifetime tracking. Inspect `inheritedTimelineWaitElisionCount` separately from duplicate-wait merges when reading submission statistics. Binary and external waits remain explicit.
+
+Check the import, the range and the last accepted use when a problem appears only on the second frame. For a GPU physics example, see [Physics and simulation](Physics-and-Simulation).
 
 ## Handle failure
 

@@ -26,7 +26,7 @@ For a range, call `readFile(path, offset, capacity, buffer)`. Check the result f
 | 100 | Success with zero bytes |
 | 101 | Failure |
 
-The two read overloads take the destination and size in different orders. This C++ helper reads a complete header. A short read fails this check even if the storage call succeeded.
+The ranged overload takes the size before the destination. The cursor overload takes the destination before the size. The full-file container helper delegates to `readWholeFile`. This C++ helper reads a complete header. A short read fails this check even if the storage call succeeded.
 
 ```cpp
 bool readHeader(const Core::Filesystem::IFilesystem& files, const Name& path) {

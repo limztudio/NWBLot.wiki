@@ -66,4 +66,4 @@ In ADHD, the compiler passes storage from an owner to its fields. Local temporar
 
 A namespace tells you which part of the project owns a name. Basic helpers in `global/` use the global namespace. The engine uses `NWB`. Its [namespace header](https://github.com/limztudio/NWBLot/blob/main/engine_namespace.h) defines `NWB_BEGIN` and `NWB_END`.
 
-Each project has its own namespace. For example, `NWB::Testbed::Project` belongs to Testbed. See the [project entry rules](Project-API#namespace-ownership) for the four functions the loader calls.
+Each project has its own namespace. Testbed defines its `Project` class in the `NWB::Testbed` namespace. See the [project entry rules](Project-API#namespace-ownership) for the four functions the loader calls.

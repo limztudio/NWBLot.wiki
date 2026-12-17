@@ -67,15 +67,15 @@ For example, at confidence 0.6 the estimate mixes 60% screen color with 40% envi
 
 ### How the hardware queue works
 
-The [classifier](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/reflection/classify_cs.adhd) works on 8 × 8 tiles. It packs candidates for both surfaces into one queue. Each entry stores a 32-bit pixel index. Glass entries add the full image pixel count to that index.
+The [classifier](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/reflection/classify_cs.adhd) works on 8 × 8 tiles. The usual route classifies opaque and glass surfaces into separate queues. The glass resolve can run on async compute. When diagnostics or feedback writes are active, both surfaces share one queue. Each entry uses 32 bits. Glass entries add the full image pixel count to the pixel index.
 
-The [queue size calculation](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/reflection/push_constants.adhd) asks for the smaller of the frame budget and twice the pixel count. It reserves at least one slot even for a zero budget. An existing larger allocation can be reused. The effective ray limit stays at or below the requested budget and the available capacity.
+The [queue size calculation](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/reflection/push_constants.adhd) asks for the smaller of the configured ray limit and twice the pixel count. It reserves at least one slot even for a zero budget. An existing larger allocation can be reused. The effective ray limit stays at or below the requested budget and the available capacity.
 
-[Indirect arguments](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/reflection/build_args_cs.adhd) come from GPU counters. For a ready hardware path, 100,000 candidates and a budget of 65,536 admit at most 65,536 rays. The remaining 34,464 keep the classified result. A zero budget lets a hardware-capable classifier count candidates while sending zero rays. [Frame preparation](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/reflection/frame_snapshot.adhd) skips the reflection hardware scene import when no rays can run.
+[Indirect arguments](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/reflection/build_args_cs.adhd) come from GPU counters. For one queue on a ready hardware path, 100,000 candidates and a budget of 65,536 admit at most 65,536 rays. The remaining 34,464 keep the classified result. A zero budget lets a hardware-capable classifier count candidates while sending zero rays. [Frame preparation](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/reflection/frame_snapshot.adhd) skips the reflection hardware scene import when no rays can run.
 
 - Opaque-only work can use a simple closest-hit shader.
 - For optical work without CSG, a fast shader can handle simple rays and collect the rest for the full optical shader. This split requires both pipelines and the second argument builder to be ready.
-- With retained [CSG](CSG-and-Transparency), each dispatch covers up to 8,192 rays. A full 65,536-ray queue can use eight such slices. They share the frame budget.
+- With admitted [CSG](CSG-and-Transparency) on the split path, one ordered compute chain runs fast trace, optical certification, streaming trace, deferred trace and shading. The graph regenerates the indirect arguments between stages from the admitted queue and its continuation counters.
 - When hardware preparation fails late, the graph skips the hardware dispatch. Classification has already produced a usable image. A mode request alone does not prove that a ray ran.
 
 ## When a reflected ray crosses glass
@@ -111,7 +111,8 @@ These are the [settings](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_
 | `maxRayDistance` | 100 | Positive world-space range. |
 | `distanceFadeStart` | 80 | At least 0 and below the range. Distant ordinary hits fade toward the environment. |
 | `roughnessCutoff` | 0.8 | 0 to 1. Rougher surfaces keep the environment estimate. |
-| `maxHardwareRaysPerFrame` | 262,144 | Unsigned frame budget shared by opaque and glass samples. |
+| `maxHardwareRaysPerFrame` | 262,144 | Unsigned limit per queue. Opaque and glass share it on the unified route. |
+| `minHybridHardwareWeight` | 0 | 0 to 1. Hybrid samples below this reflection weight keep the screen or environment result. |
 | `maxOpticalQueries` | 16 | 1 to 16 per path, including initial medium discovery. |
 | `environmentTop` | `(0.15, 0.2, 0.3)` | Nonnegative linear HDR color above the scene. |
 | `environmentBottom` | `(0.04, 0.04, 0.04)` | Nonnegative linear HDR color below the scene. |

@@ -41,9 +41,9 @@ The loop allows up to 16 steps. It can end sooner for a miss, very little energy
 
 ### Hardware, software and cuts
 
-- The hardware path uses inline ray queries. With no active CSG, it can run a fast pass for simple paths. It queues uncertain cases by photon index. A second pass traces those photons with the full boundary rules.
-- The software path runs on the GPU and walks the [BVH](BVH). With CSG active, it splits the work into dispatches of at most 128 groups. That changes the size of each dispatch. The frame still uses the chosen photon budget.
-- With [CSG](CSG-and-Transparency), the hardware path uses the general tracer directly. Both paths resolve the remaining solid and its cut boundaries. A missing piece can let a ray pass. A new cut face can change its direction. An ambiguous boundary normal can end the path.
+- The hardware path uses inline ray queries. The software path walks the [BVH](BVH) in GPU compute.
+- Both paths can use a fast pass and a deferred pass, including with active [CSG](CSG-and-Transparency). The split path requires both matching shader variants and room to queue the full current photon budget. The fast pass queues unresolved photon indices for the full boundary trace.
+- The direct software CSG route limits each dispatch to 128 groups of 64 lanes and still processes the chosen frame budget. Either traversal can pass through removed material and bend at a retained cut face. An ambiguous boundary normal can end the path.
 
 ## How a landing point becomes a pixel
 

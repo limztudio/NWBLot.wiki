@@ -6,7 +6,7 @@ Use the launcher from the repository root. It picks a CMake preset, sets up the 
 
 You need Git with Git LFS, CMake 3.25 or later, Ninja, and Python 3.8 or later.
 
-Use Clang with the LLVM linker and archive tools. The C++ standard library must support C++23 `std::expected`. The default build also needs LLVM development files that match your Clang version.
+Use Clang with the LLVM linker and archive tools. The C++ standard library must support C++23 `std::expected`. The default string obfuscation pass also needs host LLVM development files that exactly match your C and C++ Clang versions.
 
 | Platform | What to install |
 | --- | --- |
@@ -57,10 +57,10 @@ Choose one row. Run both commands in that row. The launcher builds the tests. CT
 
 ## Run a smaller check
 
-This example runs the compiler tests on Windows ARM64. Replace the preset with the one for your machine.
+This example runs the metascript tests on Windows ARM64. For another target, use its architecture and matching CTest preset.
 
 ```powershell
-python -m launcher build nwb_metascript_tests --config dbg
+python -m launcher build nwb_metascript_tests --arch arm64 --config dbg
 ctest --preset windows-clang-arm64-dbg -R "^nwb_metascript_tests$" --output-on-failure
 ```
 
@@ -88,7 +88,7 @@ Use the [test matrix](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/
 
 ## If the build stops
 
-- **LLVM package missing** — Check that Clang and LLVM have matching versions. Pass `-D LLVM_DIR=<path>` to the launcher if it cannot find the package.
+- **LLVM package missing** — Check that Clang and LLVM have matching versions. Pass `-D LLVM_DIR=<path>` to the launcher if it cannot find the package. If you are building without string obfuscation, pass `-D NWB_OBFUSCATE_STRING_LITERALS=OFF`.
 - **Missing asset** — Check Git LFS and the [asset build](Asset-Pipeline). Run the launcher again from the repository root.
 - **Missing executable** — Check the target and configuration. Build files go under `__cmake/build/`. Full builds put programs under `__exec/<platform>/<arch>/full/<config>/`.
 

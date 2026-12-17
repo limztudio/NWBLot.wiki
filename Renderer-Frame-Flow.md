@@ -51,7 +51,7 @@ Take a pixel on an opaque floor behind a glass object. The opaque pass can keep 
 ### Where passes meet
 
 - [Ray tracing](Ray-Tracing) needs the right pose for every instance. The [mesh and scene trees](BVH) can be ready at different times. The graph links their writes to the passes that search them.
-- [Shadows](Shadows), [caustics](Caustics) and [GI](Global-Illumination) answer separate lighting questions. A light can cast a shadow without emitting caustic photons.
+- [Shadows](Shadows), [caustics](Caustics) and [GI](Global-Illumination) answer separate lighting questions. A light can cast a shadow without emitting caustic photons. Live lighting can sample the reduced-resolution surfel resolve and upsample it during shading. Lagged lighting reads a separate prepared history target.
 - When transparent renderers are present and reflection or refraction is on, the [graph builder](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/renderer_frame_graph_builder.adhd) requests optical capture. This lets a glass [reflection](Reflections) use surface data even when the [refracted view](Refraction) is off.
 - Composition waits for lighting, [transparent layers](CSG-and-Transparency), refraction and reflection. It reads separate opaque and glass reflection images. It also receives the refracted color and depth, plus the color and light loss of layers in front of the glass.
 - Debug lines and `AfterComposite` features can work on the combined image. The final pass handles the output layer and display format.

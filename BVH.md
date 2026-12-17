@@ -75,7 +75,7 @@ These counts measure updates to that mesh. An unchanged frame uses none of the b
 
 - **One large mesh is missing.** Search for `mesh exceeds software BVH primitive cap`. The [build check](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/raytrace/raytracing_build_policy.adhd) allows up to 262,144 triangles per software mesh. Inspect the triangle count of each submitted mesh.
 - **A hit follows an old pose.** Check the order of skinning, mesh fit, scene refit and the pass reading the result. Check which transform the frame used.
-- **A child index looks huge.** In [`NwbBvhNode`](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/bvh/constants.adhd) the high bit of `leftChild` marks a leaf. In a scene node the high bit of `rightChild` marks a subtree with a transparent blocker. Mask the tag before reading the right index.
+- **A child index looks huge.** In [`NwbBvhNode`](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/bvh/constants.adhd) the high bit of `leftChild` marks a leaf. In a scene node, bits 31 and 30 of `rightChild` mark transparent and opaque occluder subtrees, respectively. Use `s_BvhChildIndexMask` (`0x3fffffff`) to read the right child index.
 - **A walk stops early.** Inspect the iterator's `overflow` flag. Exhausting the stack ends that walk. Check the caller's failure handling before treating the result as a clear line of sight.
 
 Use [the software ray tracing tests](Build-and-Verification#test-software-ray-tracing) to exercise the tree with glass, cuts and moving objects.

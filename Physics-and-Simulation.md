@@ -39,7 +39,7 @@ The [Testbed spawning code](https://github.com/limztudio/NWBLot/blob/main/CoolSt
 
 The simulation advances in fixed steps. A frame can run several steps or none. For example, with a step of 1/60 of a second, two frames of 1/120 of a second each add up to one step.
 
-Each step updates motion and resolves contacts and joints. The system can send events for contacts, sensors and broken joints. Turn on transform interpolation to smooth the visible motion between steps.
+The ECS physics system updates controllers before advancing the physics world for each fixed step. Each world step updates motion and resolves contacts and joints. The system can send events for contacts, sensors and broken joints. Turn on transform interpolation to smooth the visible motion between steps.
 
 | Setting | Component default | Meaning |
 | --- | --- | --- |
@@ -59,7 +59,7 @@ The system caps incoming time at `fixedDeltaTime × maxSubStepsPerFrame`. With t
 
 ### Receive events in another system
 
-Enable the relevant collider flag, such as `enableContactEvents`, `enableHitEvents` or `enableSensorEvents`. For [ECS messages](Runtime-and-ECS), also enable `publishEventsToMessageBus` on the world config. Body motion, continuing contacts and sensor stays additionally require `publishContinuousEventsToMessageBus`. These flags are off by default. A message posted during a tick becomes visible on the next buffer swap. See [event publication](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_physics/system_events.adhd).
+Enable the relevant collider flag, such as `enableContactEvents`, `enableHitEvents` or `enableSensorEvents`. For [ECS messages](Runtime-and-ECS), also enable `publishEventsToMessageBus` on the world config. Body motion, continuing contacts and sensor stays additionally require `publishContinuousEventsToMessageBus`. These flags are off by default. A message posted during a tick becomes visible when the world drains the pending message queue at the start of the next tick. See [event publication](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_physics/system_events.adhd).
 
 ### Ask about a shape
 
@@ -85,11 +85,15 @@ For bodies kept on the GPU, `GpuRenderTransformExportComponent` lets the rendere
 
 An object with a correct collider but a stale image may have a missing render connection. Check the [export target](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_physics/subsystem_components.adhd), `subTargetIndex` and local scale. Testbed connects the physics system to the renderer with `setInstanceTransformPatchContributor`. The [GPU graph](GPU-Task-Graph) must apply those transforms before visibility checks and drawing. For cloth, check the particle provider and the [soft body mesh pass](Mesh-Model-and-Skinning).
 
+## Step a vehicle controller
+
+With the standalone API, call `VehicleController.step(world, input, dt)` once before advancing the world by the same `dt`. The controller casts the wheels, solves suspension loads together and accumulates forces and torques for the world step to integrate. With ECS-owned vehicles, `PhysicsSystem` performs that sequence. See the [controller integration](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_physics/simulation/vehicle_integration.adhd) and [ECS subsystem bridges](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_physics/subsystem_bridges.adhd).
+
 ## Assets and snapshots
 
 Use [physics assets](https://github.com/limztudio/NWBLot/tree/main/impl/assets_physics) for shared materials, layer rules, convex hulls, collision meshes and heightfields. The simulation also has systems for characters, vehicles, articulated bodies, ragdolls, soft bodies, fluids and fracture.
 
-For a repeatable test, call `captureWorldSnapshot(bytes)`, advance a known number of fixed steps, then call `restoreWorldSnapshot(bytes)` and replay the same inputs. Check both return values. A snapshot synchronizes GPU state back to the world and includes subsystem data. Keep this operation outside timed rendering runs. See the [physics API](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_physics/system.adhd) and [restore code](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_physics/system_snapshot.adhd).
+For a repeatable test, call `captureWorldSnapshot(bytes)`, advance a known number of fixed steps, then call `restoreWorldSnapshot(bytes)` and replay the same inputs. Check both return values. A world snapshot synchronizes resident GPU state back to the world and includes subsystem data. `captureQuerySnapshot()` copies the current CPU-side geometry and query state without initiating a GPU readback. Keep this operation outside timed rendering runs. See the [physics API](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_physics/system.adhd) and [restore code](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_physics/system_snapshot.adhd).
 
 ## Inspect and test
 

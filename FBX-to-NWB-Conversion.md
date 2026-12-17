@@ -64,7 +64,7 @@ The choice of layout changes the path used by the entity.
 
 For the separate character layout, the importer also writes `skeleton.nwb` and `skin.nwb` in the `hero` folder. The skin points to the mesh and skeleton. The model chooses a skin and a local skeleton object. Keep the files together when you copy the package.
 
-The importer derives the path from the part below `assets`. Outside an `assets` folder it uses the output stem under the virtual root. Use `--virtual-root engine` for shared engine assets. If you move a separate package after export, check the paths stored in the model and skin before cooking.
+The importer prefixes generated references with `--virtual-root`, which defaults to `project`. It uses the output path below the last `assets` directory, or the output stem when there is no such directory. Use `--virtual-root engine` for shared engine assets. If you move a separate package after export, check the paths stored in the model and skin before cooking.
 
 `--separate-assets` requires `--asset-type bunch`. A model, bunch, skeleton or skin export cannot mix static and skinned meshes. An export of just the mesh can combine their geometry, but it leaves out the rig.
 

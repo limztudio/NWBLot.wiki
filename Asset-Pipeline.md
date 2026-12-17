@@ -34,7 +34,7 @@ python -m launcher run nwb_dependency_computer --config dbg --working-directory 
 
 Open `dependencies.list` as UTF-8 text. Each line names an input file. Find `project.nwb`, `scenes/main.nwb`, `entities/ground_plane.nwb` and `meshes/ground_plane.nwb`. Follow [the ground example](Asset-Flow) if one is missing.
 
-- A project cook looks for `project.nwb` under each non-engine root. It follows `start_scene` through the scene's declared `subsystems`, their parent `subsystems`, `entities`, and reachable assets.
+- A project cook resolves one `project/project` asset of project type across the configured roots. It follows `start_scene` through the scene's declared `subsystems`, their parent `subsystems`, `entities`, and reachable assets.
 - Explicit inputs replace the starting set. The dependency step still follows their links. It keeps the requested order and appends discovered dependencies in sorted order.
 - A texture's `.tex` file stays with its `.nwb` file. The texture cooker reads it directly. It does not need its own line.
 - A root under `impl` supplies `engine/` paths. Other roots supply `project/` paths. Multiple matching providers for the same virtual path and expected type fail instead of selecting one root by order. An unresolved, ambiguous, or wrong-type link fails before a new list is written.
@@ -45,10 +45,10 @@ The launcher normally removes its temporary working folder when it finishes. Use
 
 ```sh
 python -m launcher pipeline --config dbg --asset-root impl/assets CoolStuff/Testbed/assets --build-directory runtime/testbed-built --output runtime/testbed-check/res
-python -m launcher run nwb_asset_gatherer --config dbg --working-directory . -- --input-list runtime/testbed-built/assets.list --output runtime/testbed-repack/res
+python -m launcher run nwb_asset_gatherer --config dbg --working-directory . -- --input-list runtime/testbed-built/assets.list --configuration dbg --shader-composition-manifest runtime/testbed-built/shader_composition.manifest --output runtime/testbed-repack/res
 ```
 
-The second command packs the files from the first command without reading the source again. Use it to isolate a packing failure. If you edited the source, run the first command again. Relative paths in `assets.list` start at the folder holding the list. Absolute paths can point into `__asset_cache`.
+The second command packs the files from the first command without reading the source again. Include `--shader-composition-manifest` when the builder emitted that file. Use it to isolate a packing failure. If you edited the source, run the first command again. Relative paths in `assets.list` start at the folder holding the list. Absolute paths can point into `__asset_cache`.
 
 The builder writes a new manifest only after it finishes all the artifacts. A failed build may leave an older manifest in place. Check the command's exit status before packing by hand. If a directory contains `assets.list`, the gatherer uses the list. Without it, the gatherer scans the directory for `.nwba` files. That can pick up files left by an earlier cook.
 

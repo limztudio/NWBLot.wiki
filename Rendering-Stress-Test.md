@@ -4,7 +4,7 @@ Use this scene to check whether several effects work together. For an isolated p
 
 ## What the camera sees
 
-The window is 1280 × 900. Two rows contain ten glass bodies and ten opaque bodies. The bodies rotate in a fixed pose. The glass model has five closed parts so a ray can enter and leave each part. A colored enclosure makes bounced light easier to see. Directional and point lights illuminate the scene.
+The window is 1280 × 900. Two rows contain ten glass bodies and ten opaque bodies. The timing harness holds the bodies at a fixed yaw by default. Pass `--animate` to rotate them with elapsed time. The glass model has five closed parts so a ray can enter and leave each part. A colored enclosure makes bounced light easier to see. Directional and point lights illuminate the scene.
 
 The `waist_bands` profile moves two box cutters across the bodies. The [CSG](CSG-and-Transparency) test should report 25 scene instances, 20 cut receivers and 10 refractive targets. Check a populated frame. An early frame can have an empty lighting pass while resources load.
 
@@ -27,7 +27,7 @@ Use the executable and cooked runtime from the same build. Close other copies. L
 
 ## Compare hardware and software
 
-These commands keep the same quality settings for both runs. They use a full photon grid, three transparent shadow samples, half-size shadow and GI grids, and a fresh light capture each frame on the software path. This makes the settings easy to compare. The [direct Stress program](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/stress_test_runtime.adhd) can use different defaults.
+These commands keep the same quality settings for both runs. They use a full photon grid, three transparent shadow samples, half-size shadow and GI grids, and a fresh light capture each frame on the software path. The commands retain the [direct Stress program](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/stress_test_runtime.adhd) defaults of up to 16 GI rays per update at a three-frame trace interval, up to eight reflection optical queries and a 0.20 minimum Hybrid hardware reflection weight.
 
 ```powershell
 $stress = @(

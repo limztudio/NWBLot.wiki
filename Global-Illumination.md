@@ -13,7 +13,7 @@ The renderer stores light at small patches on surfaces. Each patch is a **surfel
 3. **Trace light.** Selected patches send rays into the half of the world above their surface. The closest hit tells the shader which surface can send light back. The shader shades that hit and adds a share of the light stored near it.
 4. **Store the result.** Each patch keeps four numbers per color channel. These are low-order spherical harmonics. They describe how the incoming light varies with direction. This compact form works well for soft light. It loses sharp detail.
 5. **Gather for the camera.** The resolve pass looks up patches near each sampled pixel. It gives more weight to close patches with similar normals and enough samples. It writes incoming light in RGB and coverage in alpha.
-6. **Return to full size.** The upsample pass checks a 2 × 2 group of nearby results. It weighs them by screen position, world distance and coverage. It rejects normals with a dot product below 0.5. Deferred lighting blends from a simple ambient color to the gathered light as coverage rises.
+6. **Return to full size.** Live deferred lighting can upsample the reduced result during shading. Lagged lighting reads a separate prepared history target. The live gather checks a 2 × 2 group of resolved samples, weights them by screen position, world distance and coverage, and rejects normals with a dot product below 0.5. Lighting blends from ambient to gathered light as coverage rises.
 
 **A dark pixel and an empty cache have different meanings.** With full coverage, dark RGB means the field found little light. With zero coverage, lighting uses the ambient estimate. At half coverage, it mixes those two colors equally.
 
@@ -57,6 +57,8 @@ The first update can trace all live slots. Once the field is seeded, the shader 
 | 8 or more | 12 | Four spread out and eight guided toward regions that returned bright light. |
 
 The guide divides directions into four angles around the normal and four height bands. The shader corrects for how often it chooses each direction. Otherwise a bright region would count too much. The old estimate gets weight `n / (n + 1)`, where `n` is the sample count capped at 64. New light continues to affect a mature patch.
+
+`SurfelGiQualitySettings.maxRaysPerUpdate` caps an update at 1 to 64 rays, with a default of 64. `traceInterval` schedules tracing every 1 to 15 frames and defaults to 1. The update partition rotates only on trace frames. The accumulation cap is `ceil(64 / traceInterval)`.
 
 `SurfelGiQualitySettings.resolveResolution` controls the size of the gather image. Each dimension rounds up after division. The patch pool and ray budget stay the same.
 

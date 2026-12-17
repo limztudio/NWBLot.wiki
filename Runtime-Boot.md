@@ -40,7 +40,7 @@ The loader uses the first directory that contains a segment of the `graphics` vo
 | 2 | `res` next to the executable |
 | 3 | `res` one level above the executable directory |
 
-If no segment is found, the loader tries to mount `res` relative to the working directory. An error checking a directory can stop startup. A project with a [custom filesystem](Filesystem) can handle its own storage.
+If no segment is found, the loader tries to mount `res` relative to the working directory. A directory inspection error stops startup with the default filesystem. With a [custom filesystem factory](Filesystem), the loader logs a warning and passes relative `res` as the mount directory to the factory.
 
 If you see the wrong scene, check the log for `Loader: mounted graphics volume from`. A local `res` folder can take priority over files beside the executable.
 

@@ -63,7 +63,7 @@ The two portable paths share the material's surface logic.
 1. Eligible engine mesh draws can reuse object-space vertices and indices. A vertex shader reads them for an indexed draw.
 2. Other supported mesh programs use a derived compute stage to expand the geometry. A [vertex shader](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/mesh/emulation_vs.adhd) reads the output for rasterization.
 
-A driver extension name alone cannot prove that the native route is active. Check the request, feature and available draw entry point. See [Mesh model and skinning](Mesh-Model-and-Skinning) for the data each path needs.
+The native mesh path requires the enabled `meshShader` feature and its draw entry point. `taskShader` is enabled independently when supported. See [Mesh model and skinning](Mesh-Model-and-Skinning) for the data each path needs.
 
 ## Texture format portability
 

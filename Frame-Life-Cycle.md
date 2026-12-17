@@ -13,7 +13,7 @@ The [loader](Runtime-Boot) creates `Core::Frame` and starts the project. It conn
 3. **Check for exit.** A quit request ends the update before graphics work starts. Returning `false` from the update reports an error.
 4. **Prepare the scene.** The graphics runtime calls the registered render passes. Testbed prepares skeletal animation and soft body meshes before the renderer uses them. The UI supplies a separate layer for the final image.
 5. **Draw and present.** The [renderer](Renderer-Frame-Flow) builds a graph of GPU tasks. The graphics backend submits the work and presents the image when it can. If frame submission is suspended, the runtime can yield without presenting.
-6. **Record results.** When capture is on, the frame records the graph and timing data. To measure visible frame rate, count successful presentations over elapsed time.
+6. **Record results.** When capture is on, the frame records the graph and timing data. To measure the accepted presentation rate, divide the increase in the runtime’s accepted-presentation counter by elapsed time.
 
 ## Follow the time passed to the world
 

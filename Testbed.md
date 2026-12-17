@@ -25,9 +25,10 @@ Click in the scene so that a text field or panel does not take the input. In cam
 | Left mouse button | Grab an object, then release it |
 | Mouse wheel | Change fly speed, camera distance, or grab distance |
 | **Tab** | Cycle through control modes |
-| **Space** | Pause or resume physics in camera mode |
+| **Space** | Pause or resume physics in camera mode, jump in character mode, or apply the handbrake in vehicle mode |
 | **.** | Pause and advance one physics step |
-| **F1** | Show or hide physics details |
+| **F** / **G** | Fire a projectile or trigger an explosion |
+| **F1** | Toggle physics debug drawing in `dbg` and `opt` |
 | **F5 / F9** | Save a physics snapshot in memory or restore it |
 | **R** | Reset the scene |
 
@@ -35,15 +36,15 @@ Click in the scene so that a text field or panel does not take the input. In cam
 
 ### Watch a collision
 
-In **Default**, press **F1** to see physics details. While the scene is running, drag an object with the left mouse button. Let go above the ground. Press **Space** in camera mode to pause. Press **.** several times to follow the fall one step at a time. A pause releases a physics grab.
+In **Default**, press **F1** in a `dbg` or `opt` build to see physics outlines. While the scene is running, drag an object with the left mouse button. Let go above the ground. Press **Space** in camera mode to pause. Press **.** several times to follow the fall one step at a time. A pause releases a physics grab.
 
-Save a snapshot with **F5** before a collision and restore it with **F9** to inspect the same starting state again. The snapshot lives in memory. Switching the physics scene clears it.
+Save a snapshot with **F5** before a collision and restore it with **F9** to inspect the same starting state again. The in-memory snapshot restores simulation settings, backend choice and control targets along with physics state. A successful restore returns to the saved set of managed spawns. Resetting, switching scenes or deleting a saved entity invalidates the snapshot.
 
 ### Use the character and vehicle
 
 Choose **Showcase** in the scene controls. **Tab** cycles through Camera, Character and Vehicle. In Character mode, movement follows the camera's horizontal direction. **Space** jumps when grounded. In Vehicle mode, use **W** for throttle, **S** to slow down or reverse and **A** or **D** to steer. **Space** applies the handbrake.
 
-If a key seems to do nothing, check the mode and whether a text field owns keyboard input. Select Camera again before using **Space** to pause.
+If a key seems to do nothing, check the mode and whether a text field owns keyboard input. Select Camera again before using **Space** to pause. In **Inspect**, you can focus the camera on a selected entity or use **Control character** or **Drive vehicle** for a live compatible actor. **Return to camera** releases that actor.
 
 ### Separate physics load from drawing load
 
@@ -61,7 +62,7 @@ Choose **Stress** in the scene controls to create 240 dynamic bodies and 36 join
 
 `keyboardUpdate` and the pointer callbacks in [project.adhd](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/project.adhd) collect input. The project checks whether the UI wants the event. [Picking and grabbing](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/physics_interaction.adhd) use the pointer and viewport to select an object. `ApplyTestbedGrabPreStep` then updates the grab before a physics step.
 
-The [UI gallery](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/ui_gallery.adhd) contains controls, text, lists and images. See [the skin preview](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/ui_skin_preview.adhd) for the layout and painting code.
+The Physics panel is built in `paintUiLayer` in [project.adhd](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/project.adhd). Use **Params** to change contact and solver settings, **Spawn** to add objects including a pinned flexible rod, and **Inspect** to act on the selected entity. See [character and vehicle controls](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/physics_controls.adhd) and [spawn handling](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/physics_spawning.adhd).
 
 ## Check the window
 

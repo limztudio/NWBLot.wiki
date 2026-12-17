@@ -74,20 +74,17 @@ The [bindless context](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_re
 
 ### Find the visible faces
 
-1. **Gather the draws.** Separate ordinary meshes, clipped meshes and receiver surfaces. Clear the G-buffer on its first raster segment. Later segments load the existing image. Clear the interval images in the affected area.
-2. **Find cutter ranges.** The [peel shader](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/csg/interval_peel_cs.adhd) traces the camera ray through the cutters. It stores candidate intervals with the receiver ID.
-3. **Record the receiver faces.** A [surface pass](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/csg/receiver_surface_ps.adhd) stores the receiver ID, front or back face and full depth for each crossing.
-4. **Build solid spans.** The [span shader](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/csg/receiver_span_build_cs.adhd) can pair two opposite faces of one receiver directly. The front face is the entry even if it arrived second. The exit must be farther away. With more events it groups by receiver, sorts by depth and counts entries minus exits. A return to zero closes a span. Overlapping receivers keep independent counts.
-5. **Combine the ranges.** The [combine shader](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/csg/interval_combine_cs.adhd) intersects cutter ranges with the matching receiver spans. It sorts the removed intervals. Clipped material draws discard the removed fragments.
-6. **Fill the caps.** The [cap shader](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/csg/interval_cap_fill_ps.adhd) draws exposed faces last with a `LessOrEqual` depth test. A nearer foreground object still wins.
+1. **Record the receiver faces.** The [surface pass](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/csg/receiver_surface_ps.adhd) stores the receiver ID, front or back face and FP32 depth for each crossing in the affected area.
+2. **Build and cut solid spans.** The [interval combine shader](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/csg/interval_combine_cs.adhd) pairs two opposite faces of one receiver directly when possible. For more events, it groups by receiver, sorts by depth and tracks winding separately for each receiver. It searches the active cutters for each receiver, clips the cutter intervals to the spans and writes the removed intervals.
+3. **Draw the G-buffer.** The [raster task](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/deferred/deferred_gbuffer_stages.adhd) clears color and depth and draws ordinary meshes, clipped meshes and caps in one pass. Clipped draws discard removed fragments. The [cap shader](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/csg/interval_cap_fill_ps.adhd) draws exposed cutter boundaries with a `LessOrEqual` depth test.
 
 ### Storage limits and cap depth
 
-These [camera limits](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/csg/constants.adhd) apply to the interval images. The [ray limits](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/csg/ray_constants.adhd) apply to separate scene queries.
+These [camera limits](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/csg/constants.adhd) bound the per-pixel search and its output. The [ray limits](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/csg/ray_constants.adhd) apply to separate scene queries.
 
 | Storage or search | Limit |
 | --- | ---: |
-| Cutter peel layers | 4 |
+| Cutter candidates retained by the camera search | 4 |
 | Intervals per cutter in the camera search | 8 |
 | Peel and refinement step counts | 128 and 12 |
 | Receiver face events per pixel | 32 |
@@ -123,14 +120,13 @@ The [transparent stage](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_r
 
 | Pass | Input and output |
 | --- | --- |
-| [Occupancy](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/occupancy_ps_authoring.adhd) | Mark which depth slices contain transparent fragments. |
-| [Depth warp](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/depth_warp_cs.adhd) | Map occupied depth ranges into available storage. Merge neighboring ranges if needed. |
-| [Extinction](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/extinction_ps_authoring.adhd) | Add the loss from each fragment into a low-resolution cell and its mapped depth slice. |
+| [Occupancy and extinction](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/occupancy_ps_authoring.adhd) | Mark occupied virtual slices and splat fragment extinction into low-resolution cells. |
+| [Depth warp](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/depth_warp_cs.adhd) | Map the occupied virtual slices into physical storage, merging neighboring ranges as needed. |
 | [Integration](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/integrate_cs.adhd) | Walk from front to back. Store transmission up to each slice as `exp(-accumulatedExtinction)`, then add that slice's loss. |
 | [Color accumulation](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/accumulate_ps_authoring.adhd) | Shade the surface. Weight its color by coverage and sampled transmission. Separate fragments in front of the primary glass from those behind it. |
 | [Composite](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/deferred/composite_cs.adhd) | For an ordinary pixel, add transparent color to the opaque image multiplied by the remaining transmission. For glass, combine the foreground, transmitted view and glass reflection. |
 
-The [volume layout](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/types.adhd) divides each image dimension by four and rounds up. At 1920 × 1080, it has 480 × 270 cells. There are 128 virtual depth slices and 64 physical slices. A coverage word has 32 bits. A packed extinction word has four 8-bit samples. The fixed scale is 45.985905 and the self-occlusion bias is two slices.
+The [volume layout](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/types.adhd) divides each image dimension by four and rounds up. At 1920 × 1080, it has 480 × 270 cells. There are 128 virtual depth slices and 64 physical slices. A coverage word has 32 bits. A packed extinction word has four 8-bit samples. The fixed scale is 45.985905 and transmittance sampling subtracts two virtual slices to reduce self-occlusion.
 
 The [integration shader](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/integrate_cs.adhd) starts with neutral transmission of one. It skips empty leading slices. An overflow marker still counts even when a packed word wraps to zero. Accumulated extinction saturates at 16. The low-resolution weights make this an approximation. Very close layers can share a slice.
 
@@ -169,7 +165,7 @@ The [sequence driver](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/
 | Problem | First check |
 | --- | --- |
 | No hole | Check matching groups, pass switches, the shape byte count and the transform. Try an oversized box through a closed cube. |
-| Hole with a missing wall | Inspect the `normal` and `position` views. In `cap_state`, red means a removed interval, green a visible cap and blue ownership of completed depth. |
+| Hole with a missing wall | Inspect the `normal` and `position` views. In `cap_state`, red means a removed interval, green a visible cap and blue ownership of completed depth. The [fixture](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/csg_gi_temporal_smoke.py) requires all three at four central probes and throughout the 12-pixel capsule rim block in every capture. |
 | One receiver hides another's cap | The overlapping `span_state` test expects two spans, zero flags and four events at the shared plane center. The other centers expect one span, zero flags and two events. |
 | Light still sees a solid wall | Compare `direct` and `indirect` views. Check closed membership, cutter limits and the captured light-space pose. |
 | A cut pane appears twice | Check the transparent pass flag, primary identity and the split between foreground and background. |

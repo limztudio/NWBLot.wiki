@@ -6,12 +6,12 @@ A CPU task is a piece of work that the engine can run when its inputs are ready.
 
 ## Submit work
 
-1. Choose the scope that owns the data. For project work, use `ProjectRuntimeContext::tasks`. A world has its own scope.
+1. In C++, choose the scope that owns the data. For project work, use `ProjectRuntimeContext::tasks`. A world has its own scope.
 2. Call `submit()` and check the result. A successful call gives you a task handle. A failure gives you a `CpuTaskAdmissionError`.
 3. Pass handles as dependencies when a task needs another task's output. Both tasks must use the same scheduler.
 4. Wait for the work before releasing its inputs. A task finishes after its callback, its child tasks and the cleanup of captured objects all finish.
 
-For many small items, use `parallelFor()` to divide a range into batches. In ADHD, use `parallel_for` with `View::eachRange` to split work across entities.
+In C++, `parallelFor()` divides a range into batches. ADHD uses `parallel`, `parallel_for`, and `wait` for scheduling. Inside `parallel_for`, use `view.eachRange(...)` to split work across entities.
 
 ### Example with two producers
 
@@ -49,7 +49,7 @@ The call joins its work before returning. Check its result. An empty range or an
 
 `CpuTaskSchedulerConfig` uses the available logical processors and reserves one by default. Set `reservedThreadCount` to change this allowance. An explicit worker count takes precedence. An external thread can submit work and wait for it. Waiting on that thread does not add another worker.
 
-The frame runs queued main-thread tasks before the project update. If you configure zero workers, the owner must run tasks through a scheduler wait or `pumpMainThread()`. Blocking on an unrelated event can stall the queue.
+The frame runs queued main-thread tasks before the project update. With zero native workers, a thread inside a cooperative scheduler wait can execute eligible worker tasks. The scheduler owner can also run eligible tasks in `pumpMainThread()`. Only the owner can run `MainThread` tasks. Blocking on an unrelated event can stall the queue.
 
 ## Wait and cancel safely
 

@@ -64,7 +64,7 @@ When Testbed starts, the loader opens that volume in its `res` folder. `AssetMan
 
 The scene has three lists with different jobs.
 
-- `asset.subsystems` names the engine systems the scene uses. Testbed includes the renderer, mesh, deferred lighting, BVH, shadows, GI, reflections, skinning, UI and physics.
+- `asset.subsystems` references subsystem assets that set up the scene’s ECS systems. Testbed includes the renderer, mesh, deferred lighting, BVH, shadows, GI, reflections, skinning, UI and physics.
 - `asset.entities` lists the objects to create on scene load. It includes the character and the ground.
 - `asset.assets` gives resources short names. For example, `physics_box` resolves to `project/meshes/physics_box/model`. This makes a model available without placing a box in the scene.
 

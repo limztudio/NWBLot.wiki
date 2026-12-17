@@ -40,7 +40,7 @@ if(pose.has_value()){
 
 ## What happens during a tick?
 
-The project calls `world.tick(delta)` from its update callback. Check the result before you continue. An update can fail if the scheduler cannot accept a task.
+The project calls `world.tick(delta)` from its update callback. Check the result before you continue. The tick reports scheduler admission failures and failed system updates.
 
 1. The world waits for its own pending work. It then makes queued messages available to readers.
 2. The world calls each system's `prepare` method in order. Use this step to add or remove entities and components.
@@ -64,7 +64,7 @@ A failed update prevents its dependent updates from running. Independent work ma
 
 ### Send an event
 
-Call `world.postMessage(event)` to write a message. The [message bus](https://github.com/limztudio/NWBLot/blob/main/core/ecs/message_bus.h) has separate read and write buffers. The world swaps them at the start of a tick. `consumeMessages<T>` visits the current read buffer. Several readers can see the same event. Copy any values you need later. For example, a sensor event can tell a door to open, while a component stores how far it has opened.
+Call `world.postMessage(event)` to write a message. The [message bus](https://github.com/limztudio/NWBLot/blob/main/core/ecs/message_bus.h) holds posted events in a pending queue. At the start of a tick the world drains that queue into the current read buffer. `consumeMessages<T>` visits the current read buffer. Several readers can see the same event. Copy any values you need later. For example, a sensor event can tell a door to open, while a component stores how far it has opened.
 
 ## Follow the scene through the systems
 

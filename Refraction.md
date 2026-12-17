@@ -47,7 +47,7 @@ The hardware preference leaves [device capabilities](Renderer-Feature-Paths) unc
 
 1. Opaque rendering establishes the closest solid surface. Transparent [CSG](CSG-and-Transparency) prepares its cut intervals and caps.
 2. A [depth-tested pass](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/avboit_refraction_capture_tasks.adhd) checks opaque depth and writes its own depth. It keeps one primary refracting surface at this pixel. A value below 1 in the capture depth marks a current hit.
-3. Capture records normal, IOR, tint, coverage, reflectance, roughness and [identity](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/refraction_identity.adhd). Two float channels hold the low and high 16 bits of the entity ID. Bit 16 of the first channel marks a front boundary.
+3. Capture records depth, normal, IOR, tint, coverage and [identity](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/refraction_identity.adhd). Two float channels hold the low and high 16 bits of the entity ID. Bit 16 of the first channel marks a front boundary and bit 17 marks a generated cap.
 4. The transparency passes skip this primary in their occupancy, extinction and color sums. They separate other fragments in front of the glass from those behind it. This prevents a second layer of tint on the primary.
 5. The renderer resolves reflections. The refraction shader can read opaque color plus opaque reflections. It finds the background seen through the glass, applies the glass transmission and writes a color with a validity flag in alpha.
 6. The [final composite](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/deferred/composite_cs.adhd) checks current capture depth and the validity flag. For a valid result it adds the separate glass reflection, then puts the foreground back at the original camera pixel.
@@ -102,20 +102,22 @@ Both policies assume the surface and geometry hooks are independent of the dense
 
 ## Storage and work per frame
 
-The normal full-resolution layout adds 54 bytes per pixel to the transparency targets, before allocation padding. At 1920 × 1080 this is about 107 MiB.
+The seven full-resolution images add 46 bytes per pixel to the transparency targets before allocation padding, or about 91 MiB at 1920 × 1080. The dispatch buffers are separate.
 
 | Targets | Usual format | Total bytes per pixel |
 | --- | --- | ---: |
-| Foreground color, normal and IOR, tint and coverage, specular and roughness, resolved color | Five `RGBA16_FLOAT` images | 40 |
+| Foreground color, normal and IOR, tint and coverage, resolved color | Four `RGBA16_FLOAT` images | 32 |
 | Foreground extinction | `R16_FLOAT` | 2 |
 | Packed entity and boundary | `RG32_FLOAT` | 8 |
 | Glass depth | `D32` | 4 |
 
-The [classifier](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/refraction/classify_tiles_cs.adhd) checks current capture depth in 8 × 8 tiles. One glass pixel activates the entire tile. The GPU stores each active tile index in four bytes. A [finalizer](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/refraction/finalize_tiles_cs.adhd) writes a 32-byte buffer with two dispatch sizes, the active count and a reserved word.
+The [tile classifier](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/refraction/classify_tiles_cs.adhd) checks current capture depth in 8 × 8 tiles. One glass pixel activates the entire tile. The GPU stores each active tile index in four bytes. A [finalizer](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/refraction/finalize_tiles_cs.adhd) writes a 32-byte buffer with two dispatch sizes, the active count and a reserved word.
 
 - When all tiles are active and the width fits the dispatch limit, groups map directly to the screen.
 - Otherwise groups read the compact tile list. Rows have at most 65,535 groups. Edge groups check pixel bounds.
 - The unused dispatch issues zero groups. Empty tiles can keep unused data because the composite checks this frame's depth first.
+
+The [split hardware CSG route](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/refraction/rt_refraction_targets_and_tasks.adhd) classifies individual pixels. It runs fast trace, fast total-internal-reflection continuation, analytic trace, streaming trace, deferred trace and finish dispatches. Its shared list reserves one 32-bit index per pixel after rounding the dimensions up to whole tiles. The deferred storage reserves 53 words of 32 bits per padded pixel, with indirect arguments in separate buffers.
 
 The [graph](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/refraction/task_graph_refraction_resolve.adhd) orders the counter clear, classification, indirect dispatch and final read. Resizing replaces the targets and queue together. Include classification and shared scene work when timing the effect.
 
