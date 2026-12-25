@@ -6,9 +6,10 @@ An asset's type tells the cooker how to check it. It also tells the engine how t
 
 | Type | What it describes |
 | --- | --- |
-| `project` | The first scene to load. |
-| `scene` | The systems and entities in a scene, plus any named resources. |
+| `project` | The first scene to load and the window and graphics settings. |
+| `scene` | The subsystems and startup entities in a scene. |
 | `entity` | A set of components for one object, such as a transform and a model. |
+| `prefab` | A reusable set of component assets for spawning an entity, such as a physics prop. |
 | `mesh` | The points, surface data, and triangles of a shape. |
 | `model` | A group of named meshes and skeletons. |
 | `skeleton` | The joints, their parents, and their starting poses. |
@@ -16,7 +17,7 @@ An asset's type tells the cooker how to check it. It also tells the engine how t
 | `material` | The surface, lighting rules, and values the renderer uses. |
 | `texture` | An image, six cube faces, or a stack of image slices. A matching `.tex` file holds the data. |
 | `sampler` | How the GPU reads a texture between pixels and near its edges. |
-| `csg_shape` | A shape that cuts into another object. Built-in choices include a plane, box, sphere, and capsule. |
+| `audio_clip` | A sound clip paired with a WAV, FLAC, Ogg Vorbis, or Ogg Opus source file. |
 | `font` and `font_atlas` | Letter sizes, spacing, and the images used to draw text. |
 | `ui_skin` | How controls such as buttons and lists look. |
 
@@ -34,7 +35,7 @@ asset.start_scene = "project/scenes/main";
 
 Use `project/` for game assets and `engine/` for shared engine assets. Leave off the `.nwb` extension. If a file groups several objects in an `asset_bunch`, use the name of the object you need. See [Asset flow](Asset-Flow) for an example.
 
-Shader programs use [ADHD source files](Shader-and-Material-System). Material fields such as `asset.surface` name those files with the `.adhd` extension.
+Shader programs use [ADHD source files](Shader-and-Material-System). Material fields such as `asset.surface` select shader-root declarations by attribute nickname. For example, `"default"` selects `[surface("default")]` in Testbed.
 
 ## Choose the right kind of reference
 
@@ -46,9 +47,8 @@ Look at the field that will receive the value. It tells you whether to use a loc
 | `model.asset = "project/characters/female/model";` | The component requests a model from the project. |
 | `"mesh": plane` | An object in a static model binds a mesh variable in the same file. |
 | `"skeleton": "rig"` | A skinned object selects a skeleton object named `rig` in the same model. That object in turn names the skeleton asset. |
-| `asset.eval = "engine/csg/plane/eval.adhd";` | A CSG shape points to shader source. Keep the extension. |
 
-The [character entity](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/entities/female.nwb) uses the first two forms. The [ground](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/meshes/ground_plane.nwb) uses the third. The [plane cutter](https://github.com/limztudio/NWBLot/blob/main/impl/assets/csg/plane/shape.nwb) shows the last.
+The [character entity](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/entities/female.nwb) uses the first two forms. The [ground](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/meshes/ground_plane.nwb) uses the third. A [CSG cutter](CSG-and-Transparency) selects a registered shape by nickname.
 
 ## Check a model before cooking
 
@@ -66,6 +66,7 @@ See the [model field guide](https://github.com/limztudio/NWBLot/blob/main/impl/a
 | --- | --- |
 | Texture | `brick.nwb` describes the image. `brick.tex` holds the encoded mip levels. See [Texture conversion](Texture-Conversion). |
 | Sampler | A separate asset sets filtering and edge behavior. For example, [linear wrap](https://github.com/limztudio/NWBLot/blob/main/impl/assets/samplers/linear_wrap.nwb) interpolates samples and repeats the image outside its edges. |
+| Audio clip | One same-stem audio file supplies the samples. See the [audio guide](https://github.com/limztudio/NWBLot/blob/main/docs/audio.md). |
 | Font and font atlas | A document can publish a face and its atlas. Both use the sibling `.font` file. [Latin text](https://github.com/limztudio/NWBLot/blob/main/impl/assets/ui/fonts/default/latin.nwb) uses `engine/ui/fonts/default/latin/face` and `engine/ui/fonts/default/latin/atlas`. |
 | UI skin | A skin references a texture and names regions such as `button.hover`. The [widget contract](https://github.com/limztudio/NWBLot/blob/main/impl/assets_ui_skin/README.md) lists the regions the built-in controls need. |
 

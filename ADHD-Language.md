@@ -7,12 +7,12 @@ ADHD lets you write CPU code and GPU shaders in `.adhd` files. A helper can serv
 ## Write a shared helper
 
 ```cpp
-f32 DirectionDot(in VectorSingle lhs, in VectorSingle rhs){
+f32 DirectionDot(const VectorSingle lhs, const VectorSingle rhs){
     return Dot(lhs.xyz, rhs.xyz);
 }
 ```
 
-`in` gives the function read access. `f32` is a 32-bit floating-point number. `.xyz` selects three values from each vector. For unit vectors, this function returns 1 when they point the same way and 0 when they are at right angles.
+`const` gives the function read access. A local declared with `const` cannot be reassigned. `f32` is a 32-bit floating-point number. `.xyz` selects three values from each vector. For unit vectors, this function returns 1 when they point the same way and 0 when they are at right angles.
 
 | Expression | Values used |
 | --- | --- |
@@ -23,7 +23,7 @@ f32 DirectionDot(in VectorSingle lhs, in VectorSingle rhs){
 Use `VectorSingle` for calculations. Use storage types such as `f32x4` for fields and buffer data. Convert when you read or store a value.
 
 ```cpp
-f32 LengthSquared3(in f32x4 stored){
+f32 LengthSquared3(const f32x4 stored){
     const VectorSingle value = VectorSingle(stored);
     return Dot(value.xyz, value.xyz);
 }
@@ -45,18 +45,20 @@ A vector has four lanes. The fourth lane can hold a value with a different meani
 
 Use calculation types for local math, parameters and results. For a class field, a container element or a buffer, choose a storage type. `f32x4` has 16-byte alignment. `f32x3u` stores three floats without the extra vector alignment. The final `u` here refers to layout. The values are floating point.
 
+On the CPU, SIMD `IsFinite` checks the selected lanes using integer comparisons against the floating-point exponent mask. A signaling NaN in an active lane fails the check without raising `FE_INVALID`. The [C++ generator](https://github.com/limztudio/NWBLot/blob/main/core/metascript/adhd/codegen/cpp/source_emitter.cpp) enables floating-point environment access in generated SIMD math scopes.
+
 The [software BVH node](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/bvh/constants.adhd) pairs three floats with one integer twice. A change to the first field can shift both child indices. Check size and offsets when sharing a record with a shader.
 
 ## Decide who can change a value
 
 | Parameter | Use it when |
 | --- | --- |
-| `in T` | The function reads a value during the call. |
+| `const T` | The function reads a value during the call. |
 | `mut T` | The function can read and change the caller's variable. |
 | `out T` | The function supplies the result. Assign it before reading it. |
-| `in borrow T` | The receiver can keep a reference. The original value must live long enough. |
+| `const borrow T` | The receiver can keep a reference. The original value must live long enough. |
 
-For example, a helper can read a position, update a running bound and return a separate flag. Use `in` for the position, `mut` for the bound and `out` for the flag. For an operation that can fail, use an [expected result](Diagnostics-and-Invariants) and check it before reading the value.
+For example, a helper can read a position, update a running bound and return a separate flag. Use `const` for the position, `mut` for the bound and `out` for the flag. For an operation that can fail, use an [expected result](Diagnostics-and-Invariants) and check it before reading the value.
 
 An **arena** owns storage for a group of allocations. Roles such as `[asset]`, `[subsystem]`, `[component]` and `[system]` already tell the compiler about that ownership. Use the role that describes the class. Check the lifetime of any view kept by another object or passed to a task.
 
@@ -111,7 +113,7 @@ The compiler follows the calls made by each shader. It checks that the functions
 
 - A stage with `[numthreads]` gives the compiler enough information to recognize a compute pipeline. The method name alone does not.
 - The compiler supplies the inputs that calls such as `GpuIndex()` need.
-- Public material blocks can define a material interface. See [Testbed's surface](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/shaders/surface.adhd) and [the code that reads its color](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/shaders/material_color.adhd).
+- Public material blocks can define a material interface. See [Testbed's surface](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/shaders/surface.adhd) and [the code that reads its color](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/shaders/material_color.adhd).
 - The compiler keeps field order for records used by the GPU. It can arrange independent CPU fields to reduce unused space.
 
 ## Where the two targets meet
@@ -119,6 +121,8 @@ The compiler follows the calls made by each shader. It checks that the functions
 1. The [parser](https://github.com/limztudio/NWBLot/tree/main/core/metascript/adhd/parser) reads declarations, expressions and attributes. The [type checker](https://github.com/limztudio/NWBLot/tree/main/core/metascript/adhd/sema) resolves names, types and calls.
 2. The [C++ generator](https://github.com/limztudio/NWBLot/tree/main/core/metascript/adhd/codegen/cpp) writes the host code. A typed `extern` describes a binding to another API. For a matching C++ name in the sibling header, the compiler can infer the name and header. Use an explicit mapping for a different header or qualified name.
 3. The [Slang generator](https://github.com/limztudio/NWBLot/tree/main/core/metascript/adhd/codegen/slang) emits the shader side. The asset tools compile the shader for Vulkan. A CPU binding alone cannot make a function available to a shader.
+
+The [global and core preludes](https://github.com/limztudio/NWBLot/tree/main/core/metascript/adhd) expose typed `extern` declarations. Compiler intrinsics use explicit return and argument rules in the [semantic tables](https://github.com/limztudio/NWBLot/blob/main/core/metascript/adhd/sema/builtin_function_tables.h). For a CPU API that takes a callback, declare its supported typed `Func<...>` signature. Use a separate C++ implementation for native-only code.
 
 When a shared helper fails only in a shader, walk the calls from the stage down to the first unsupported operation. Move file access, logging or allocation into the host preparation step. Pass the values the shader needs through a parameter or buffer.
 

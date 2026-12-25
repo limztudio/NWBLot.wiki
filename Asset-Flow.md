@@ -10,7 +10,7 @@ Start in the [Testbed asset folder](https://github.com/limztudio/NWBLot/tree/mai
 2. [scenes/main.nwb](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/scenes/main.nwb) lists the ground entity and the systems the scene needs.
 3. [entities/ground_plane.nwb](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/entities/ground_plane.nwb) gives the ground a model, a material, and a shape for physics.
 4. [meshes/ground_plane.nwb](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/meshes/ground_plane.nwb) defines four corners and two triangles. It also defines a model that uses this mesh.
-5. [materials/mat_white_opaque.nwb](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/materials/mat_white_opaque.nwb) sets the color and names the shaders that draw the ground.
+5. [materials/mat_white_opaque.nwb](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/materials/mat_white_opaque.nwb) sets the color and selects the surface and lighting hooks by nickname.
 
 The entity refers to its model as `project/meshes/ground_plane/model`. The last `model` picks the model inside the file. Use `project/meshes/ground_plane/plane` to refer to the mesh itself.
 
@@ -62,13 +62,13 @@ When Testbed starts, the loader opens that volume in its `res` folder. `AssetMan
 
 ## What the scene loads
 
-The scene has three lists with different jobs.
+The scene describes what starts with it and what its subsystems will need later.
 
-- `asset.subsystems` references subsystem assets that set up the scene’s ECS systems. Testbed includes the renderer, mesh, deferred lighting, BVH, shadows, GI, reflections, skinning, UI and physics.
+- `asset.subsystems` names registered subsystems or uses configured declarations that set up the scene’s ECS systems. Testbed includes the renderer, mesh, deferred lighting, BVH, shadows, GI, reflections, skinning, UI and physics.
 - `asset.entities` lists the objects to create on scene load. It includes the character and the ground.
-- `asset.assets` gives resources short names. For example, `physics_box` resolves to `project/meshes/physics_box/model`. This makes a model available without placing a box in the scene.
+- A configured subsystem declares typed resources it uses during play. For example, Testbed’s `physicsBoxPrefab` points to `project/prefabs/physics_box`, which supplies the entity to spawn.
 
-If a file sits under the project root but never appears in the cooked volume, trace the references back to `project.nwb`. A game that picks a resource by name at runtime can list it under `asset.assets` so the dependency step can find it.
+If a file sits under the project root but never appears in the cooked volume, trace the references back to `project.nwb`. Declare resources needed by a subsystem in typed asset-reference fields so the dependency step can find them.
 
 ## Choose what to edit
 

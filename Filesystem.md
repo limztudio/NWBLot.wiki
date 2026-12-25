@@ -2,7 +2,7 @@
 
 The engine reads assets by name. For example, Testbed asks for `project/scenes/main`. The filesystem finds the bytes for that name in the mounted `graphics` volume. A volume is a group of files that share one name and one set of access rules.
 
-The project can use `ProjectRuntimeContext::filesystem` to read files. For a typed asset such as a model, use the asset manager. It picks the right reader for the asset.
+A subsystem can borrow the mounted filesystem through its `RuntimeContext`. For a typed asset such as a model, use the asset manager. It picks the right reader for the asset.
 
 ## Choose a mount
 
@@ -14,7 +14,7 @@ The project can use `ProjectRuntimeContext::filesystem` to read files. For a typ
 | `RuntimeReadWrite` | Save the pipeline cache. |
 | `CookWrite` | Pack assets in a staging directory before publishing them. |
 
-The [loader](Runtime-Boot) uses `VolumeFileSystem` by default. This stores a volume in one or more files called segments. See [Cooked volumes](Cooked-Volumes).
+Testbed links the volume provider. The [loader](Runtime-Boot) uses the provider registered by the running executable. The volume provider stores a volume in one or more files called segments. See [Cooked volumes](Cooked-Volumes).
 
 ## Read bytes
 
@@ -52,13 +52,13 @@ An empty result from `visitWholeFile` means the backend cannot lend a view. A re
 
 Check `flush()` or `unmount()` before you report success. A failed unmount leaves the volume open so you can retry. Destroying the object releases resources without saving pending changes.
 
-You can reuse the source bytes after a write returns. To store an empty file, pass a null pointer and a byte count of zero. `writeFilesDeferred(items, count)` can save several files under one lock. If the batch fails, check what was written before deciding whether to publish it.
+You can reuse the source bytes after a write returns. To store an empty file, pass a null pointer and a byte count of zero. `writeFilesDeferred(Span<const DeferredWriteItem>)` can save several files under one lock. If the batch fails, check what was written before deciding whether to publish it.
 
-Give each writable volume a single owner. Two processes or two filesystem objects have separate locks. Use an empty staging directory for a [cook](Asset-Pipeline) and publish it only after finalization succeeds. `createIfMissing` preserves an existing volume.
+Give each writable volume a single owner. Two processes or two filesystem objects have separate locks. Use an empty staging directory for a [cook](Asset-Pipeline) and publish it only after finalization succeeds. `createIfMissing` allows a missing volume to be created. The default provider can recreate an invalid disposable graphics cache.
 
 ## Provide your own storage
 
-Set `filesystemFactory` in [ConfigureProjectRuntime](Project-API). Return a fresh, unmounted filesystem for each request. `CreateFilesystem` mounts it and reports any error. Keep services used by the factory alive through graphics shutdown.
+Register the runtime factories with `registration FilesystemProvider(...)` in the project’s linked filesystem package. Return a fresh, unmounted filesystem for each request. `CreateFilesystem` mounts it and reports errors. The registration can also supply a separate pipeline-cache factory and existence probe. Keep any services used by the factories alive through graphics shutdown.
 
 The factory receives an arena and a `VolumeMountDesc`. Branch on `volumeName` and `usage`. For example, a custom backend can serve `graphics` from a patch store and use the local volume backend for a writable pipeline cache. A failed factory call or null result fails the mount. The loader will not silently select a second backend.
 

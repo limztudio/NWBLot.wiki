@@ -1,6 +1,6 @@
 # Import an FBX model
 
-Use `fbx-to-nwb` to turn a binary or text FBX file into assets the [pipeline](Asset-Pipeline) can cook. The launcher builds the tool as needed.
+Use `nwb-mesh` to turn a binary or text FBX file into assets the [pipeline](Asset-Pipeline) can cook. The launcher builds the tool as needed.
 
 ## Choose the mesh
 
@@ -9,13 +9,13 @@ Run these commands from the repository root. Use `python3` on Linux. Replace the
 First, list the visible meshes.
 
 ```sh
-python -m launcher fbx-to-nwb --working-directory . -- assets/models/crate.fbx --list-meshes
+python -m launcher nwb-mesh --working-directory . -- assets/models/crate.fbx --list-meshes
 ```
 
 Then export the first mesh to a new file.
 
 ```sh
-python -m launcher fbx-to-nwb --working-directory . -- assets/models/crate.fbx --mesh first --asset-type mesh --output assets/models/crate.nwb --yes
+python -m launcher nwb-mesh --working-directory . -- assets/models/crate.fbx --mesh first --asset-type mesh --output assets/models/crate.nwb --yes
 ```
 
 `--mesh` also accepts an index starting at zero, a node name, or a mesh name. A partial name can match several meshes. The importer combines all selected meshes. If you omit `--mesh`, it selects all visible meshes. Add `--include-hidden` to include hidden ones.
@@ -26,11 +26,11 @@ Names match without regard to case. An exact name wins. If no exact name matches
 
 ## Try the built-in wedge
 
-The repository includes a small [wedge with a hard edge](https://github.com/limztudio/NWBLot/blob/main/tests/integration/fbx_to_nwb/assets/wedge_hard_edge.fbx). This example writes two versions in the current folder.
+The repository includes a small [wedge with a hard edge](https://github.com/limztudio/NWBLot/blob/main/tests/integration/nwb_mesh/assets/wedge_hard_edge.fbx). This example writes two versions in the current folder.
 
 ```sh
-python -m launcher fbx-to-nwb --working-directory . -- tests/integration/fbx_to_nwb/assets/wedge_hard_edge.fbx --asset-type mesh --normal-mode regenerate --output wedge_flat.nwb --yes
-python -m launcher fbx-to-nwb --working-directory . -- tests/integration/fbx_to_nwb/assets/wedge_hard_edge.fbx --asset-type mesh --normal-mode smooth --output wedge_smooth.nwb --yes
+python -m launcher nwb-mesh --working-directory . -- tests/integration/nwb_mesh/assets/wedge_hard_edge.fbx --asset-type mesh --normal-mode regenerate --output wedge_flat.nwb --yes
+python -m launcher nwb-mesh --working-directory . -- tests/integration/nwb_mesh/assets/wedge_hard_edge.fbx --asset-type mesh --normal-mode smooth --output wedge_smooth.nwb --yes
 ```
 
 Compare the `normals` and `vertex_refs` lists. Flat shading gives each triangle its face normal. Smooth shading shares normals at equal positions. A corner can use the same position as its neighbor and still need a different normal or texture coordinate.
@@ -48,7 +48,7 @@ Compare the `normals` and `vertex_refs` lists. Flat shading gives each triangle 
 For a character, select skinned meshes together. Export static parts separately. To put the model and its parts in separate files, use `bunch` with `--separate-assets`.
 
 ```sh
-python -m launcher fbx-to-nwb --working-directory . -- assets/characters/hero.fbx --asset-type bunch --separate-assets --yes
+python -m launcher nwb-mesh --working-directory . -- assets/characters/hero.fbx --asset-type bunch --separate-assets --yes
 ```
 
 The model goes in `assets/characters/hero.nwb`. Its parts go in `assets/characters/hero/`. Choose an output below your asset root so the generated references match the project.
@@ -87,11 +87,11 @@ The importer prefixes generated references with `--virtual-root`, which defaults
 A `.nwb` input selects refresh mode. Write a copy first so you can compare the lists.
 
 ```sh
-python -m launcher fbx-to-nwb --working-directory . -- wedge_flat.nwb --output wedge_checked.nwb --yes
+python -m launcher nwb-mesh --working-directory . -- wedge_flat.nwb --output wedge_checked.nwb --yes
 ```
 
 Refresh checks every mesh declaration. It combines equal values and updates their vertex references. Signed zeros and magnitudes below `1e-8` share a single printed zero. It preserves the position and skin weight pairing. It leaves the influence text and unrelated parts of the file in place. Unsupported mesh fields cause an error. `--list-meshes` requires an FBX input.
 
-After [building the tests](Build-and-Verification), run `ctest --preset windows-clang-arm64-dbg -R "^nwb_fbx_to_nwb_" --output-on-failure` with the preset for your machine. The cases cover normals, tangents, model packages and document refresh.
+After [building the tests](Build-and-Verification), run `ctest --preset windows-clang-arm64-dbg -R "^nwb_mesh_" --output-on-failure` with the preset for your machine. The cases cover normals, tangents, model packages and document refresh.
 
-See [Mesh, model and skinning](Mesh-Model-and-Skinning), the [importer options](https://github.com/limztudio/NWBLot/blob/main/utilities/fbx_to_nwb/README.md), [package writer](https://github.com/limztudio/NWBLot/blob/main/utilities/fbx_to_nwb/asset_writer.adhd) and [refresh code](https://github.com/limztudio/NWBLot/blob/main/utilities/fbx_to_nwb/mesh_refresh.adhd).
+See [Mesh, model and skinning](Mesh-Model-and-Skinning), the [importer options](https://github.com/limztudio/NWBLot/blob/main/utilities/nwb_mesh/README.md), [package writer](https://github.com/limztudio/NWBLot/blob/main/utilities/nwb_mesh/asset_writer.adhd) and [refresh code](https://github.com/limztudio/NWBLot/blob/main/utilities/nwb_mesh/mesh_refresh.adhd).

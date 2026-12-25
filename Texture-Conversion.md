@@ -32,7 +32,7 @@ python -m launcher tex-conv --working-directory . -- assets/textures/roughness.p
 python -m launcher tex-conv --working-directory . -- assets/textures/leaf.png --alpha assets/textures/opacity.png
 ```
 
-Standard RGB values must be finite and between 0 and 1. HDR values must be finite and between 0 and 65,216. The source alpha must be in the range 0 to 1 when used. A mask replaces the source alpha. Its red value is clamped to that range.
+Standard RGB values must be finite and between 0 and 1. HDR values must be finite and between 0 and 65,216. The source alpha must be in the range 0 to 1 when used. A mask replaces the source alpha. Its red value must be finite and is clamped to that range.
 
 ## Make a cube or a volume
 

@@ -4,7 +4,7 @@ Use the launcher from the repository root. It picks a CMake preset, sets up the 
 
 ## Install the tools
 
-You need Git with Git LFS, CMake 3.25 or later, Ninja, and Python 3.8 or later.
+You need Git with Git LFS, CMake 3.25 or later, Ninja, and Python 3.10 or later.
 
 Use Clang with the LLVM linker and archive tools. The C++ standard library must support C++23 `std::expected`. The default string obfuscation pass also needs host LLVM development files that exactly match your C and C++ Clang versions.
 
@@ -12,7 +12,7 @@ Use Clang with the LLVM linker and archive tools. The C++ standard library must 
 | --- | --- |
 | Windows x64 | Windows 10 version 1709 or later, Visual Studio 2022 Build Tools with the C++ workload, and a Windows SDK |
 | Windows ARM64 | The Windows tools above, including the ARM64 C++ tools |
-| Linux x64 | Development packages for X11, zlib, libcurl, and oneTBB. `NWB_ENABLE_WAYLAND` defaults to on; install the Wayland client, scanner, protocols, and xkbcommon development files for Wayland, or pass `-D NWB_ENABLE_WAYLAND=OFF` for an X11-only build. |
+| Linux x64 | X11 development packages. `NWB_ENABLE_WAYLAND` defaults to on; install the Wayland client, scanner, protocols, and xkbcommon development files for Wayland, or pass `-D NWB_ENABLE_WAYLAND=OFF` for an X11-only build. |
 
 For graphics, install a [compatible Vulkan driver](Platform-and-GPU-Support). The [third-party packages](Third-Party-Packages) include the shader compiler and Vulkan headers. The Vulkan SDK is useful for validation.
 
@@ -54,6 +54,16 @@ Choose one row. Run both commands in that row. The launcher builds the tests. CT
 | Windows x64 | `python -m launcher build all --arch x64 --config dbg` | `ctest --preset windows-clang-dbg --output-on-failure` |
 | Windows ARM64 | `python -m launcher build all --arch arm64 --config dbg` | `ctest --preset windows-clang-arm64-dbg --output-on-failure` |
 | Linux x64 | `python3 -m launcher build all --arch x64 --config dbg` | `ctest --preset linux-clang-dbg --output-on-failure` |
+
+For Linux verification across the standard configurations, build each matching configuration and run the suites against the same preset tree.
+
+```sh
+ctest --test-dir __cmake/build/linux-clang-x64 -C dbg --output-on-failure
+ctest --test-dir __cmake/build/linux-clang-x64 -C opt --output-on-failure
+ctest --test-dir __cmake/build/linux-clang-x64 -C fin --output-on-failure
+```
+
+For a two-root asset smoke, follow [the Testbed pipeline example](Asset-Pipeline#cook-the-testbed-assets) and choose a fresh output directory for each configuration. The launcher runs `dependency_computer`, `asset_builder`, and `asset_gatherer` with the engine and Testbed roots in one cook.
 
 ## Run a smaller check
 
