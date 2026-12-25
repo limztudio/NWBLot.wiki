@@ -9,7 +9,7 @@ If you want to change what happens in a scene, start with the project. Follow th
 | Folder | What belongs here | Example |
 | --- | --- | --- |
 | [CoolStuff/Testbed](https://github.com/limztudio/NWBLot/tree/main/CoolStuff/Testbed) | Project choices | Place a camera or choose the starting scene. |
-| [loader](https://github.com/limztudio/NWBLot/tree/main/loader) | Startup shared by applications | Open the asset volume and call the project. |
+| [loader](https://github.com/limztudio/NWBLot/tree/main/loader) | Startup shared by applications | Open the asset volume, build the world, and run scene subsystems. |
 | [impl](https://github.com/limztudio/NWBLot/tree/main/impl) | Engine features | Draw a model, simulate a body or paint a button. |
 | [core](https://github.com/limztudio/NWBLot/tree/main/core) | Services that many features use | Store components, schedule work and manage the window. |
 | [global](https://github.com/limztudio/NWBLot/tree/main/global) | Basic types and operations | Work with strings, numbers, vectors and errors. |
@@ -20,8 +20,8 @@ If you want to change what happens in a scene, start with the project. Follow th
 ## Follow a model from disk to the screen
 
 1. A project names a model in its scene. The [asset pipeline](Asset-Pipeline) finds the files it needs and packs the result into the `graphics` volume.
-2. The [loader](Runtime-Boot) opens that volume and gives the project access to the asset manager.
-3. The project creates a [world](Runtime-and-ECS). Each object in the world has an ID and a set of data records called components.
+2. The [loader](Runtime-Boot) opens that volume and makes the asset manager available through the runtime and subsystem contexts.
+3. The loader creates a [world](Runtime-and-ECS) from the selected scene. Each object in the world has an ID and a set of data records called components.
 4. The model system reads the model and sets up the parts that the renderer needs.
 5. The renderer describes the work in a [GPU task graph](GPU-Task-Graph). The graphics backend sends commands to the device.
 
@@ -37,7 +37,7 @@ For an ADHD module, register its sources with `nwb_target_adhd_sources` in CMake
 
 Most feature code and Testbed logic live in ADHD. A shared math helper can run on the CPU and in a shader if its inputs and operations are supported on both targets. Keep host services such as file reads outside shader code. Follow the [shader and material guide](Shader-and-Material-System) to connect an entry point to a material.
 
-The C++ layer owns low-level work such as platform calls, allocation, task scheduling and the native graphics API. When you expose a service to ADHD, compare the matching declaration and implementation. For example, [project_entry.adhd](https://github.com/limztudio/NWBLot/blob/main/loader/project_entry.adhd) exposes the [loader interface](https://github.com/limztudio/NWBLot/blob/main/loader/project_entry.h) to project code.
+The C++ layer owns low-level work such as platform calls, allocation, task scheduling and the native graphics API. When you expose a service to ADHD, compare the matching declaration and implementation. For example, compare the C++ [runtime context](https://github.com/limztudio/NWBLot/blob/main/core/frame/runtime_context.h) with its [ADHD export](https://github.com/limztudio/NWBLot/blob/main/core/frame/runtime_context.adhd).
 
 ### Graphics backend and ray tracing
 
@@ -49,12 +49,12 @@ Hardware and software ray tracing can both run under Vulkan. Device capabilities
 
 | Owner | Data or service | When to release it |
 | --- | --- | --- |
-| Loader | Mounted files, asset manager and shader index | After project callbacks and their users finish. |
-| `Core::Frame` | Shared task schedulers, graphics runtime and platform services | After project shutdown. |
-| Project | World, scene state and connections to render passes | During [project shutdown](Project-API), after joining work that uses the data. |
+| Loader | Mounted files, asset manager and shader index | After the world and scene subsystems shut down. |
+| `Core::Frame` | Shared task schedulers, graphics and audio runtimes, and platform services | After project shutdown. |
+| Scene subsystems | Feature state and references to world systems | During [scene shutdown](Project-API), after the loader drains project tasks and while runtime services are still live. |
 | World | Entities, components, systems and a CPU task scope | Clear after removing outside references to its systems. |
 
-These lifetimes explain why a project can borrow a service and why the service cannot keep a project callback after shutdown. Follow the [frame life cycle](Frame-Life-Cycle) for the order of calls.
+Scene subsystems borrow services through their context and release any retained references during deinitialization. Follow the [frame life cycle](Frame-Life-Cycle) for the order of calls.
 
 ### Match memory to its owner
 
@@ -66,4 +66,4 @@ In ADHD, the compiler passes storage from an owner to its fields. Local temporar
 
 A namespace tells you which part of the project owns a name. Basic helpers in `global/` use the global namespace. The engine uses `NWB`. Its [namespace header](https://github.com/limztudio/NWBLot/blob/main/engine_namespace.h) defines `NWB_BEGIN` and `NWB_END`.
 
-Each project has its own namespace. Testbed defines its `Project` class in the `NWB::Testbed` namespace. See the [project entry rules](Project-API#namespace-ownership) for the four functions the loader calls.
+Each project has its own namespace. Testbed compiles its logic and subsystem classes in the `NWB::Testbed` namespace. The loader instantiates registered types from cooked project and scene assets. See [project API ownership](Project-API#namespace-ownership).

@@ -52,17 +52,16 @@ Choose **Stress** in the scene controls to create 240 dynamic bodies and 36 join
 
 ## Find the part you want to change
 
-- [Project settings](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/project.nwb) name the start scene. [The scene](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/scenes/main.nwb) lists the character, the ground, and the systems it needs.
-- [Project entry](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/project_entry.adhd) sets the title, requests HDR10 output, and creates the world.
-- [Project code](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/project.adhd) handles input and updates the scene. Search for `onStartup` or `Key::F1`.
-- [Physics scenes](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/physics_scenes.adhd) define the Default, Stress, and Showcase modes. The Stress mode here exercises physics. The [rendering stress test](Rendering-Stress-Test) is a separate program.
-- [Testbed shaders](https://github.com/limztudio/NWBLot/tree/main/CoolStuff/Testbed/assets/shaders) define how the materials look.
+- [Project settings](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/project.nwb) set the title, request HDR10, and select the start scene. [The scene](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/scenes/main.nwb) lists the character, the ground, and the systems it needs.
+- [Project code](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/subsystems/testbed_subsystem.adhd) handles input and updates the scene. Search for `initialize` or `Key::F1`.
+- [Physics scenes](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/subsystems/testbed_physics_scenes.adhd) define the Default, Stress, and Showcase modes. The Stress mode here exercises physics. The [rendering stress test](Rendering-Stress-Test) is a separate program.
+- [Testbed shaders](https://github.com/limztudio/NWBLot/tree/main/CoolStuff/Testbed/shaders) define how the materials look.
 
 ## Follow a click in code
 
-`keyboardUpdate` and the pointer callbacks in [project.adhd](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/project.adhd) collect input. The project checks whether the UI wants the event. [Picking and grabbing](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/physics_interaction.adhd) use the pointer and viewport to select an object. `ApplyTestbedGrabPreStep` then updates the grab before a physics step.
+`keyboardUpdate` and the pointer callbacks in [Testbed subsystem](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/subsystems/testbed_subsystem.adhd) collect input. The project checks whether the UI wants the event. [Picking and grabbing](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/subsystems/testbed_physics_interaction.adhd) use the pointer and viewport to select an object. `ApplyTestbedGrabPreStep` then updates the grab before a physics step.
 
-The Physics panel is built in `paintUiLayer` in [project.adhd](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/project.adhd). Use **Params** to change contact and solver settings, **Spawn** to add objects including a pinned flexible rod, and **Inspect** to act on the selected entity. See [character and vehicle controls](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/physics_controls.adhd) and [spawn handling](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/physics_spawning.adhd).
+The Physics panel is built in `paintUiLayer` in [Testbed subsystem](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/subsystems/testbed_subsystem.adhd). Use **Params** to change contact and solver settings, **Spawn** to add objects including a pinned flexible rod, and **Inspect** to act on the selected entity. See [character and vehicle controls](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/logics/physics_controls.adhd) and [spawn handling](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/subsystems/testbed_physics_spawning.adhd).
 
 ## Check the window
 

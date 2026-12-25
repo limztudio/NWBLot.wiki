@@ -16,7 +16,7 @@ The path starts with `project/`. It points to an asset in the project. The build
 
 Look for `asset.entities` in the scene file. It lists the character and the ground plane. Follow [the ground plane entry](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/entities/ground_plane.nwb) to see which model the object uses.
 
-The same scene lists the systems it needs under `asset.subsystems`. Some of these systems come from the engine, so their names start with `engine/`.
+The same scene lists its subsystems under `asset.subsystems`. Names such as `renderer` and `physics` select registered engine subsystems. The inline `testbed_sub` declaration configures Testbed’s own subsystem.
 
 ### Read one entity
 
@@ -50,7 +50,7 @@ Use `python3` on Linux. The build finds the files the scene needs. It converts t
 
 ## 4. Follow the first frame
 
-The loader opens the cooked data. Testbed creates a world and loads the scene. Systems in the world update the objects. The renderer sends work to the GPU, and the window shows the result.
+The loader opens the cooked data, loads the project asset, and creates a world from the selected scene. Its subsystems and ECS systems then update the objects. The renderer sends work to the GPU, and the window shows the result.
 
 If the plane is missing, first check its name in the scene file. Then check the cook log for missing files. If both look right, check the [startup log](Diagnostics-and-Telemetry) and follow the [renderer](Renderer-Frame-Flow).
 

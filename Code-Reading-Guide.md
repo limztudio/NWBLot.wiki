@@ -5,13 +5,13 @@ Pick a question and follow one path through the source. Each link opens the file
 ## How does a project start?
 
 1. [Testbed launcher](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/launch.py) describes how to build and start the sample.
-2. [Loader](https://github.com/limztudio/NWBLot/blob/main/loader/main.cpp) starts the engine and calls the project.
-3. [Project entry](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/project_entry.adhd) sets the window title and graphics options. Look for `CreateProjectEntryCallbacks` to find where the world comes from.
-4. [Project](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/project.adhd) loads the scene in `onStartup`. Search for `Key::F1` to see how a key press changes the display.
+2. [Loader](https://github.com/limztudio/NWBLot/blob/main/loader/main.cpp) mounts the volume, loads the project asset, and initializes the frame and world.
+3. [Project asset](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/project.nwb) sets the window title, graphics options, and starting scene. The [scene](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/scenes/main.nwb) selects its subsystems and entities.
+4. [Testbed subsystem](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/subsystems/testbed_subsystem.adhd) sets up project controls and scene behavior. Search for `Key::F1` to find the physics debug overlay toggle.
 
 ## How does a frame reach the screen?
 
-Start with [the frame loop](https://github.com/limztudio/NWBLot/blob/main/core/frame/module.cpp). Follow the project callbacks into [the renderer](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/renderer_frame_lifecycle_and_render.adhd). Then open [the graph builder](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/renderer_frame_graph_builder.adhd) to see how the renderer connects tasks.
+Start with [the frame loop](https://github.com/limztudio/NWBLot/blob/main/core/frame/module.cpp). Follow the loader’s `ProjectTickCallback` through the scene subsystem updates and world tick into [the renderer](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/renderer_frame_lifecycle_and_render.adhd). Then open [the graph builder](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/renderer_frame_graph_builder.adhd) to see how the renderer connects tasks.
 
 When a task reads an image, look for the task that writes it. This is a useful way to trace a wrong color or a missing shadow. The [frame guide](Renderer-Frame-Flow) explains the main steps.
 
@@ -34,7 +34,8 @@ Consider a dark patch behind a glass object. First decide whether the patch belo
 | --- | --- | --- |
 | Why does this ADHD expression fail? | [Compiler](https://github.com/limztudio/NWBLot/tree/main/core/metascript/adhd) and [tests](https://github.com/limztudio/NWBLot/tree/main/tests/unit/metascript) | [ADHD](ADHD-Language) |
 | Why is a model missing? | [Project assets](https://github.com/limztudio/NWBLot/tree/main/CoolStuff/Testbed/assets) and [tools](https://github.com/limztudio/NWBLot/tree/main/pipeline) | [Asset flow](Asset-Flow) |
-| Which code sets a surface color? | [Testbed shaders](https://github.com/limztudio/NWBLot/tree/main/CoolStuff/Testbed/assets/shaders) | [Shaders and materials](Shader-and-Material-System) |
+| Which code sets a surface color? | [Testbed shaders](https://github.com/limztudio/NWBLot/tree/main/CoolStuff/Testbed/shaders) | [Shaders and materials](Shader-and-Material-System) |
+| How does a scene play audio? | [Audio subsystem](https://github.com/limztudio/NWBLot/blob/main/impl/subsystems/audio.adhd) and [emitter system](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_audio/system.adhd) | [Audio guide](https://github.com/limztudio/NWBLot/blob/main/docs/audio.md) |
 | What controls a falling object? | [Physics](https://github.com/limztudio/NWBLot/tree/main/impl/ecs_physics) | [Physics and simulation](Physics-and-Simulation) |
 | How do UI controls and text input work? | [UI toolkit](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_ui/toolkit/README.md) and [OS services](https://github.com/limztudio/NWBLot/blob/main/core/os/README.md) | [Testbed](Testbed) |
 | How can I test a small change? | [Unit tests](https://github.com/limztudio/NWBLot/tree/main/tests/unit) and [scene tests](https://github.com/limztudio/NWBLot/tree/main/tests/smoke) | [Build and verification](Build-and-Verification) |

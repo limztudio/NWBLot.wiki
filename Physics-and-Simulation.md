@@ -33,7 +33,7 @@ collider.primaryShape.enableContactEvents = true;
 
 For a box, set `halfExtents` to half the full size on each axis. Add `extraShapes` when one body needs several colliders. Density affects mass. Friction affects sliding. Restitution affects bounce. To detect entry without blocking movement, use a sensor.
 
-The [Testbed spawning code](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/physics_spawning.adhd) sets the `dirty` flags when it configures bodies and shapes. Mark edited components dirty so the next sync can apply the changes. Let the system fill in runtime body and shape IDs.
+The [Testbed spawning code](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/subsystems/testbed_physics_spawning.adhd) sets the `dirty` flags when it configures bodies and shapes. Mark edited components dirty so the next sync can apply the changes. Let the system fill in runtime body and shape IDs.
 
 ## How time works
 
@@ -79,11 +79,11 @@ The [GPU dispatcher](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_phys
 
 With no awake bodies, the dispatcher skips GPU stepping. `GpuPreferred` can use the GPU below the usual threshold. `Auto` normally checks the awake count against `gpuDispatchThreshold`, which defaults to 32. It can also reuse live GPU data to avoid reading changed bodies back to the CPU. Check these conditions separately from the [rendering device's ray tracing support](Graphics-Device-Selection).
 
-For bodies kept on the GPU, `GpuRenderTransformExportComponent` lets the renderer use the simulated transforms directly. Testbed registers the physics system with the renderer for this purpose. `SoftBodyMeshSystem` updates the mesh of a flexible object, such as cloth, before drawing.
+For bodies kept on the GPU, `GpuRenderTransformExportComponent` lets the renderer use the simulated transforms directly. Testbed selects the [physics subsystem](https://github.com/limztudio/NWBLot/blob/main/impl/subsystems/physics.adhd), which supplies this integration. `SoftBodyMeshSystem` updates the mesh of a flexible object, such as cloth, before drawing.
 
 ### Check the link to rendering
 
-An object with a correct collider but a stale image may have a missing render connection. Check the [export target](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_physics/subsystem_components.adhd), `subTargetIndex` and local scale. Testbed connects the physics system to the renderer with `setInstanceTransformPatchContributor`. The [GPU graph](GPU-Task-Graph) must apply those transforms before visibility checks and drawing. For cloth, check the particle provider and the [soft body mesh pass](Mesh-Model-and-Skinning).
+An object with a correct collider but a stale image may have a missing render connection. Check the [export target](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_physics/subsystem_components.adhd), `subTargetIndex` and local scale. The physics subsystem connects the physics system to the renderer with `setInstanceTransformPatchContributor`. The [GPU graph](GPU-Task-Graph) must apply those transforms before visibility checks and drawing. For cloth, check the particle provider and the [soft body mesh pass](Mesh-Model-and-Skinning).
 
 ## Step a vehicle controller
 

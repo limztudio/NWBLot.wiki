@@ -6,7 +6,7 @@ A CPU task is a piece of work that the engine can run when its inputs are ready.
 
 ## Submit work
 
-1. In C++, choose the scope that owns the data. For project work, use `ProjectRuntimeContext::tasks`. A world has its own scope.
+1. In C++, choose the scope that owns the data. For project work, use `RuntimeContext::tasks`. A world has its own scope.
 2. Call `submit()` and check the result. A successful call gives you a task handle. A failure gives you a `CpuTaskAdmissionError`.
 3. Pass handles as dependencies when a task needs another task's output. Both tasks must use the same scheduler.
 4. Wait for the work before releasing its inputs. A task finishes after its callback, its child tasks and the cleanup of captured objects all finish.

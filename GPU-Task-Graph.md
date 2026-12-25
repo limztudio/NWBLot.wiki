@@ -23,7 +23,7 @@ Built-in copies, uploads and clears declare their command needs. A custom record
 | Copy between buffers | `addCopyBufferTask` | Declare the source and destination ranges. |
 | Read a texture on the CPU | `addReadbackTextureTask` | Wait for GPU completion before using the returned data. |
 | Build ray tracing structures | `addBuildBlasTask` and `addBuildTlasTask` | Order geometry writes before the build and the build before the trace. |
-| Use work from outside this graph | `importExternalCompletion` | Supply the producer’s authoritative native token for executed dependencies. |
+| Use work from outside this graph | `importExternalCompletion` | Supply a GPU submission token, host-signal token, or CPU task handle. For a CPU handle, select whether it gates recording or execution. Ownership handoffs require a matching source-queue submission token. |
 
 An import or task call can fail. Check the returned `Expected` before using its ID. Use the typed imports to keep the resource objects alive during recording. For a shader that chooses an image by index, include every image that index can select in its declared resource set.
 

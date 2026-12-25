@@ -28,7 +28,7 @@ If the device stops responding, check the crash package for `gpu_crash.txt`. Dri
 
 ## A frame takes too long
 
-A project can use `ProjectRuntimeContext.setTelemetryCapture` to request a frame graph, timing data, or both, and `setPerfCapture` with both `enabled` and `memory` set (such as `CaptureOptions::All()`) for in-process memory and timing views. The graph shows which tasks depend on each other. Timings show where the work takes time.
+A project can use `RuntimeContext.setTelemetryCapture` to request a frame graph, timing data, or both, and `setPerfCapture` with both `enabled` and `memory` set (such as `CaptureOptions::All()`) for in-process memory and timing views. The graph shows which tasks depend on each other. Timings show where the work takes time.
 
 For the [rendering stress test](Rendering-Stress-Test), build `nwb_stress_test_smoke` in `fin`. Use the matching assets and leave validation off. Run one test at a time.
 

@@ -12,7 +12,7 @@ A project keeps its scene in a `World`. The world uses an entity, component and 
 
 A scene can contain several cameras. Testbed stores the ID of the camera to use in an `ActiveCameraComponent`.
 
-This example from [CreateStartupCameraAndLights](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/project_world_interop.adhd) assumes the project already has a `world` and a `cameraPosition`.
+This example from [CreateStartupCameraAndLights](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/subsystems/testbed_runtime_helpers.adhd) assumes the project already has a `world` and a `cameraPosition`.
 
 ```text
 Entity activeCameraEntity = world.createEntity();
@@ -40,7 +40,7 @@ if(pose.has_value()){
 
 ## What happens during a tick?
 
-The project calls `world.tick(delta)` from its update callback. Check the result before you continue. The tick reports scheduler admission failures and failed system updates.
+The loader calls `world.tick(delta)` after subsystem updates unless a subsystem skips the tick or the frame is quitting. Check the result when driving a world directly. The tick reports scheduler admission failures and failed system updates.
 
 1. The world waits for its own pending work. It then makes queued messages available to readers.
 2. The world calls each system's `prepare` method in order. Use this step to add or remove entities and components.
@@ -75,6 +75,7 @@ Call `world.postMessage(event)` to write a message. The [message bus](https://gi
 | Deformed mesh | Skinning uses the skeleton pose and mesh binding. Soft bodies use simulated particles. | Check that [mesh passes](Mesh-Model-and-Skinning) run before the scene renderer. |
 | Cut surface | A cutter affects receivers in its group. | Check the receiver, cutter shape and active draw path in [CSG and transparency](CSG-and-Transparency). |
 | Motion | The physics system reads bodies, shapes and joints. It can write transforms back to the world or supply GPU transforms to the renderer. | See [Physics and simulation](Physics-and-Simulation). |
+| Audio | The audio subsystem attaches an ECS system that reads emitters, listeners, and scene transforms. It submits voice controls to the mixer, while decoding and stream refills run outside the audio render thread. | See the [audio guide](https://github.com/limztudio/NWBLot/blob/main/docs/audio.md) and [audio system](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_audio/system.adhd). |
 | UI | `UiLayerSystem` schedules its update on the main thread and supplies an output layer. | Trace [layer setup](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_ui/layer_system.adhd) and [project pass order](Project-API). |
 
 ## Check a new system

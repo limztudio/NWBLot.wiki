@@ -7,7 +7,7 @@
 | [ADHD](ADHD-Language) | The language NWBLot uses for project code, engine code, and shaders. Its files end in `.adhd`. |
 | CPU | The processor that runs the application and prepares work for the GPU. |
 | GPU | The processor that runs shaders and draws images. |
-| [Loader](Runtime-Boot) | The code that starts the engine and calls the project. |
+| [Loader](Runtime-Boot) | The shared entry point that opens the selected project and runs its scene. |
 | [Testbed](Testbed) | A sample project with a scene, controls, physics, and a user interface. |
 | [World](Runtime-and-ECS) | The objects and systems in a running scene. |
 | ECS | Entity component system. An entity identifies an object. Components hold its data. Systems work on that data. |
@@ -21,13 +21,14 @@
 | `.tex` | A file of texture data. Its matching `.nwb` file describes the image. |
 | [Cooking](Asset-Pipeline) | Converting source files into data the engine can load. |
 | [Volume](Cooked-Volumes) | A package of cooked data. |
-| [Virtual path](Filesystem) | A name like `project/scenes/main`. The engine finds the data through a mounted resource. |
+| [Virtual path](Filesystem) | An asset name such as `project/scenes/main`. The asset manager uses the name and expected type to load data through the mounted filesystem. |
 | Buffer | A block of data, such as a list of positions or indices. |
 
 ## Drawing a frame
 
 | Term | Meaning |
 | --- | --- |
+| [Subsystem](Project-API) | A registered scene service with initialization, update, and deinitialization hooks. |
 | [Frame](Frame-Life-Cycle) | One pass through the loop that updates the project and prepares an image. |
 | [Mesh](Mesh-Model-and-Skinning) | Points and triangles that describe a shape. |
 | [Material](Shader-and-Material-System) | Data and rules that describe how a surface looks. |
