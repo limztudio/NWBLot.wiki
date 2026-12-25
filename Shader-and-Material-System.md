@@ -10,25 +10,25 @@ Open Testbed's [ground material](https://github.com/limztudio/NWBLot/blob/main/C
 "base_color": "f16x4(0.25h, 0.5h, 1.0h, 1.0h)",
 ```
 
-Keep the `runtime.color_tint` value white. Rebuild [Testbed](Testbed) and look at the ground. The [color helper](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/shaders/material_color.adhd) multiplies the base color by the tint. Lighting also affects the color you see.
+Keep the `runtime.color_tint` value white. Rebuild [Testbed](Testbed) and look at the ground. The [color helper](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/shaders/material_color.adhd) multiplies the base color by the tint. Lighting also affects the color you see.
 
-## Read the three shader files
+## Follow the shader selectors
 
-The ground material points to three ADHD files.
+The ground material selects attributed declarations by nickname from the configured shader roots.
 
 | Material field | What the file does |
 | --- | --- |
-| [`asset.interface`](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/shaders/surface.adhd) | Defines the groups of values the material can hold. Names in `asset.parameters` must match these groups and fields. |
-| [`asset.surface`](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/shaders/surface_provider.adhd) | Uses `INwbMaterialSurfaceProvider` to compute surface properties such as color and the direction the surface faces. |
-| [`asset.bxdf`](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/shaders/lambert_bxdf.adhd) | Uses `INwbDeferredBxdf` to describe how light interacts with that surface. |
+| [`asset.surface_param = "surface"`](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/shaders/surface.adhd) | `[surface_param("surface")]` defines the parameter blocks and field types. Names in `asset.parameters` must match these groups and fields. |
+| [`asset.surface = "default"`](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/shaders/surface_provider.adhd) | `[surface("default")]` uses `INwbMaterialSurfaceProvider` to compute surface properties such as color and the direction the surface faces. |
+| [`asset.bxdf = "lambert"`](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/shaders/lambert_bxdf.adhd) | `[bxdf("lambert")]` uses `INwbDeferredBxdf` to describe how light interacts with that surface. |
 
-The cooker packs each `[material_constant]` block into shared data. Values in a `[material_mutable]` block can vary by object. Use a material instance to tint one object without changing the rest.
+The cooker validates the block and field names and packs typed bytes. The renderer uploads immutable `[material_constant]` blocks and per-instance `[material_mutable]` blocks through the StorageBuffer heap. Generated `GpuLoadMaterial<T>` access uses the declared layout and offsets. Use a material instance to tint one object without changing the rest.
 
 For a textured material, put the texture and sampler in the constant block. Give each a virtual path in `asset.parameters`. The [texture test material](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/assets/smoke/texture/materials/pattern.nwb) shows the complete layout. The renderer resolves those names to [GPU resource slots](Bindless-Descriptor-Heap).
 
 ### Follow one value into the shader
 
-[`NwbSurfaceInterface`](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/shaders/surface.adhd) groups `surface` and `runtime`. The helper calls `GpuLoadMaterial<NwbSurfaceInterface>(material)`, loads both colors and multiplies them one channel at a time. It clamps the RGB result to the range from zero to one. The Testbed helper sets the fourth lane to zero.
+[`NwbSurfaceInterface`](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/shaders/surface.adhd) groups `surface` and `runtime`. The helper calls `GpuLoadMaterial<NwbSurfaceInterface>(material)`, loads both colors and multiplies them one channel at a time. It clamps the RGB result to the range from zero to one. The Testbed helper sets the fourth lane to zero.
 
 For example, use a base color of `(0.25, 0.5, 1.0)` and a tint of `(1.0, 0.5, 0.25)`. Their product is `(0.25, 0.25, 0.25)`. If the surface looks blue, check that the right instance supplied the tint. Check the value before lighting, since a colored light can also change the result.
 
@@ -36,7 +36,7 @@ The surface provider passes that color and the normal to `NwbMakeMeshSurface`. T
 
 ### Add a texture
 
-The [texture example](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/assets/shaders/texture_smoke_provider.adhd) reads `inputs.uv0`. It samples `base_color_map` with `base_color_sampler` at level zero. It then multiplies the sampled color, the base color and the runtime tint.
+The [texture example](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/shaders/texture_smoke_provider.adhd) reads `inputs.uv0`. It samples `base_color_map` with `base_color_sampler` at level zero. It then multiplies the sampled color, the base color and the runtime tint.
 
 1. Supply UV coordinates on the mesh. Check the image orientation on a simple plane.
 2. Add the texture and sampler fields to the material block. Match their names in the `.nwb` parameter group.
@@ -45,7 +45,7 @@ The [texture example](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/
 
 ## Choose how to draw the surface
 
-Set `transparent`, `two_sided`, and `refractive` to `0` or `1`. Use a surface provider for transparent or refractive objects. This lets the renderer use the same material when it draws layers and computes shadows. The authored `shaders` map accepts `mesh` and `ps`. Transparent or refractive materials that supply explicit stages also need `surface` so the cooker can generate the optical passes.
+Set `transparent`, `two_sided`, and `refractive` to `0` or `1`. Choose either `surface` or an explicit `shaders` map. Transparent and refractive materials must use `surface` so the cooker can generate the optical passes. An explicit map accepts the authored `mesh` and `ps` stages. The cooker can derive a compute fallback from the mesh source.
 
 ### Choose which glass effects you need
 

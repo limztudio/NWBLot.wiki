@@ -67,7 +67,7 @@ The guide divides directions into four angles around the normal and four height 
 | `Half` | 640 × 450 | Renderer default |
 | `Quarter` | 320 × 225 | Direct Stress application |
 
-The Stress harness accepts `--surfel-gi-resolve-resolution half` or `quarter`. Compare the same camera and lights after the cache has filled. Thin edges may have fewer good neighbors at quarter size.
+Direct Stress limits updates to 16 rays every three frames outside continuous benchmark modes. The Stress harness accepts `--surfel-gi-resolve-resolution half` or `quarter`. Compare the same camera and lights after the cache has filled. Thin edges may have fewer good neighbors at quarter size.
 
 ## Check a missing bounce
 
@@ -88,4 +88,4 @@ The second group compares a pre-cut reference mesh, a live CSG cut and an uncut 
 - [Patch creation](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/gi/surfel/surfel_spawn_cs.adhd) and [ray sampling](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/gi/surfel/surfel_trace_common.adhd)
 - [Hit lighting](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/gi/gi_trace_common.adhd), [hardware queries](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/gi/gi_hw_trace.adhd) and [software traversal](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/gi/gi_sw_trace.adhd)
 - [Gather weights](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/gi/surfel/surfel_gather_field.adhd) and [deferred blend](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/deferred/lighting_framework.adhd)
-- [Stress settings](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/stress_test_runtime.adhd) and [CSG image checks](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/csg_gi_image_evidence.py)
+- [Stress settings](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/subsystems/stress_test_subsystem.adhd) and [CSG image checks](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/csg_gi_image_evidence.py)

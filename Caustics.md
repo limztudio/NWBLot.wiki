@@ -49,11 +49,11 @@ The loop allows up to 16 steps. It can end sooner for a miss, very little energy
 
 The shader projects the hit into the camera view. It rejects points behind the camera, outside the image or on background pixels. It compares the hit with the world position in the geometry buffer. The tolerance depends on the world distance to the neighboring pixel. This helps keep a hidden floor from lighting a wall in front of it.
 
-The shader divides the energy among up to four nearby pixels. It adds each color to a separate integer channel using atomic adds. This means two photons that reach the same pixel can both contribute.
+The shader checks full-resolution geometry, then folds the weights into up to four half-resolution accumulator cells. It adds each color to a separate integer channel using atomic adds. This means two photons that reach the same pixel can both contribute.
 
 The renderer keeps a running sum. The default decay keeps 85% of an old contribution per decay step. The resolve scales the sum by `2 × (1 − 0.85) = 0.3`. This limits how bright a steady pattern gets as photons accumulate. A moving pattern can take time to fade.
 
-The resolve starts at half width and half height. Five wavelet filters sample neighbors at steps of 1, 2, 4, 8 and 16 texels. Each step smooths a wider area. Distant world positions get less weight, which helps preserve edges. The result returns to full size as `causticIrradiance` for lighting. [Global illumination](Global-Illumination) supplies a separate estimate of diffuse bounce.
+The resolve starts at half width and half height. Five wavelet filters sample neighbors at steps of 1, 2, 4, 8 and 16 texels. Each step smooths a wider area. Distant world positions get less weight, which helps preserve edges. Eligible live deferred lighting can upsample the half-resolution result directly. Other schedules produce a full-resolution irradiance target for downstream lighting. [Global illumination](Global-Illumination) supplies a separate estimate of diffuse bounce.
 
 ## Read the photon budget
 

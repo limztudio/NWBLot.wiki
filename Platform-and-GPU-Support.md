@@ -1,6 +1,6 @@
 # Platform and GPU support
 
-NWBLot builds native 64-bit applications for Windows x64, Windows ARM64 and Linux x64. The [graphics backend](https://github.com/limztudio/NWBLot/blob/main/core/graphics/CMakeLists.txt) uses Vulkan. The build target tells you which executable to run. The Vulkan driver, selected device and display surface determine which rendering paths work.
+NWBLot builds native 64-bit applications for Windows x64, Windows ARM64 and Linux x64. The [build](https://github.com/limztudio/NWBLot/blob/main/core/CMakeLists.txt) selects a graphics backend at compile time. `NWB_GRAPHICS_BACKEND=Vulkan` selects the implemented provider. Choosing Metal fails configuration. The build target tells you which executable to run. The Vulkan driver, selected device and display surface determine which rendering paths work.
 
 | Target | Debug test preset | Notes |
 | --- | --- | --- |
@@ -40,7 +40,7 @@ A device missing a required feature still fails the initial check. For example, 
 
 ## Ray effects and software BVHs
 
-The graphics runtime uses automatic hardware selection by default. With several compatible adapters it prefers a GPU with inline ray queries and acceleration structures. A compatible CPU Vulkan driver is a last choice. An explicit adapter index restricts selection to that device. See [Graphics device selection](Graphics-Device-Selection).
+The graphics runtime uses automatic hardware selection by default. With several compatible adapters it prefers a GPU with inline ray queries and acceleration structures. A compatible CPU Vulkan driver is a last choice for both windowed and headless workloads. Windowed selection still requires a usable presentation surface. An explicit adapter index restricts selection to that device. See [Graphics device selection](Graphics-Device-Selection).
 
 **Software ray tracing can run on a GPU.** The engine builds a [bounding volume hierarchy](BVH) over triangles and scene instances. Compute shaders traverse the tree. Selecting a CPU Vulkan driver runs the graphics workload on the CPU.
 

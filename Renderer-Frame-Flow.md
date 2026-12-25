@@ -7,7 +7,7 @@ Each frame starts with a camera and a set of objects. It ends with a picture in 
 `validateResources` checks whether the engine has the images and buffers it needs. The engine calls these images **render targets**.
 
 - A window with zero width or height needs no image.
-- The active scene must include `renderer_subsystem`.
+- The active scene must include `renderer`.
 - A resize or a change to shadow or global illumination resolution can require new targets.
 - The final graphics pipeline must match the display framebuffer.
 

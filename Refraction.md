@@ -39,7 +39,7 @@ Call these methods on [`RendererSystem`](https://github.com/limztudio/NWBLot/blo
 | `setRefractionDiagnosticsEnabled` | `false` | Collect counters where debug runtime features are available. |
 | `tryGetLatestRefractionStatistics()` | — | Returns an `Expected<RefractionStatistics>` for completed work. Check for a value before using it. |
 
-With visible glass, [frame preparation](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/renderer_frame_prepare_and_state.adhd) requests a surface capture if either reflection or refraction is enabled. With only reflection on, the [screen shader](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/refraction/resolve_screen_cs.adhd) keeps the background at the original pixel. The reflection pass can still use the glass normal. With both off, the renderer can use ordinary [transparent layers](CSG-and-Transparency#overlapping-transparent-surfaces) without that capture.
+With visible glass, [frame preparation](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/renderer_frame_prepare_and_state.adhd) requests a surface capture if either reflection or refraction is enabled. With only reflection on, the [screen shader](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/refraction/resolve_screen_cs.adhd) samples the background at the original pixel and applies glass attenuation. The reflection pass still uses the glass normal. With both off, the renderer can use ordinary [transparent layers](CSG-and-Transparency#overlapping-transparent-surfaces) without that capture.
 
 The hardware preference leaves [device capabilities](Renderer-Feature-Paths) unchanged. If the device lacks the needed features or the scene is not ready, the renderer can use its prepared screen shader. **Software camera refraction uses the depth image.** The software [BVH](BVH) used for other lighting work does not supply an exit point for this shader.
 
@@ -58,7 +58,7 @@ In linear color, the last step is `frontColor + frontTransmission × (transmitte
 
 The [hardware shader](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/refraction/resolve_hw_cs.adhd) shares the scene's top-level acceleration structure (TLAS), mesh data and material records with [ray tracing](Ray-Tracing).
 
-1. **Find the entry.** Reconstruct its position from the camera depth for the glass. Usually a short ray near that position checks for a front face, the correct entity and a refracting material. A nearby object with the same IOR is a different boundary.
+1. **Find the entry.** Reconstruct its position from the camera depth for the glass. When capture cannot certify the entry, a short ray checks for a nonopaque, front-facing hit on the matching entity within the entry distance window. The query requires the instance’s refractive flag, and the diagnostic variant also checks the IOR. A nearby object with the same IOR is a different boundary.
 2. **Bend into the volume.** Orient the normal against the incoming ray. The entry uses the ratio `1 / IOR`. A small offset keeps the next ray away from the same surface.
 3. **Seek an exit.** The exit must be a back face on the same ray scene instance. The shader interpolates the stored vertex normals. A cut face uses the cutter's geometric normal. A CSG scene selects the `NWB_RT_CSG_ENABLED` variant.
 4. **Bend out.** The exit uses the ratio `IOR`. At a steep angle the light may stay inside. This is total internal reflection (TIR). The shader can follow two such bounces. It adds all interior travel to the absorption distance.
@@ -117,9 +117,9 @@ The [tile classifier](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_ren
 - Otherwise groups read the compact tile list. Rows have at most 65,535 groups. Edge groups check pixel bounds.
 - The unused dispatch issues zero groups. Empty tiles can keep unused data because the composite checks this frame's depth first.
 
-The [split hardware CSG route](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/refraction/rt_refraction_targets_and_tasks.adhd) classifies individual pixels. It runs fast trace, fast total-internal-reflection continuation, analytic trace, streaming trace, deferred trace and finish dispatches. Its shared list reserves one 32-bit index per pixel after rounding the dimensions up to whole tiles. The deferred storage reserves 53 words of 32 bits per padded pixel, with indirect arguments in separate buffers.
+The [split hardware CSG route](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/refraction/rt_refraction_targets_and_tasks.adhd) uses a compatible list of individual pixels from reflection compaction when available and classifies its own list otherwise. It runs fast trace, fast total-internal-reflection continuation, analytic trace, streaming trace, deferred trace and finish dispatches. Its shared list reserves one 32-bit index per pixel after rounding the dimensions up to whole tiles. The deferred storage reserves 53 words of 32 bits per padded pixel, with indirect arguments in separate buffers.
 
-The [graph](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/refraction/task_graph_refraction_resolve.adhd) orders the counter clear, classification, indirect dispatch and final read. Resizing replaces the targets and queue together. Include classification and shared scene work when timing the effect.
+The [graph](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/refraction/task_graph_refraction_resolve.adhd) orders the counter clear and classification when needed, indirect dispatch, and the final read. A hardware preparation failure can rebuild a tile list for screen fallback. Resizing replaces the targets and queue together. Include classification and shared scene work when timing the effect.
 
 ## Check a scene
 

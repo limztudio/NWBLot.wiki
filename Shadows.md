@@ -14,7 +14,7 @@ The score starts with radiant importance, a measure of the light's color and int
 
 ## Hard edges and soft edges
 
-Use the fields on [`LightComponent`](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_scene/component_types.adhd#L86-L110) to control the size of the source.
+Use the fields on [`LightComponent`](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_scene/component_types.adhd#L154-L180) to control the size of the source.
 
 | Light | Field | Default | Meaning |
 | --- | --- | ---: | --- |
@@ -68,7 +68,7 @@ Two kinds of reuse can affect a moving shadow.
 
 **Receiver history** follows the camera. The shader projects a world position into the previous view. The sample must be on screen with valid geometry. The normals must have a dot product above 0.9. The camera distances must differ by less than the larger of 0.001 world units and 2% of the current distance. The merge can limit old colors to the local range. A sharp change gives more weight to the new result. The history count caps at 32 and the current weight is at least 0.1. A wavelet filter then uses nearby samples to reduce noise.
 
-**Light-space capture reuse** keeps depth, counts, shaded events and fitted views together. Current receivers still get resolved. A change to light data, material data, geometry revision or layout can force a fresh capture. A mesh without a trusted revision cannot use this shortcut. World transforms can move while the captured shadow still uses an earlier transform. For a moving caster, compare with `EveryFrame` to isolate this source of lag.
+**Light-space capture reuse** keeps depth, counts, shaded events and fitted views together. Current receivers still get resolved. A change to light data, material data, geometry revision or layout can force a fresh capture. A mesh without a trusted revision cannot use this shortcut. World transforms can move while the captured shadow still uses an earlier transform. For a moving caster, compare with `EveryFrame` to isolate this source of lag. With that cadence and no reusable capture, the light-space stage can select a direct opaque CSG geometry path.
 
 ## Compare the defaults with Stress
 
@@ -109,4 +109,4 @@ Compare the cut, uncut and reference captures. Inspect the opening and the part 
 - [Light defaults](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_scene/lighting_types.adhd), [slot ranking](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/shadow/slot_selection.adhd) and [ray setup](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/shadow/shadow_ray_setup.adhd)
 - [Sampling settings](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/shadow/quality_settings.adhd), [light-space plan](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/shadow/light_space_plan.adhd) and [capture settings](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/shadow/light_space_settings.adhd)
 - [Light-space resolve](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/shadow/light_space_resolve.adhd), [glass transmission](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/shadow/shadow_integrate.adhd) and [receiver history](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/shadow/shadow_reproject_merge.adhd)
-- [Stress profile](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/stress_test_runtime.adhd) and [CSG shadow tests](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/csg_shadow_capture.cmake)
+- [Stress profile](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/subsystems/stress_test_subsystem.adhd) and [CSG shadow tests](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/csg_shadow_capture.cmake)

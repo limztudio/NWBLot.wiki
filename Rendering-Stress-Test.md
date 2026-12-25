@@ -27,7 +27,7 @@ Use the executable and cooked runtime from the same build. Close other copies. L
 
 ## Compare hardware and software
 
-These commands keep the same quality settings for both runs. They use a full photon grid, three transparent shadow samples, half-size shadow and GI grids, and a fresh light capture each frame on the software path. The commands retain the [direct Stress program](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/stress_test_runtime.adhd) defaults of up to 16 GI rays per update at a three-frame trace interval, up to eight reflection optical queries and a 0.20 minimum Hybrid hardware reflection weight.
+These commands keep the same quality settings for both runs. They use a full photon grid, three transparent shadow samples, half-size shadow and GI grids, and a fresh light capture each frame on the software path. The commands retain the [direct Stress program](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/subsystems/stress_test_subsystem.adhd) defaults of up to 16 GI rays per update at a three-frame trace interval, up to eight reflection optical queries and a 0.20 minimum Hybrid hardware reflection weight.
 
 ```powershell
 $stress = @(
@@ -63,7 +63,7 @@ The harness prints a fresh output folder for each run. If you pass `--output-dir
 | `gpu_timing.txt` | Cost of individual passes when timing data is available. Some work overlaps. |
 | `failure.json` | Details if the harness rejects the run |
 
-The [timer](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/stress_timing_smoke.py) skips five seconds of warmup and measures about 30 seconds. The longer timeout also allows for startup. Divide accepted native presentations by the measured seconds. Use the total counts. Short intervals may cover different lengths of time.
+The [timer](https://github.com/limztudio/NWBLot/blob/main/tests/smoke/stress_timing_smoke.py) skips five seconds of warmup and requires at least 30 seconds of measured wall time. The longer timeout also allows for startup. Divide accepted native presentations by the measured seconds. Use the total counts. Short intervals may cover different lengths of time.
 
 To enforce a speed goal, add `--minimum-fps 120` to each Python test command. The check requires **more than 120 FPS**. Exactly 120 fails. Ten or fewer intervals with any successful presentations make the check inconclusive. A valid capture alone does not establish that a speed goal passed.
 

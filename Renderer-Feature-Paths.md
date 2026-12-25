@@ -24,7 +24,7 @@ The public methods live on [`RendererSystem`](https://github.com/limztudio/NWBLo
 | What you want to change | Where to set it |
 | --- | --- |
 | Device policy for all effects | Start another process with or without `--disable-hardware-ray-tracing`. |
-| Shadow edge width | Set the angular or source radius on the [light component](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_scene/component_types.adhd#L86-L110). |
+| Shadow edge width | Set the angular or source radius on the [light component](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_scene/component_types.adhd#L154-L180). |
 | Shadow samples and receiver size | `setShadowQualitySettings` |
 | Software light captures and ray fallback | `setSoftwareShadowSettings` |
 | Number of caustic photons | `setCausticQualitySettings` and the light's `enableCaustics` |
@@ -62,6 +62,6 @@ Use a scene with a caster, a receiver and closed glass. Wait for a populated fra
 
 ## Meshes and display
 
-The renderer can use native mesh shaders, cached vertices and indices, or a compute shader that expands the mesh for drawing. Windows ARM64 defaults to the portable paths. See [Mesh, Model, and Skinning](Mesh-Model-and-Skinning).
+A mesh-capable device uses the material’s native mesh path and reports a pipeline creation failure if that path cannot be built. Otherwise the renderer uses a compatible shared indexed vertex stage when available, or compute emulation derived from the mesh source. Windows ARM64 defaults to the portable paths. See [Mesh, Model, and Skinning](Mesh-Model-and-Skinning).
 
 The display can use [HDR10 or SDR](HDR10-Presentation) on either ray path. See [Platform and GPU Support](Platform-and-GPU-Support) for required device features.

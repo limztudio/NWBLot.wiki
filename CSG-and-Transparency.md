@@ -56,7 +56,7 @@ Each [built-in cutter](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_cs
 
 A plane has no finite box. A capsule needs a positive radius and a nonnegative half height. For example, radius 0.25 and half height 0.75 give a capsule two units tall.
 
-For a custom shape, match the [cooked asset](https://github.com/limztudio/NWBLot/blob/main/impl/assets_csg/cook.adhd) to the [runtime registry](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_csg/shape_registry.adhd). The name determines the [GPU ID](https://github.com/limztudio/NWBLot/blob/main/impl/assets_csg/shape_id.adhd). Registration order does not affect it. Both stages reject ID collisions. The descriptor needs the byte count, compatible defaults and a bounds callback. The [inline layout](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_csg/shape_types.adhd) holds up to two float4 records. Supply a signed-distance evaluator for CPU cuts. Verify support in the ray path too. Registering a raster shape alone does not define how a ray intersects it.
+For a custom shape, implement `INwbCsgShapeEvaluator` with `[csg_shape("nickname")]` under a configured shader root. Register a matching `CsgShapeTypeDesc` and `ICsgShape` implementation through `RendererSystem::csgShapeRegistry()`. The [shader discovery](https://github.com/limztudio/NWBLot/blob/main/impl/assets_graphics/cook_graphics_volume_pipeline.adhd) and [runtime registry](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_csg/shape_registry.adhd) must agree on the nickname and parameters. The name determines the [GPU ID](https://github.com/limztudio/NWBLot/blob/main/impl/assets_csg/shape_id.adhd). Registration order does not affect it. Both stages reject ID collisions. The descriptor needs the byte count, compatible defaults and a bounds callback. The [inline layout](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_csg/shape_types.adhd) holds up to two float4 records. Supply a signed-distance evaluator for CPU cuts. Verify support in the ray path too. Registering a raster shape alone does not define how a ray intersects it.
 
 ## How a cut reaches the screen
 
@@ -110,7 +110,7 @@ A ray can cross the wall outside the camera view. It needs geometry in the scene
 
 ## Overlapping transparent surfaces
 
-Two panes can cross so that the nearer pane changes from pixel to pixel. Sorting whole objects cannot represent that order. The renderer estimates how much light passes through depth ranges. The code calls this method **AVBOIT**. It shares the view, material hook, lighting and CSG data with opaque rendering.
+Two panes can cross so that the nearer pane changes from pixel to pixel. Sorting whole objects cannot represent that order. The renderer estimates how much light passes through depth ranges. The code calls this method **AVBOIT**. It shares the view, material hook, CSG data, and BXDF dispatch with opaque rendering.
 
 **Extinction** measures how much light is lost. **Transmittance** is the fraction that gets through. For coverage `a`, the [shader](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/common.adhd) computes `-log(max(1 - a, epsilon))`. Extinction adds across layers. Two panes with 50% coverage each pass about 25% of the background. This example ignores their own color and reflection.
 
@@ -120,13 +120,13 @@ The [transparent stage](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_r
 
 | Pass | Input and output |
 | --- | --- |
-| [Occupancy and extinction](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/occupancy_ps_authoring.adhd) | Mark occupied virtual slices and splat fragment extinction into low-resolution cells. |
+| [Occupancy and extinction](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/occupancy_ps_authoring.adhd) | Mark occupied virtual slices and splat fragment extinction into low-resolution cells across up to two adjacent virtual slices. |
 | [Depth warp](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/depth_warp_cs.adhd) | Map the occupied virtual slices into physical storage, merging neighboring ranges as needed. |
 | [Integration](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/integrate_cs.adhd) | Walk from front to back. Store transmission up to each slice as `exp(-accumulatedExtinction)`, then add that slice's loss. |
 | [Color accumulation](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/accumulate_ps_authoring.adhd) | Shade the surface. Weight its color by coverage and sampled transmission. Separate fragments in front of the primary glass from those behind it. |
 | [Composite](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/deferred/composite_cs.adhd) | For an ordinary pixel, add transparent color to the opaque image multiplied by the remaining transmission. For glass, combine the foreground, transmitted view and glass reflection. |
 
-The [volume layout](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/types.adhd) divides each image dimension by four and rounds up. At 1920 × 1080, it has 480 × 270 cells. There are 128 virtual depth slices and 64 physical slices. A coverage word has 32 bits. A packed extinction word has four 8-bit samples. The fixed scale is 45.985905 and transmittance sampling subtracts two virtual slices to reduce self-occlusion.
+The [volume layout](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/types.adhd) divides each image dimension by four and rounds up. At 1920 × 1080, it has 480 × 270 cells. There are 128 virtual depth slices and 64 physical slices. A coverage word has 32 bits. A packed extinction word has four 8-bit samples. The fixed scale is 45.985905. The [transmittance sampler](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/accumulate_transmittance.adhd) subtracts two virtual slices to reduce self-occlusion, interpolates the warped slice coordinates, and samples the volume with linear filtering.
 
 The [integration shader](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/avboit/integrate_cs.adhd) starts with neutral transmission of one. It skips empty leading slices. An overflow marker still counts even when a packed word wraps to zero. Accumulated extinction saturates at 16. The low-resolution weights make this an approximation. Very close layers can share a slice.
 

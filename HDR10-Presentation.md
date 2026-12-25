@@ -6,15 +6,13 @@ A scene can contain a dim room and a bright reflection of the sun. The renderer 
 
 ## Request HDR10
 
-The [device settings](https://github.com/limztudio/NWBLot/blob/main/core/graphics/rhi/device.h) default to SDR. Request HDR10 in [`ConfigureProjectRuntime`](Project-API) before device creation. [Testbed](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/project_entry.adhd) sets both the descriptor heap layout and the output preference.
+The [device settings](https://github.com/limztudio/NWBLot/blob/main/core/graphics/rhi/device.h) default to SDR. Request HDR10 in the [project asset](Project-API). [Testbed](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/project.nwb) uses this field.
 
 ```text
-b8 ConfigureProjectRuntime(mut ProjectStartupContext context){
-    const b8 configured = context.graphics.setBindlessHeapAbi(s_DefaultBindlessHeapAbi)
-        && context.graphics.setHDR10OutputEnabled(true);
-    return configured;
-}
+asset.hdr10 = 1;
 ```
+
+The loader supplies the default descriptor heap ABI and requests the project’s output mode before initializing the graphics device.
 
 The [setter](https://github.com/limztudio/NWBLot/blob/main/core/graphics/runtime/runtime_feature_options.cpp) returns `false` after device creation. To compare both paths, start Testbed twice from the repository root. Close the first run before starting the second. Keep the same display, scene, camera and exposure.
 

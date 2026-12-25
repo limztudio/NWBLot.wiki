@@ -57,7 +57,7 @@ The [reflection tasks](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_re
 
 ### How a screen hit is checked
 
-The [depth pass](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/reflection/depth_reduce_cs.adhd) builds a chain of smaller images. Each cell stores the nearest and farthest depth in its area. The first level covers a 3 × 3 neighborhood. Later levels include the edge row or column even when the size is odd. The [target builder](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/reflection/reflection_resources_and_pipelines.adhd) tries `RG32_FLOAT` and then `RGBA32_FLOAT`. Preparation fails if neither supports texture reads and shader stores.
+The [depth pass](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/reflection/depth_reduce_cs.adhd) builds a chain of smaller images. Each cell stores the bounds of `1 - depth` in its area. The first level covers a 3 × 3 neighborhood. Later levels include the edge row or column even when the size is odd. The [target builder](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/reflection/reflection_resources_and_pipelines.adhd) tries `RG16_FLOAT`, `RG32_FLOAT`, and then `RGBA32_FLOAT`. Preparation fails if none supports texture reads and shader stores.
 
 The [screen search](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/reflection/screen_trace.adhd) clips the ray to the view. It skips a whole cell if the ray's depth range misses that cell's range. This works for rays that travel toward the camera too. Where the ranges overlap, it can inspect a finer level.
 

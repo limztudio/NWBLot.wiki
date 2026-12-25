@@ -32,6 +32,10 @@ The `--` passes the next option to the application. Check the startup log for `h
 
 **Software ray tracing can still run on a GPU.** It uses shader code to search a tree of boxes and triangles. Selecting a CPU Vulkan device runs the graphics workload on the CPU. These settings answer different questions.
 
+## Mesh and task shaders
+
+The [optional feature policy](https://github.com/limztudio/NWBLot/blob/main/core/graphics/vulkan/optional_device_feature_policy.cpp) requests mesh shader support independently of task shaders. A device can use the native mesh-plus-pixel path without task shaders. Vulkan enables the task stage when available and disables native mesh shaders on CPU adapters.
+
 ## Check hardware ray queries
 
 Start Testbed without the disable option. Check the selected device and ray query support in the log. Then look for the effect you want to test. A device can support a feature even when a scene has no work for it.

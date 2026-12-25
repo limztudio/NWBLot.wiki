@@ -45,7 +45,7 @@ Place a glass ball above a white floor, with a red wall behind it and a directio
 
 [RendererSystem](https://github.com/limztudio/NWBLot/blob/main/impl/ecs_render/module.adhd) is both an ECS system and a render pass. Use its public settings to control individual effects. Check the return value when a setter validates the input.
 
-[The Testbed setup](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/project_world_interop.adhd) shows how to register the systems. Mesh skinning and soft bodies supply deformed geometry. Physics can update instance transforms on the GPU. The UI draws into its own layer, which the renderer reads at the end of the frame.
+The [Testbed scene](https://github.com/limztudio/NWBLot/blob/main/CoolStuff/Testbed/assets/scenes/main.nwb) selects `renderer`, `mesh`, and other subsystems. The [renderer subsystem](https://github.com/limztudio/NWBLot/blob/main/impl/subsystems/renderer.adhd) installs the renderer for the world. Mesh skinning and soft bodies supply deformed geometry. Physics can update instance transforms on the GPU. The UI draws into its own layer, which the renderer reads at the end of the frame.
 
 ## Add a renderer feature
 

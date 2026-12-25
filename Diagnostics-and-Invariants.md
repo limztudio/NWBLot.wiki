@@ -53,8 +53,8 @@ Inspect the bytes the pass actually sends. A raw buffer uses its stated byte str
 
 | Example | Expected size | What is inside |
 | --- | ---: | --- |
-| `NwbSurfelConstants` | 64 bytes | Sixteen 32-bit fields for the [GI](Global-Illumination) passes |
-| [Reflection](Reflections) temporal push constants | 40 bytes | Three texture handles and seven 32-bit values |
+| `NwbSurfelConstants` | 80 bytes | Twenty 32-bit fields for the [GI](Global-Illumination) passes, including two touched-bucket slots and two reserved words |
+| [Reflection](Reflections) temporal push constants | 48 bytes | Three texture handles, two buffer handles, and seven 32-bit values |
 | [Skinning](Mesh-Model-and-Skinning) deformation push constants | 64 bytes | Twelve buffer handles and four 32-bit values |
 
 A size check can pass when two fields have swapped places. Verify individual offsets, the allocation, the upload length and the range the pipeline exposes to the shader. The [payload guide](https://github.com/limztudio/NWBLot/blob/main/docs/gpu_payload_packing.md) lists more examples.
